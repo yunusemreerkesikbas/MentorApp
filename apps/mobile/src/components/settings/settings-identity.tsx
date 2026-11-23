@@ -5,6 +5,7 @@ import { VerifiedCheckIcon } from "@solar-icons/react-native/bold/verified-check
 import Svg, { Path } from "react-native-svg";
 import type { AuthUser } from "@mentor/types";
 import { PREMIUM_MASK_EYES, PREMIUM_MASK_OUTLINE, useIsPremium } from "../../lib/premium.js";
+import { profileAvatarUrl } from "../../lib/profile-api.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "../ui/index.js";
@@ -25,7 +26,7 @@ export function SettingsIdentity({ user }: { user: AuthUser }) {
         backgroundColor: palette.surfaceAlt, borderColor: palette.border,
       }}>
         {user.avatarUrl ? (
-          <Image source={{ uri: user.avatarUrl }} contentFit="cover" accessible={false}
+          <Image source={{ uri: profileAvatarUrl(user.avatarUrl) }} contentFit="cover" accessible={false}
             style={{ width: "100%", height: "100%" }} />
         ) : <UserIcon size={56} color={palette.muted} />}
       </View>

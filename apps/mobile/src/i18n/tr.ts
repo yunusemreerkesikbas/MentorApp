@@ -1,5 +1,7 @@
 import { notebooksTr } from "./notebooks-tr.ts";
 import { visionTr } from "./vision-tr.ts";
+import { preferenceTr } from "./preference-tr.ts";
+import { profileTr } from "./profile-tr.ts";
 /**
  * Turkish mobile copy catalog — adheres strictly to `docs/copy/voice.md`:
  * - Puhu register (chrome, welcome, quests, community, waitlist): lively, max one `!` per sentence, zero guilt.
@@ -9,6 +11,8 @@ import { visionTr } from "./vision-tr.ts";
 export const trMessages = {
   notebooks: notebooksTr,
   visionBoard: visionTr,
+  preference: preferenceTr,
+  profile: profileTr,
   common: {
     loading: "Yükleniyor…",
     retry: "Yeniden dene",

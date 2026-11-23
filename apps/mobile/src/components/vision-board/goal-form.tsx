@@ -1,5 +1,5 @@
 import { Pressable } from "react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { ApiClientError } from "@mentor/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,13 @@ import { GoalMap } from "./goal-map.js";
 import { BoardStage } from "./board-stage.js";
 import { Wrap } from "./screen.js";
 
+function savedTargetLabel(vision: VisionDto | null) {
+  return [
+    vision?.targetNames.cityName ?? vision?.targetCity, vision?.targetNames.universityName,
+    vision?.targetNames.titleName, vision?.targetNames.institutionName,
+  ].filter(Boolean).join(" · ");
+}
+
 export function GoalForm({ vision }: { vision: VisionDto | null }) {
   const t = useTranslations("visionBoard");
   const { space, palette, touchTargets, radii } = useThemeTokens();
@@ -22,8 +29,23 @@ export function GoalForm({ vision }: { vision: VisionDto | null }) {
   const client = useQueryClient();
   const { user, setUserFromServer } = useAuth();
   const [draft, setDraft] = useState(() => goalFields(vision));
-  const [target, setTarget] = useState(() => [vision?.targetNames.cityName ?? vision?.targetCity,
-    vision?.targetNames.universityName, vision?.targetNames.titleName, vision?.targetNames.institutionName].filter(Boolean).join(" · "));
+  const [target, setTarget] = useState(() => savedTargetLabel(vision));
+  const savedVision = useRef(vision);
+  useEffect(() => {
+    const previous = savedVision.current;
+    savedVision.current = vision;
+    if (!vision || (vision.targetUniversityId === previous?.targetUniversityId &&
+      vision.targetCityCode === previous?.targetCityCode)) return;
+    // The preference screen may set a goal while this form is still on the back stack.
+    setTarget(savedTargetLabel(vision));
+    setDraft((current) => ({
+      ...current,
+      goalTitle: current.goalTitle || vision.goalTitle,
+      targetCity: vision.targetCity,
+      targetCityCode: vision.targetCityCode,
+      targetUniversityId: vision.targetUniversityId,
+    }));
+  }, [vision]);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   useEffect(() => {

@@ -1,10 +1,14 @@
 import { notebooksEn } from "./notebooks-en.ts";
 import { visionEn } from "./vision-en.ts";
+import { preferenceEn } from "./preference-en.ts";
+import { profileEn } from "./profile-en.ts";
 import type { TranslationCatalog } from "./tr.ts";
 
 export const enMessages: TranslationCatalog = {
   notebooks: notebooksEn,
   visionBoard: visionEn,
+  preference: preferenceEn,
+  profile: profileEn,
   common: {
     loading: "Loading…",
     retry: "Try again",

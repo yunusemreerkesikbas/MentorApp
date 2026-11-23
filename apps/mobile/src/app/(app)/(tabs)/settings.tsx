@@ -27,6 +27,7 @@ export default function SettingsScreen() {
   const { palette, space, preference, setThemePreference } = useThemeTokens();
   const { locale, setLocale } = useLocale();
   const t = useTranslations("settings");
+  const tProfile = useTranslations("profile");
   const tCommon = useTranslations("common");
   const [sheet, setSheet] = useState<"theme" | "language" | null>(null);
 
@@ -62,6 +63,8 @@ export default function SettingsScreen() {
           <View style={{ paddingHorizontal: space.sm, paddingTop: space.xs }}>
             <PanelCardTitle>{t("account_section")}</PanelCardTitle>
           </View>
+          {!isCoach(user) ? <SettingsRow label={tProfile("title")}
+            onPress={() => router.push("/(app)/profile")} /> : null}
           <SettingsRow label={t("notifications_cta")} icon={<BellIcon size={21} color={palette.secondary} />}
             onPress={() => router.push("/(app)/notifications" as never)} />
           <SettingsRow label={t("logout_cta")} danger onPress={() => {
