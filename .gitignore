@@ -29,9 +29,21 @@ apps/api/drizzle/meta/_journal.tmp
 # Expo / mobile (Phase 2)
 .expo/
 *.jks
+*.keystore
 *.p8
 *.p12
 *.mobileprovision
+# Store signing and provider files stay in EAS credentials / file environment variables.
+credentials.json
+*service-account*.json
+google-services.json
+GoogleService-Info.plist
+# Continuous native generation: `expo prebuild` output and local build artifacts.
+apps/mobile/android/
+apps/mobile/ios/
+*.apk
+*.aab
+*.ipa
 
 # Logs
 *.log

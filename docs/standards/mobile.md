@@ -24,6 +24,47 @@
   release for breaking changes.
 - [x] Build/release via **EAS** (`apps/mobile/eas.json`); pipeline with `expo-cicd-workflows`.
 
+## Store release
+- **Profiles (`eas.json`).** `development` builds the dev client as an internal APK. `preview` builds an internal
+  APK against staging. `production` builds an AAB and the App Store build with `autoIncrement`. Each profile
+  pulls the EAS environment of the same name (`development`, `preview`, `production`). `appVersionSource:
+  remote` keeps build numbers on EAS; `version` in `app.config.ts` is the marketing version.
+  `submit.production` only targets Play's internal track as a draft, and holds no credentials.
+- **EAS environment variables** (set on expo.dev, never in the repo): `EXPO_PUBLIC_API_URL`,
+  `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (public SDK
+  keys) and `GOOGLE_SERVICES_JSON` (a file variable; `app.config.ts` also reads a local `./google-services.json`).
+- **Native projects are generated** (`expo prebuild`); `apps/mobile/android/` and `apps/mobile/ios/` are ignored.
+  Prebuild rewrites the `android`/`ios` scripts in `package.json`; do not commit that change.
+- **Icons** (`apps/mobile/assets/`) come from the owner-picked avatar
+  `marketing/social/profile/puhukoc-avatar-source.png`: a 1024 px opaque `icon.png`; an `adaptive-icon.png`
+  with the avatar at 660 px inside the safe zone, on `#2A4ECB` (the avatar's own blue); a 512 px
+  `splash-icon.png` on the same blue; and a 96 px white-silhouette `notification-icon.png`. Native icons are
+  the one place images are copied into the app (`art.ts` still serves all in-app art from `apps/web/public`).
+- **Signing lives in EAS credentials** (`eas credentials`): the Android upload keystore, the iOS distribution
+  certificate and provisioning profile, the APNs key and the FCM V1 service account key. `.gitignore`
+  covers keystores, `*.p8`/`*.p12`, service-account JSON, `google-services.json` and `credentials.json`.
+- **Local Android release on Windows** (`eas build --local` does not run on Windows): `APP_ENV=production npx
+  expo prebuild -p android --no-install`, then `gradlew bundleRelease`. The result is signed with the debug key,
+  so it is a smoke test only and never an upload. If Gradle stops at "Unable to establish loopback
+  connection", set `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<a writable folder>`. From a deep
+  worktree path (2026-11-23, `.claude/worktrees/...`) the native C++ setup of `react-native-screens` and
+  `react-native-worklets` fails (`prefab_command.bat` does not start, most likely the Windows path limit):
+  build from a short checkout path or on EAS.
+- **EAS project:** `@yemredevs-team/puhukoc` (`owner` + `extra.eas.projectId` in `app.config.ts`, created
+  2026-11-23; the id is public). `EXPO_PUBLIC_EAS_PROJECT_ID` still overrides it.
+- **Access still missing (2026-11-23), and what each one blocks:**
+
+  | Access | Blocks |
+  |---|---|
+  | Apple Developer Program + App Store Connect app (`com.puhukoc.app`) | iOS device and TestFlight builds, the APNs key, IAP products, sandbox testers, review |
+  | Google Play Console app + service account + license testers | Internal testing track, Play Billing products and base plans, sandbox purchases, `eas submit` |
+  | Firebase project (Android app) + FCM V1 key uploaded to EAS | Remote push on Android |
+  | RevenueCat project: both apps, public SDK keys, secret key, entitlement `premium`, offering `default` with `premium_monthly`, webhook to `/v1/webhooks/revenuecat` | Any real purchase, restore or server sync |
+  | Apple Paid Apps Agreement, Google payments profile | Selling at all |
+
+- **Going live, in order** (nothing done yet): set `REVENUECAT_*` on the API and deploy → products approved in both
+  stores → `payments.mobile.enabled = true` → `payments.web.redirect_to_mobile` only if the web stops selling.
+
 ## Don't
 - ❌ Expo Router API routes (backend) · ❌ copying types/schemas between web and mobile · ❌ off-DESIGN values ·
   ❌ synchronous heavy work · ❌ importing `@mentor/ui` root in RN (always import `@mentor/ui/tokens`).
