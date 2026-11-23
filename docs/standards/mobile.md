@@ -33,6 +33,10 @@
 - **EAS environment variables** (set on expo.dev, never in the repo): `EXPO_PUBLIC_API_URL`,
   `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (public SDK
   keys) and `GOOGLE_SERVICES_JSON` (a file variable; `app.config.ts` also reads a local `./google-services.json`).
+- **Build archive (`.easignore`, repo root).** It replaces `.gitignore` for EAS, so it repeats those rules, and it
+  keeps `apps/web/public` because `art.ts` imports from it. On Windows, write a nested folder rule without a
+  trailing slash (`apps/web/src`, not `apps/web/src/`); EAS skips the slashed form. Check the archive with
+  `eas build:inspect --stage archive --output <dir>`.
 - **Native projects are generated** (`expo prebuild`); `apps/mobile/android/` and `apps/mobile/ios/` are ignored.
   Prebuild rewrites the `android`/`ios` scripts in `package.json`; do not commit that change.
 - **Icons** (`apps/mobile/assets/`) come from the owner-picked avatar
