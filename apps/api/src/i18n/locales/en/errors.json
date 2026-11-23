@@ -86,6 +86,7 @@
   "PAYMENT_PREMIUM_REQUIRED": "This feature is open on Premium.",
   "PAYMENT_REFUND_NO_CHARGE": "No successful charge to refund was found.",
   "PAYMENT_REFUND_EXCEEDS_CHARGE": "The refund amount exceeds the remaining refundable amount.",
+  "PAYMENT_STORE_MANAGED": "This subscription is managed in the App Store or Google Play. Use the store's subscription settings to cancel or request a refund.",
   "AI_DISABLED": "The coach is closed right now.",
   "AI_PROVIDER_ERROR": "Couldn't reach the coach just now. Let's try again in a moment.",
   "AI_COACH_CONTEXT_STALE": "The source used for this reply is gone. Send a new message with current context.",

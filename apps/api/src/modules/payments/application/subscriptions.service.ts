@@ -43,6 +43,7 @@ import {
   SubscriptionExpired,
 } from "../domain/payments.events";
 import { resolvePurchaseChannel, type PurchaseChannel } from "../domain/purchase-channel";
+import { isStoreProvider, storeProductIdForPlan } from "../domain/store-subscription";
 import {
   PaymentEventsRepository,
   PlansRepository,
@@ -375,6 +376,10 @@ export class SubscriptionsService {
       }
 
       const sub = await this.subsRepo.lockById(lastCharge.subscriptionId, tx);
+      // Apple and Google refund their own sales; the ledger row arrives with the store's event.
+      if (sub && isStoreProvider(sub.provider)) {
+        throw new DomainError(ErrorCode.PAYMENT_STORE_MANAGED, HttpStatus.CONFLICT, { userId });
+      }
 
       // Re-read AFTER acquiring the lock so a concurrent refund that committed first is counted.
       const locked = await this.eventsRepo.listForUserAdmin(userId, 200, tx);
@@ -683,6 +688,8 @@ export class SubscriptionsService {
   async cancel(userId: string, rolesHint?: string[]): Promise<SubscriptionView> {
     const sub = await this.subsRepo.findOpenForUser(userId);
     if (!sub) throw new NotFoundError();
+    // Auto-renew of a store purchase is the store's switch; we only mirror what it reports.
+    if (isStoreProvider(sub.provider)) throw new DomainError(ErrorCode.PAYMENT_STORE_MANAGED, HttpStatus.CONFLICT);
 
     if (sub.status === SubscriptionStatus.INCOMPLETE) {
       if (!sub.providerRef) throw new DomainError(ErrorCode.PAYMENT_TRIAL_PENDING, HttpStatus.CONFLICT);
@@ -972,6 +979,8 @@ function toPlanDto(row: PlanRow, channel: PurchaseChannel): PlanDto {
     seatCount: row.seatCount,
     purchaseEnabled: channel.purchaseEnabled,
     redirectToMobile: channel.redirectToMobile,
+    storePurchaseEnabled: channel.storePurchaseEnabled,
+    storeProductId: storeProductIdForPlan(row.id),
   };
 }
 
@@ -1012,5 +1021,6 @@ function toSubscriptionDto(row: SubscriptionRow): SubscriptionDto {
     currentPeriodEnd: row.currentPeriodEnd?.toISOString() ?? null,
     cancelAtPeriodEnd: row.cancelAtPeriodEnd,
     sponsored: row.provider === SUBSCRIPTION_PROVIDER_SPONSOR,
+    store: isStoreProvider(row.provider) ? row.provider : null,
   };
 }

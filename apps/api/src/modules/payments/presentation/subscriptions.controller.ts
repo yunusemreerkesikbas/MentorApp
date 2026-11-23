@@ -16,6 +16,7 @@ import {
   SubscriptionsService,
   type CheckoutUser,
 } from "../application/subscriptions.service";
+import { StoreSubscriptionsService } from "../application/store-subscriptions.service";
 
 import { CheckoutDto, SubscriptionViewResponseDto } from "./subscription.dto";
 class PromotionOffersDto extends createZodDto(promotionOffersSchema) {}
@@ -26,6 +27,7 @@ export class SubscriptionsController {
   constructor(
     private readonly subscriptions: SubscriptionsService,
     private readonly users: UsersService,
+    private readonly store: StoreSubscriptionsService,
   ) {}
 
   /** Public plan catalog (VAT-inclusive prices; PLACEHOLDER until Phase-0 research). */
@@ -95,5 +97,19 @@ export class SubscriptionsController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   cancel(@CurrentUser() user: RequestUser): Promise<SubscriptionView> {
     return this.subscriptions.cancel(user.id, user.roles);
+  }
+
+  /**
+   * The app calls this right after a store purchase or a restore: the server re-reads the buyer from
+   * RevenueCat and answers with the updated view, without waiting for the webhook.
+   */
+  @ApiBearerAuth()
+  @Post("subscription/store/sync")
+  @ApiOkResponse({ type: SubscriptionViewResponseDto })
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async syncStore(@CurrentUser() user: RequestUser): Promise<SubscriptionView> {
+    await this.store.syncUser(user.id);
+    return this.subscriptions.getView(user.id, user.roles);
   }
 }

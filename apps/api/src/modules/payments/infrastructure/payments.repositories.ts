@@ -97,6 +97,17 @@ export class SubscriptionsRepository {
     return tx ? read(tx) : withUserContext(this.db, { userId }, read);
   }
 
+  /** The user's newest store-billed row in any state: a store refund may land after it expired. */
+  async findLatestByProviders(userId: string, providers: readonly string[], tx: Exec): Promise<SubscriptionRow | undefined> {
+    const rows = await tx
+      .select()
+      .from(subscriptions)
+      .where(and(eq(subscriptions.userId, userId), inArray(subscriptions.provider, [...providers])))
+      .orderBy(desc(subscriptions.createdAt))
+      .limit(1);
+    return rows[0];
+  }
+
   /**
    * The open subscription of each of these users, in one query (W8 seats ask about a whole roster).
    * SERVICE context: the rows belong to several users, so a per-user RLS context cannot read them.

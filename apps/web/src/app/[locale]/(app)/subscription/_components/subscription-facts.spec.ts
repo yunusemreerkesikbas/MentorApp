@@ -16,6 +16,8 @@ const plan: PlanDto = {
   seatCount: 0,
   purchaseEnabled: true,
   redirectToMobile: false,
+  storePurchaseEnabled: false,
+  storeProductId: "premium_monthly",
 };
 
 const active: SubscriptionDto = {
@@ -28,6 +30,7 @@ const active: SubscriptionDto = {
   currentPeriodEnd: "2026-09-12T10:00:00.000Z",
   cancelAtPeriodEnd: false,
   sponsored: false,
+  store: null,
 };
 
 const entitlement = (reason: string, validUntil: string | null): EntitlementDto => ({

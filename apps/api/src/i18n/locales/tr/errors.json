@@ -86,6 +86,7 @@
   "PAYMENT_PREMIUM_REQUIRED": "Bu özellik Premium'a açık.",
   "PAYMENT_REFUND_NO_CHARGE": "İade edilecek başarılı bir ödeme bulunamadı.",
   "PAYMENT_REFUND_EXCEEDS_CHARGE": "İade tutarı, kalan iade edilebilir tutarı aşıyor.",
+  "PAYMENT_STORE_MANAGED": "Bu abonelik App Store veya Google Play üzerinden yönetiliyor. İptal ve iade için mağazadaki abonelik ayarlarını kullanabilirsin.",
   "AI_DISABLED": "Koç şu anda kapalı.",
   "AI_PROVIDER_ERROR": "Koça şimdi ulaşılamadı. Biraz sonra bir daha deneyelim.",
   "AI_COACH_CONTEXT_STALE": "Bu yanıtın dayandığı kaynak artık yok. Güncel bağlamla yeni bir mesaj gönder.",

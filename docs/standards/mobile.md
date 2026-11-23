@@ -34,8 +34,15 @@
   keyboard handling, 44dp touch targets).
 - [x] **Art comes straight from `apps/web/public`** through `apps/mobile/src/lib/art.ts`; do not copy images
   into the mobile app. Icons are Solar via `@solar-icons/react-native` (same import paths as the web).
-- [x] **No Premium upsell on mobile until in-app purchase exists** (PREMIUM badges, trial card, locked
-  nudges stay hidden). A user who subscribed on the web still gets the hero mask, masked Puhu and the daily note.
+- [x] **Premium is sold only on `/premium`, through App Store / Google Play** (`src/lib/store-purchases.ts`,
+  RevenueCat). The buy button shows only while the backend opens the student store channel
+  (`PlanDto.storePurchaseEnabled`) and the build carries a RevenueCat key; PREMIUM badges, trial cards and
+  locked nudges elsewhere stay hidden until a design round adds them. Premium itself is always the
+  backend's `GET /v1/subscription`, whichever channel sold it (web, store, coach seat).
+- [x] **Never sell over an open subscription.** A web subscription or a pending web checkout reads "change it
+  on puhukoc.com"; a store subscription reads "manage it in the store"
+  (`storeScreenMode` in `src/lib/store-purchase-view.ts`). Store copy follows Apple 3.1.2: price, renewal
+  period, auto-renew and how to cancel, with links to the Terms and the Privacy Policy.
 
 - [x] **Reward scenes keep the web's art, copy, order and rules; only the motion is simpler.** One
   `SceneShell` stage (`src/components/celebrations/`) built on `Animated` with the native driver, a haptic
@@ -43,6 +50,9 @@
 
 ## Geliştirmeler (timeline)
 
+- **2026-11-23 | APP-142 Faz 5 (in-app purchase).** `/premium` buys and restores through `react-native-purchases` 11.0.1 (no config plugin; Expo Go runs it in preview mode, so a real purchase needs a development build). The app logs RevenueCat in as `users.id` before each purchase or restore, then calls `POST /v1/subscription/store/sync` and caches the returned view under `["subscription"]`. A user cancel stays silent. A pending payment (`PAYMENT_PENDING_ERROR`) says Premium opens once it is approved, and the webhook opens it. A store account that already owns the subscription (`PRODUCT_ALREADY_PURCHASED` / `RECEIPT_ALREADY_IN_USE`) is pointed to restore. Copy lives in `src/i18n/premium-{tr,en}.ts` (Companion register) and is not registered in the shared catalog. Unit: `store-purchase-view.spec.ts`. The backend path is covered by `apps/api/test/store-subscriptions.e2e-spec.ts` (sandbox webhooks against a stubbed RevenueCat).
+  - **Not yet verified on a device:** the real store sheet, a sandbox purchase, restore, an Android pending payment and the account switch. These need RevenueCat keys, App Store Connect / Play Console products and a development build (see § Store release).
+  - **Handoff (shared files):** the settings screen needs a row that pushes `/premium` (`src/app/(app)/(tabs)/settings.tsx`, Oturum 1).
 - **2026-11-23 | APP-142 Phase 3.** The dashboard links to the notebook desk and goal board. Analysis and notifications open the matching notebook or review scope. The page editor uses the shared notebook document, while the collage uses the shared board coordinates, templates, palette and sticker assets. Camera permission is requested at capture. Private media binds reads to the signed-in session. Save errors leave the draft available for retry. See `apps/mobile/src/components/notebooks/` and `apps/mobile/src/components/vision-board/`.
   - **Android QA pending.** Expo produced an Android bundle. The `Puhu_Pixel` session could not start because ADB failed to initialize and the execution environment denied local connections. The remaining 411 dp TR Light and 360 dp EN Dark runs cover notebook photo save and reopen, the review fan, board save and reopen, community sharing, offline retry and Android Back.
 

@@ -1387,6 +1387,8 @@
     "renewal_auto": "Otomatik",
     "renewal_stops": "Dönem sonunda durur",
     "cancel_button": "Aboneliği iptal et",
+    "store_managed": "Bu abonelik {store} üzerinden. İptal ve iade için mağazanın abonelik ayarlarını kullanabilirsin.",
+    "store_manage_link": "{store} aboneliklerini aç",
     "cancel_confirm_title": "Aboneliği iptal et?",
     "cancel_confirm_message": "Aboneliğin dönem sonunda sona erecek. Premium özellikler o tarihe kadar açık kalır.",
     "cancel_confirm_yes": "Evet, iptal et",

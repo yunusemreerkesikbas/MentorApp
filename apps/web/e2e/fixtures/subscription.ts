@@ -31,6 +31,8 @@ export const plans: PlanDto[] = [
     seatCount: 0,
     purchaseEnabled: false,
     redirectToMobile: false,
+    storePurchaseEnabled: false,
+    storeProductId: "premium_monthly",
   },
 ];
 
@@ -141,6 +143,7 @@ const activeSubscription: SubscriptionView = {
     currentPeriodEnd: "2026-09-12T12:00:00.000Z",
     cancelAtPeriodEnd: false,
     sponsored: false,
+    store: null,
   },
   entitlement: {
     tier: "PREMIUM",

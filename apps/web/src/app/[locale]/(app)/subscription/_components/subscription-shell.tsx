@@ -64,6 +64,12 @@ const FACT_LABEL: Record<
 
 const compactButtonClass = "!min-h-11 !px-4 !py-2 !text-sm";
 
+const STORE_NAME = { APP_STORE: "App Store", PLAY_STORE: "Google Play" } as const;
+const STORE_MANAGE_URL = {
+  APP_STORE: "https://apps.apple.com/account/subscriptions",
+  PLAY_STORE: "https://play.google.com/store/account/subscriptions",
+} as const;
+
 /** VAT-inclusive display (server sends minor units; this is pure display shaping). */
 function formatPrice(minor: number, locale: string): string {
   return (minor / 100).toLocaleString(locale === "en" ? "en-GB" : "tr-TR", {
@@ -284,7 +290,8 @@ export function SubscriptionShell() {
   const heroTitle = plan?.name ?? (ent?.isPremium ? t("chip_premium") : t("chip_free"));
   // A sponsored seat is not the student's to cancel: there is no provider reference behind it,
   // and it ends with the coaching link rather than on a billing boundary.
-  const canCancel = hasOpenSub && !sub?.cancelAtPeriodEnd && !sub?.sponsored
+  // A store subscription is cancelled and refunded in App Store / Google Play, never at iyzico.
+  const canCancel = hasOpenSub && !sub?.cancelAtPeriodEnd && !sub?.sponsored && !sub?.store
     && (!pendingCheckout || Boolean(pendingCheckoutUrl));
   const showSummary = facts.length > 0 || canCancel || reason !== "NONE";
   const heroChip = heroChipKey(reason, Boolean(sub?.cancelAtPeriodEnd));
@@ -398,6 +405,23 @@ export function SubscriptionShell() {
                 >
                   {t(pendingCheckout ? pendingTrial ? "cancel_pending_button" : "cancel_pending_paid_button" : "cancel_button")}
                 </Button>
+              </div>
+            ) : null}
+
+            {sub?.store ? (
+              <div className="mt-5 flex flex-col items-start gap-2">
+                <p className="text-sm" style={{ color: "var(--color-secondary)" }}>
+                  {t("store_managed", { store: STORE_NAME[sub.store] })}
+                </p>
+                <a
+                  href={STORE_MANAGE_URL[sub.store]}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm font-bold underline"
+                  style={{ color: "var(--color-accent)" }}
+                >
+                  {t("store_manage_link", { store: STORE_NAME[sub.store] })}
+                </a>
               </div>
             ) : null}
           </Card>
