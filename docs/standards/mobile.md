@@ -62,7 +62,7 @@
   |---|---|
   | Apple Developer Program + App Store Connect app (`com.puhukoc.app`) | iOS device and TestFlight builds, the APNs key, IAP products, sandbox testers, review |
   | Google Play Console app + service account + license testers | Internal testing track, Play Billing products and base plans, sandbox purchases, `eas submit` |
-  | FCM V1 service-account key uploaded to EAS credentials (Firebase project `puhukoc-d7fdc` with the three Android packages and `GOOGLE_SERVICES_JSON` in all EAS environments are done, 2026-11-24) | Remote push on Android |
+  | Nothing for Android push: Firebase project `puhukoc-d7fdc` (three Android packages), `GOOGLE_SERVICES_JSON` in all EAS environments and the FCM V1 key on all three profiles are done (2026-11-24). Delivery on a device is still unverified | — |
   | RevenueCat (project `Puhukoc`; entitlement `premium`, Play app and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` in EAS done 2026-11-23): App Store app + iOS key, Play service credentials, secret key on the API, offering `default` with `premium_monthly`, webhook to `/v1/webhooks/revenuecat` | Any real purchase, restore or server sync |
   | Apple Paid Apps Agreement, Google payments profile | Selling at all |
 
