@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --experimental-strip-types --test src/lib/*.spec.ts src/stores/*.spec.ts src/i18n/*.spec.ts",
-    "clean": "rimraf .expo .turbo dist tsconfig.tsbuildinfo"
+    "clean": "rimraf .expo .turbo dist tsconfig.tsbuildinfo",
+    "eas-build-post-install": "pnpm --filter \"@mentor/mobile^...\" build"
   },
   "dependencies": {
     "@expo-google-fonts/caveat": "^0.4.2",
