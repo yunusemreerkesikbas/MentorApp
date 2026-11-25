@@ -60,9 +60,9 @@
 
   | Access | Blocks |
   |---|---|
-  | Apple Developer Program + App Store Connect app (`com.puhukoc.app`) | iOS device and TestFlight builds, the APNs key, IAP products, sandbox testers, review |
+  | App Store Connect app (`com.puhukoc.app`). Apple Developer (team `QPS4C2DR25`, Individual), the owner's iPhone, ad hoc signing and APNs key `48PB8JGKKA` on all three profiles are done (2026-11-25); the iOS preview build installs and opens | TestFlight builds, IAP products, sandbox testers, review |
   | Google Play Console app + service account + license testers | Internal testing track, Play Billing products and base plans, sandbox purchases, `eas submit` |
-  | Nothing for Android push: Firebase project `puhukoc-d7fdc` (three Android packages), `GOOGLE_SERVICES_JSON` in all EAS environments and the FCM V1 key on all three profiles are done (2026-11-24). Delivery on a device is still unverified | — |
+  | Nothing for Android push: Firebase project `puhukoc-d7fdc` (three Android packages), `GOOGLE_SERVICES_JSON` in all EAS environments and the FCM V1 key on all three profiles are done (2026-11-24). Delivery on a device (Android or iOS) is still unverified: the production API answers 404 on `POST /v1/notifications/mobile-push-tokens` until this branch's API is deployed | API deploy |
   | RevenueCat (project `Puhukoc`; entitlement `premium`, Play app and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` in EAS done 2026-11-23): App Store app + iOS key, Play service credentials, secret key on the API, offering `default` with `premium_monthly`, webhook to `/v1/webhooks/revenuecat` | Any real purchase, restore or server sync |
   | Apple Paid Apps Agreement, Google payments profile | Selling at all |
 
