@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import type { ExpoConfig, ConfigContext } from "expo/config";
+import { AndroidConfig, withStringsXml } from "expo/config-plugins";
 
 /** The blue behind Puhu in the store icon (the social avatar's own background). */
 const BRAND_BLUE = "#2A4ECB";
@@ -15,10 +16,14 @@ const googleServicesFile =
 export default ({ config }: ConfigContext): ExpoConfig => {
   const appEnv = process.env["APP_ENV"] ?? "development";
   const isProd = appEnv === "production";
+  // `name` names the native Xcode target, and prebuild and EAS strip "ç" differently
+  // (PuhuKocstaging vs PuhuKostaging), so iOS signing fails. Keep it ASCII; the
+  // home-screen label still says "PuhuKoç" through the two overrides below.
+  const displayName = isProd ? "PuhuKoç" : `PuhuKoç (${appEnv})`;
 
-  return {
+  const expoConfig: ExpoConfig = {
     ...config,
-    name: isProd ? "PuhuKoç" : `PuhuKoç (${appEnv})`,
+    name: isProd ? "PuhuKoc" : `PuhuKoc (${appEnv})`,
     slug: "puhukoc",
     owner: "yemredevs-team",
     version: "0.1.0",
@@ -31,6 +36,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       bundleIdentifier: isProd ? "com.puhukoc.app" : `com.puhukoc.app.${appEnv}`,
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
+        CFBundleDisplayName: displayName,
       },
     },
     android: {
@@ -75,4 +81,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       eas: { projectId: process.env["EXPO_PUBLIC_EAS_PROJECT_ID"] ?? "3f80d24f-79fd-44cc-a9ab-4e84b0dc6e40" },
     },
   };
+
+  // Android's launcher label, the counterpart of CFBundleDisplayName above.
+  return withStringsXml(expoConfig, (mod) => {
+    mod.modResults = AndroidConfig.Strings.setStringItem(
+      [AndroidConfig.Resources.buildResourceItem({ name: "app_name", value: displayName })],
+      mod.modResults,
+    );
+    return mod;
+  });
 };
