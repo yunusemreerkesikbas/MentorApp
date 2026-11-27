@@ -84,6 +84,9 @@
   (`PlanDto.storePurchaseEnabled`) and the build carries a RevenueCat key; PREMIUM badges, trial cards and
   locked nudges elsewhere stay hidden until a design round adds them. Premium itself is always the
   backend's `GET /v1/subscription`, whichever channel sold it (web, store, coach seat).
+  **One rule: mobile sells Premium only while the store channel is open** (`storePurchaseEnabled` + a
+  RevenueCat key). Older entries that say "Premium satışı gizli" or "purchases stay off on mobile" mean the
+  channel-closed case; with the channel closed no screen shows a price, a buy button or a Premium line.
 - [x] **Never sell over an open subscription.** A web subscription or a pending web checkout reads "change it
   on puhukoc.com"; a store subscription reads "manage it in the store"
   (`storeScreenMode` in `src/lib/store-purchase-view.ts`). Store copy follows Apple 3.1.2: price, renewal
@@ -93,11 +96,28 @@
   `SceneShell` stage (`src/components/celebrations/`) built on `Animated` with the native driver, a haptic
   where the web plays a sound. The queue rules are shared code in `@mentor/core`, never re-implemented.
 
+## Local mobile tooling
+
+- **Expo MCP** uses [Expo's OAuth server](https://docs.expo.dev/mcp/) for SDK documentation and EAS build and workflow inspection. Use the [official Expo plugin](https://docs.expo.dev/skills/) for the bundled Expo skills and MCP, or register `https://mcp.expo.dev/mcp` directly. Choose one registration per client.
+- **Local Expo tools** require the `expo-mcp` dev dependency in `apps/mobile`. Sign in to the Expo CLI with the same account as the MCP connection. From the repository root in PowerShell, start Metro with `$env:EXPO_UNSTABLE_MCP_SERVER = "1"; pnpm --filter @mentor/mobile dev`. Reconnect the MCP client after starting or stopping Metro.
+- **RevenueCat MCP** uses [RevenueCat OAuth](https://www.revenuecat.com/docs/tools/mcp/setup) for the APP-142 release worktree's product, offering and entitlement checks. Use the RevenueCat AI Toolkit or register `https://mcp.revenuecat.ai/mcp` directly. Use Firebase's plugin for Firebase project inspection and the EAS credentials workflow for Android FCM v1 setup. Keep provider credentials in their respective account settings.
+- **Android device QA** uses [Maestro CLI and its MCP server](https://docs.maestro.dev/get-started/maestro-mcp). Start the Android emulator and confirm that `adb devices -l` lists it before using `maestro mcp`. On Windows, use the Android SDK `platform-tools` path when ADB is missing from PATH.
+
 ## Geliştirmeler (timeline)
+
+- **2026-11-26 | APP-142 Mobil parite · doğrulama düzeltmeleri.** Çalışan seans artık ekrandan çıkınca kaybolmuyor: web'in `mentor.session.active` kaydı ve `resolveResume` kuralları mobile taşındı (`lib/session-view.ts` saf + spec, SecureStore anahtarı `mentor.session.active.v1`, `use-mobile-session-timer.ts` faz/duraklatma değişiminde yazar; geri dönüşte sayaç, duraklatılmış ve süresiz kaldığı yerden; süresi dolan odak bitişe kadar sayılıp kapanır). Avatar yüklemesi göreli bilet URL'sini API tabanına çözüyor (V-004). Yasal bağlantılar 44dp dokunma alanında. Kanıt `apps/mobile/.expo/qa/2026-11-26-verify/`.
+- **2026-11-26 | APP-142 Mobil parite · Durak 3 Topluluk ekleri (A-011).** Paylaşım, soru, yorum ve cevaba görsel eki (Galeri/Kamera, en çok 4, ≤5 MB; `components/community/attachment-picker.tsx`), tüm kartlarda ek galerisi + tam ekran görüntüleyici, dosya ekleri çip olarak uygulama içi tarayıcıda (`attachment-gallery.tsx`), ortak alt yanıt çubuğu (`reply-bar.tsx`) ve yeni `community-comment` yorum detayı (iç içe yanıtlar, yorum yanıtı bildirimi). Dosya yükleme yok (sahip kararı). Plan `docs/plans/2026-11-26-mobile-topluluk-ekleri-plan.md`, kanıt `apps/mobile/.expo/qa/2026-11-26-topluluk/`.
+  - **Gotcha:** API kullanıcı başına aynı anda tek yükleme bileti verir (`storage.upload.active_per_user` = 1); birden çok eki `Promise.all` ile değil sırayla yükle, yoksa ikincisi `upload_limit` alır.
+- **2026-11-26 | APP-142 Mobil parite · Durak 2 Seans & masalar (A-005 + A-011).** Seans ekranı web `/seans`'a geldi: oda fotoğraflı sahne ve sade görünüm, süre çemberi, gömülü ortam sesi (`expo-audio`), ders seçici, Bugün kartı, yol arkadaşı, bitiş + ruh hâli + polaroid paylaşım kartı, ayrı geçmiş ekranı. Masalar: “Masaların” kartı seans ekranında ve Topluluk → Masalar'da aynı; masa kur/katıl/davet sheet'leri ve yeni `study-room` ekranında web'in masa/koltuk webp'leriyle masa sahnesi (koltuk yerleşimi `lib/room-view.ts`). Plan `docs/plans/2026-11-26-mobile-seans-plan.md`, kanıt `apps/mobile/.expo/qa/2026-11-26-{seans,masalar}/`.
+  - **Gotcha:** zamanlayıcı açık seansı yalnız ekran durumunda tutar; masadan “Bu masadasın” yeni ekran açmaz, `router.dismissTo` ile süren seansa döner.
+
+- **2026-11-26 | APP-142 Mobil parite · Durak 1 Profil & ayarlar (A-002).** Ayarlar ekranı web `/ayarlar` sırasına geldi: kimlik (kalem, e-posta doğrulama hapı, topluluk profili), profil düzenleme sheet’i (avatar `putDevicePhoto`), koç veri kapsamı, Google durumu (bağlama web’de), Uygulama kartı (dil/tema satır içi, tavsiye, yardım), Kazanımlar (Bakiye/Görevler/Davet sheet’leri), Hesap kartı (hedef sınav satırı, katılım, koçum, koç ol, silme) ve 6 yasal belge (`expo-web-browser`). Premium satışı gizli. Plan `docs/plans/2026-11-25-mobile-profil-plan.md`, kanıt `apps/mobile/.expo/qa/2026-11-25-profil/`.
+  - **Gotcha:** `react-native-reanimated` Expo Go 58.0.5 ile aynı sürümde (4.7.1) kalmalı; 4.7.2 JS tarafı “Cannot convert undefined value to object” verir.
 
 - **2026-11-23 | APP-142 Faz 5 (in-app purchase).** `/premium` buys and restores through `react-native-purchases` 11.0.1 (no config plugin; Expo Go runs it in preview mode, so a real purchase needs a development build). The app logs RevenueCat in as `users.id` before each purchase or restore, then calls `POST /v1/subscription/store/sync` and caches the returned view under `["subscription"]`. A user cancel stays silent. A pending payment (`PAYMENT_PENDING_ERROR`) says Premium opens once it is approved, and the webhook opens it. A store account that already owns the subscription (`PRODUCT_ALREADY_PURCHASED` / `RECEIPT_ALREADY_IN_USE`) is pointed to restore. Copy lives in `src/i18n/premium-{tr,en}.ts` (Companion register) and is not registered in the shared catalog. Unit: `store-purchase-view.spec.ts`. The backend path is covered by `apps/api/test/store-subscriptions.e2e-spec.ts` (sandbox webhooks against a stubbed RevenueCat).
   - **Not yet verified on a device:** the real store sheet, a sandbox purchase, restore, an Android pending payment and the account switch. These need RevenueCat keys, App Store Connect / Play Console products and a development build (see § Store release).
   - **Handoff (shared files):** the settings screen needs a row that pushes `/premium` (`src/app/(app)/(tabs)/settings.tsx`, Oturum 1).
+
 - **2026-11-23 | APP-142 Phase 3.** The dashboard links to the notebook desk and goal board. Analysis and notifications open the matching notebook or review scope. The page editor uses the shared notebook document, while the collage uses the shared board coordinates, templates, palette and sticker assets. Camera permission is requested at capture. Private media binds reads to the signed-in session. Save errors leave the draft available for retry. See `apps/mobile/src/components/notebooks/` and `apps/mobile/src/components/vision-board/`.
   - **Android QA pending.** Expo produced an Android bundle. The `Puhu_Pixel` session could not start because ADB failed to initialize and the execution environment denied local connections. The remaining 411 dp TR Light and 360 dp EN Dark runs cover notebook photo save and reopen, the review fan, board save and reopen, community sharing, offline retry and Android Back.
 
@@ -244,7 +264,7 @@
     `flattenPlanAdaptationChanges`, `parsePlanAdaptationQuery`, `isPremiumFeatureAvailable`).
   - **Usage:** `pnpm --filter @mentor/mobile test | typecheck | lint`. The Coin path needs
     `ai.plan.coin_enabled` and `economy.enabled`; with the Coin path off the sheet says "Puhu’yla planlama
-    şu an telefonda açık değil." and never shows the server's Premium line (purchases stay off on mobile).
+    şu an telefonda açık değil." and never shows the server's Premium line while the store channel is closed (see § Design parity, the one sale rule).
   - **Gotchas:** iOS drops a modal presented while another is closing, so every sheet → host → preview
     hand-off goes through `createDismissQueue` (flushed by the closing modal's `onDismiss`; Android runs at
     once). Inside a `Modal`, Android back reaches `onRequestClose`, not `BackHandler`: the host routes it to
