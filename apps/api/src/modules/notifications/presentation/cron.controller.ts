@@ -9,6 +9,7 @@ import { MentorshipRiskDigestService } from "../application/mentorship-risk-dige
 import { MentorshipFollowupDueService } from "../application/mentorship-followup-due.service";
 import { CronSecretGuard } from "../../../common/auth/cron-secret.guard";
 import { WaitlistService } from "../../identity/application/waitlist.service";
+import { GoogleMobileAuthService } from "../../identity/application/google-mobile-auth.service";
 import { PhoneVerificationService } from "../../identity/application/phone-verification.service";
 import { PhoneTrialService } from "../../payments/application/phone-trial.service";
 
@@ -28,6 +29,7 @@ export class CronController {
     private readonly authRates: AuthRateLimitService,
     private readonly phoneTrials: PhoneTrialService,
     private readonly waitlist: WaitlistService,
+    private readonly mobileGoogle: GoogleMobileAuthService,
   ) {}
 
   @Post("process-jobs")
@@ -43,6 +45,7 @@ export class CronController {
       this.authRates.purgeExpired(),
       this.phoneTrials.purgeExpired(),
       this.waitlist.purgeExpired(),
+      this.mobileGoogle.purgeExpired(),
     ]);
     return result;
   }

@@ -162,10 +162,10 @@ test("boş ve ilk deneme durumlarını sakin biçimde gösterir", async ({
   await gotoAnalysis(firstPage, "/analiz?tab=progress");
   await expect(firstPage.getByTestId("analysis-latest-net")).toHaveAttribute(
     "aria-label",
-    "Son net: 42.00",
+    "Son net: 42,00",
   );
   await expect(firstPage.getByTestId("analysis-latest-net")).toHaveText(
-    "42.00",
+    "42,00",
   );
   await expect(firstPage.getByTestId("analysis-net-delta")).toHaveCount(0);
   await expect(
@@ -202,8 +202,8 @@ test("konu odağını tek ledge'e taşır, net seyrini ve dersleri açık göste
   });
   await gotoAnalysis(page, "/analiz?tab=progress");
 
-  await expect(page.getByTestId("analysis-latest-net")).toHaveText("48.00");
-  await expect(page.getByTestId("analysis-net-delta")).toContainText("+6.00");
+  await expect(page.getByTestId("analysis-latest-net")).toHaveText("48,00");
+  await expect(page.getByTestId("analysis-net-delta")).toContainText("+6,00");
   await expect(page.getByText("Yeni rekor", { exact: true })).toBeVisible();
   const hero = page.getByTestId("analysis-improvement-cycle");
   await expect(
@@ -434,7 +434,7 @@ test("deneme formu boşu kendisi doldurur, aşımı durdurur ve kayıt anında d
   // The toast and banner are gone: the saved moment takes the form's place and the focus.
   const saved = page.getByTestId("analysis-saved");
   await expect(saved).toBeFocused();
-  await expect(saved.getByTestId("analysis-saved-net")).toHaveText("42.00");
+  await expect(saved.getByTestId("analysis-saved-net")).toHaveText("42,00");
   // A count and a door, never seventeen auto-created cards: the student picks what to file.
   await expect(saved.getByText(/17 yanlış var/)).toBeVisible();
   await expect(
@@ -500,7 +500,7 @@ for (const latest of [true, false]) {
     if (latest) {
       await expect(saved.getByText(ghostNarrationText)).toBeVisible();
       await expect(saved.getByText("Puhu’dan", { exact: true })).toBeVisible();
-      await expect(saved.getByText("-6.00")).toBeVisible();
+      await expect(saved.getByText("-6,00")).toBeVisible();
       await expect(saved.getByRole("heading", { name: "Derslere göre fark" })).toBeVisible();
       // The hero on Gelişim reads the same narration instead of asking again.
       await saved.getByRole("button", { name: "Gelişimini gör" }).click();

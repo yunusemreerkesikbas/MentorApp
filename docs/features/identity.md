@@ -36,6 +36,7 @@ context helpers (`withUserContext` / `withServiceContext`).
 | `POST /v1/auth/{signup,login,refresh,logout,verify-email,forgot-password,reset-password}` | Student/coach auth lifecycle (Turnstile + enumeration-safe; supports `X-Client-Platform: mobile`) |
 | `POST /v1/auth/admin/{login,refresh,logout}` | Separate admin session & `mentor_admin_refresh` cookie |
 | `GET /v1/auth/google/{status,start,callback}` | Google OAuth sign-in / sign-up |
+| `POST /v1/auth/google/mobile/{start,redeem}`, `GET /v1/auth/google/mobile/{browser,return}` | App-initiated Google OAuth and one-time browser handoff |
 | `GET\|POST /v1/users/me/auth-accounts/google{,/start}` | Inspect or initiate password-confirmed Google linking |
 | `POST /v1/auth/waitlist` | Join public invite-only pilot waitlist |
 | `GET\|PATCH /v1/users/me` | Profile & onboarding (`displayName`, `username`, `examType` across `KPSS · YKS · LGS · ALES · DGS`, `avatarStorageKey`) |
@@ -48,6 +49,8 @@ context helpers (`withUserContext` / `withServiceContext`).
 ---
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
+
+- **2026-11-28 — Google sign-in on Android (QA-04).** In an installed PuhuKoç build, select **Continue with Google** on sign-in or student sign-up after accepting the required terms. Complete Google in the system browser and tap **Return to PuhuKoç**. The flow uses the existing Google OAuth flag, callback, account linking and admission rules. The browser hands off without a token and the app exchanges its verifier once against a temporary RLS-protected attempt. Install migration `0144_google_mobile_attempts` before serving the new API. Expo Go lacks the registered callback scheme. See `google-mobile-auth.service.ts`, `google-mobile.controller.ts`, and the mobile `google-auth-button.tsx`.
 
 - **2026-11-27 — Android username validation.** Enter an invalid username in the onboarding profile or profile editor to see the rule beside the field, in Turkish or English. Both forms use the existing shared username schema. See `profile-step.tsx` and `profile-edit-sheet.tsx`.
 

@@ -1,15 +1,11 @@
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import {
-  hasCompletedOnboarding,
-  isWaitlistOn,
-  opensWaitlist,
-  postAuthDestination,
-} from "@mentor/core";
+import { isWaitlistOn, opensWaitlist } from "@mentor/core";
 import { ApiClientError } from "@mentor/api-client";
 import { signupSchema } from "@mentor/validation";
 import { AuthFormLink, AuthFormScreen, type AuthFormPose } from "../../components/auth/auth-form-screen.js";
+import { GoogleAuthButton } from "../../components/auth/google-auth-button.js";
 import { Button, Chip, TextField, AppText } from "../../components/ui/index.js";
 import { haptics } from "../../lib/haptics.js";
 import { STUDENT_CORE_ONLY } from "../../lib/release-scope.js";
@@ -22,7 +18,7 @@ import { useThemeTokens } from "../../providers/theme-provider.js";
 export default function SignupScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ role?: string }>();
-  const { signup } = useAuth();
+  const { signup, acceptSession } = useAuth();
   const { availability } = useAppAvailability();
   const { space } = useThemeTokens();
   const { locale } = useLocale();
@@ -39,6 +35,7 @@ export default function SignupScreen() {
   const [kvkkAccepted, setKvkkAccepted] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (isWaitlistOn(availability)) {
@@ -48,6 +45,15 @@ export default function SignupScreen() {
   }
 
   const isCoachIntent = intent === "COACH";
+
+  const showAuthError = (error: unknown) => {
+    haptics.error();
+    if (error instanceof ApiClientError && opensWaitlist(error.body.code)) {
+      router.replace(isCoachIntent ? "/(auth)/waitlist?role=coach" : "/(auth)/waitlist");
+      return;
+    }
+    setErrorMessage(error instanceof ApiClientError ? error.message : tCommon("error_body"));
+  };
 
   const openLegalDocument = async (document: SignupLegalDocument) => {
     setErrorMessage(null);
@@ -59,6 +65,7 @@ export default function SignupScreen() {
   };
 
   const handleSubmit = async () => {
+    if (submitting || googleSubmitting) return;
     setErrorMessage(null);
     if (!kvkkAccepted) {
       haptics.error();
@@ -90,27 +97,10 @@ export default function SignupScreen() {
 
     setSubmitting(true);
     try {
-      const user = await signup(parsed.data);
+      await signup(parsed.data);
       haptics.success();
-      if (!hasCompletedOnboarding(user)) {
-        router.replace("/(onboarding)" as never);
-        return;
-      }
-      const destination = postAuthDestination(user, null, availability);
-      router.replace(destination as never);
     } catch (err) {
-      haptics.error();
-      if (err instanceof ApiClientError && opensWaitlist(err.body.code)) {
-        router.replace(
-          (isCoachIntent
-            ? "/(auth)/waitlist?role=coach"
-            : "/(auth)/waitlist") as never,
-        );
-        return;
-      }
-      setErrorMessage(
-        err instanceof ApiClientError ? err.message : tCommon("error_body"),
-      );
+      showAuthError(err);
     } finally {
       setSubmitting(false);
     }
@@ -121,8 +111,10 @@ export default function SignupScreen() {
       subtitle={isCoachIntent ? t("signup_coach_intro") : undefined} pose={pose}>
       {STUDENT_CORE_ONLY ? null : (
         <View style={styles.intentRow}>
-          <Chip label={t("coach_switch_student")} selected={!isCoachIntent} onPress={() => setIntent("STUDENT")} />
-          <Chip label={t("signup_title_coach")} selected={isCoachIntent} onPress={() => setIntent("COACH")} />
+          <Chip label={t("coach_switch_student")} selected={!isCoachIntent}
+            onPress={() => { if (!submitting && !googleSubmitting) setIntent("STUDENT"); }} />
+          <Chip label={t("signup_title_coach")} selected={isCoachIntent}
+            onPress={() => { if (!submitting && !googleSubmitting) setIntent("COACH"); }} />
         </View>
       )}
       <TextField
@@ -183,11 +175,25 @@ export default function SignupScreen() {
       <Button
         label={t("signup_submit")}
         loading={submitting}
+        disabled={googleSubmitting}
         onPress={() => {
           void handleSubmit();
         }}
         variant="primary"
       />
+      {!isCoachIntent ? (
+        <GoogleAuthButton mode="signup" disabled={submitting}
+          kvkkAccepted={kvkkAccepted} termsAccepted={termsAccepted}
+          onPendingChange={(pending) => {
+            setGoogleSubmitting(pending);
+            if (pending) setErrorMessage(null);
+          }}
+          onSession={async (session) => {
+            await acceptSession(session);
+            haptics.success();
+          }}
+          onError={showAuthError} />
+      ) : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: space.xs }}>
         <AppText tone="secondary">{t("login_prompt")}</AppText>
         <AuthFormLink label={t("login_link")} onPress={() => router.push("/(auth)/login")} />

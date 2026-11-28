@@ -9,6 +9,9 @@ import { GoogleAuthService } from "./application/google-auth.service";
 import { GoogleLinkingService } from "./application/google-linking.service";
 import { GoogleLinkingRepository } from "./infrastructure/google-linking.repository";
 import { GoogleLinkingController } from "./presentation/google-linking.controller";
+import { GoogleMobileAuthService } from "./application/google-mobile-auth.service";
+import { GoogleMobileRepository } from "./infrastructure/google-mobile.repository";
+import { GoogleMobileController } from "./presentation/google-mobile.controller";
 import { TokenService } from "./application/token.service";
 import { TurnstileService } from "./application/turnstile.service";
 import { UsersService } from "./application/users.service";
@@ -47,7 +50,7 @@ import { NetgsmSmsAdapter } from "./infrastructure/netgsm-sms.adapter";
       }),
     }),
   ],
-  controllers: [AuthController, UsersController, FollowController, GoogleLinkingController, PhoneController],
+  controllers: [AuthController, UsersController, FollowController, GoogleLinkingController, GoogleMobileController, PhoneController],
   providers: [
     AuthService,
     AuthRateLimitService,
@@ -55,6 +58,8 @@ import { NetgsmSmsAdapter } from "./infrastructure/netgsm-sms.adapter";
     GoogleAuthService,
     GoogleLinkingService,
     GoogleLinkingRepository,
+    GoogleMobileAuthService,
+    GoogleMobileRepository,
     TokenService,
     TurnstileService,
     UsersService,
@@ -74,6 +79,6 @@ import { NetgsmSmsAdapter } from "./infrastructure/netgsm-sms.adapter";
     PhoneVerificationRepository,
     NetgsmSmsAdapter,
   ],
-  exports: [SignupInvitationRepository, WaitlistService, AuthService, AuthRateLimitService, UsersRepository, UsersService, FollowService, BuddyService, TokenService, SocialErasureService, PhoneVerificationService],
+  exports: [SignupInvitationRepository, WaitlistService, AuthService, AuthRateLimitService, UsersRepository, UsersService, FollowService, BuddyService, TokenService, SocialErasureService, PhoneVerificationService, GoogleMobileAuthService],
 })
 export class IdentityModule {}

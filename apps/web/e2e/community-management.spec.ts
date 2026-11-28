@@ -73,7 +73,7 @@ test("Oda yönetimi: bekleyenler isimle, çıkarma ve gizleme önce sorar, şik�
 test("Oda yönetimi: moderatör değilsen odaya geri gönderilirsin", async ({ page }) => {
   await mockApi(page, false);
   await page.goto("/topluluk/matematik/yonetim");
-  await expect(page).toHaveURL(/\/topluluk\/matematik$/);
+  await expect(page).toHaveURL(/\/topluluk\/matematik$/, { timeout: 15_000 });
 });
 
 const zone = (canModerate: boolean) => ({

@@ -14,6 +14,7 @@ import { AnalysisHistoryCard, AnalysisSubjectsCard } from "../../../components/a
 import { AnalysisSavedCard } from "../../../components/analysis/analysis-saved-card.js";
 
 import { MockExamEntryView } from "../../../components/analysis/mock-exam-entry-view.js";
+import { useKeyboardOpen } from "../../../components/navigation/role-tab-bar.js";
 import { FormSheet, PanelCard, PanelCardTitle } from "../../../components/panel/primitives.js";
 import { AppText, ScreenLoadingSkeleton, StateView } from "../../../components/ui/index.js";
 import {
@@ -27,6 +28,7 @@ import { useThemeTokens } from "../../../providers/theme-provider.js";
 
 export default function AnalysisScreen() {
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardOpen();
   const router = useRouter();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -126,7 +128,7 @@ export default function AnalysisScreen() {
       ref={scrollRef}
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic"
-      style={{ flex: 1, backgroundColor: palette.bg }}
+      style={{ flex: 1, backgroundColor: palette.bg, marginBottom: keyboardOpen ? 0 : tabBarClearance(insets.bottom) }}
       refreshControl={
         <RefreshControl
           refreshing={taxonomyQuery.isRefetching || analysisQuery.isRefetching}
@@ -136,7 +138,7 @@ export default function AnalysisScreen() {
       }
       contentContainerStyle={{
         paddingTop: space.lg,
-        paddingBottom: tabBarClearance(insets.bottom),
+        paddingBottom: space.lg,
         paddingHorizontal: space.lg,
         gap: space.lg,
       }}

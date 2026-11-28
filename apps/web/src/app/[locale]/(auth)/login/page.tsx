@@ -3,9 +3,11 @@
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { coachInvitationCodeFromWebPath } from "@mentor/core";
 import { SectionHeading } from "@mentor/ui";
 import { Field, FormError, SubmitButton } from "@/components/form";
 import { GoogleAuthFeedback } from "@/components/google-auth-feedback";
+import { CoachInvitationAppLink } from "@/components/mentorship/coach-invitation-app-link";
 import { LazyWaitlistModal, SignupCta } from "@/components/waitlist/signup-cta";
 import { useAuth } from "@/lib/auth-context";
 import { useAppAvailability } from "@/lib/app-availability";
@@ -32,6 +34,11 @@ export default function LoginPage() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const reason = useSyncExternalStore(subscribe, () => loginSecurityReason(window.location.search), () => null);
+  const coachInviteCode = useSyncExternalStore(
+    subscribe,
+    () => coachInvitationCodeFromWebPath(readAuthNextParam()),
+    () => null,
+  );
   const googleErrorCode = useSyncExternalStore(
     subscribe,
     () => new URLSearchParams(window.location.search).get("googleErrorCode"),
@@ -77,6 +84,7 @@ export default function LoginPage() {
         {translate("title")}
       </SectionHeading>
       {reason ? <p role="status" className="text-sm text-[var(--color-secondary)]">{translate(reason)}</p> : null}
+      <CoachInvitationAppLink code={coachInviteCode} />
       <Field
         label={translate("email")}
         name="email"

@@ -59,10 +59,10 @@ export function AnalysisFocusCard({
           <AppText variant="title" accessibilityRole="header">{t("title_empty")}</AppText>
           <AppText tone="secondary">{t("reason_empty")}</AppText>
         </View>
-        <AnalysisFocusSteps />
         <LedgeButton accessibilityLabel={label} onPress={onEntry}>
           {(ink) => <><AddIcon size={20} color={ink} /><AppText variant="cardTitle" tone="ctaInk">{label}</AppText></>}
         </LedgeButton>
+        <AnalysisFocusSteps />
       </PanelCard>
     );
   }

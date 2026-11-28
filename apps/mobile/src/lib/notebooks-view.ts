@@ -1,5 +1,5 @@
 import type { NotebookContentsPageDto, NotebookInkStroke, NotebookPageDoc, NotebookPageItem, VisionBoardTextItem } from "@mentor/types";
-import { notebookPageIndexSchema } from "@mentor/validation";
+import { NOTEBOOK_INK_MAX_TOTAL_POINTS, NOTEBOOK_PAGE_MAX_STROKES, notebookPageIndexSchema } from "@mentor/validation";
 
 export function nextPageIndex(pages: Pick<NotebookContentsPageDto, "pageIndex">[]) {
   return pages.reduce((next, page) => Math.max(next, page.pageIndex + 1), 0);
@@ -34,4 +34,34 @@ export function appendStroke(doc: NotebookPageDoc, stroke: NotebookInkStroke, ma
   if (remaining < 2) return doc;
   const points = stroke.points.slice(0, remaining * 3);
   return { ...doc, ink: [...doc.ink, { ...stroke, points }] };
+}
+
+type Ink = NotebookPageDoc["ink"];
+export type NotebookInkHistory = { doc: NotebookPageDoc; past: Ink[]; future: Ink[] };
+export type NotebookInkEdit =
+  | { type: "draw"; stroke: NotebookInkStroke }
+  | { type: "erase"; ids: ReadonlySet<string> }
+  | { type: "undo" }
+  | { type: "redo" };
+
+const MAX_INK_HISTORY = 30;
+
+export function editNotebookInk(state: NotebookInkHistory, action: NotebookInkEdit): NotebookInkHistory {
+  const { doc, past, future } = state;
+  if (action.type === "undo") {
+    const ink = past.at(-1);
+    return ink ? { doc: { ...doc, ink }, past: past.slice(0, -1), future: [...future, doc.ink] } : state;
+  }
+  if (action.type === "redo") {
+    const ink = future.at(-1);
+    return ink ? { doc: { ...doc, ink }, past: [...past, doc.ink], future: future.slice(0, -1) } : state;
+  }
+  let next: NotebookPageDoc;
+  if (action.type === "draw") {
+    next = appendStroke(doc, action.stroke, NOTEBOOK_PAGE_MAX_STROKES, NOTEBOOK_INK_MAX_TOTAL_POINTS);
+  } else {
+    const ink = doc.ink.filter(stroke => !action.ids.has(stroke.id));
+    next = ink.length === doc.ink.length ? doc : { ...doc, ink };
+  }
+  return next === doc ? state : { doc: next, past: [...past, doc.ink].slice(-MAX_INK_HISTORY), future: [] };
 }

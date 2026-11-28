@@ -95,6 +95,8 @@ PuhuKoç's core trust boundaries:
 
 ## 5. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-11-28 — Coach invitation handoff (QA-02).** Share from the coach invite card to send the code with the localized web invitation. On a phone, the invitation or its sign-in page offers **Open in the app**. In an installed PuhuKoç build, the code stays in memory during sign-in, registration and onboarding, then prefills **My Coach**. The student still opens the preview and confirms the displayed sharing scope. A process restart before handoff requires reopening the link. See `coach-invitation.ts`, the mobile `coach-invitation` route and `coach-invitation-app-link.tsx`.
+
 - **2026-11-27 — Seven-day progress parity.** The coach rollup rounds total focus seconds to the nearest minute, matching student session history. Plan completion counts all tasks through the current Istanbul date, including pending tasks today. Future tasks stay outside the window. The updated rate also feeds the coach’s plan risk signal. See `cohort-evidence.service.ts`, `cohort-evidence.repository.ts`, and the shared core helpers.
 
 - **2026-11-27 — Phone-width student reports.** Open a student’s overview to generate or view previous briefs. The brief actions stack on phones so the full labels fit. See `coach-student-overview-tab.tsx`.

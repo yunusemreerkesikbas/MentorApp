@@ -21,6 +21,7 @@
     "join_failed_already_member": "You are already at this table.",
     "join_failed_error": "We could not join the room. Try again in a moment?",
     "invite_copy_link": "Copy invite link",
+    "open_in_app": "Open in the app",
     "back_panel": "← Back to Dashboard",
     "back_plan": "← Back to Plan",
     "show_password": "Show password",

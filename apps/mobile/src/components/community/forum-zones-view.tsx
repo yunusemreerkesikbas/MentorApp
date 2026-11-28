@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
 import { ApiClientError } from "@mentor/api-client";
 import type { ZoneType, ZoneView } from "@mentor/types";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -52,6 +53,7 @@ export function ForumZonesView({
   onOpenThread: (post: CommunityPostModel) => void;
   onOpenMember: (username: string) => void;
 }) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { availability } = useAppAvailability();
   const t = useTranslations("community");
@@ -166,6 +168,7 @@ export function ForumZonesView({
 
   const isMember = activeZone.myStatus === "ACTIVE";
   const canPost = isMember && activeZone.type !== "ANNOUNCEMENT";
+  const canLeave = isMember && activeZone.myRole !== "OWNER";
 
   return (
     <View style={styles.root}>
@@ -221,7 +224,7 @@ export function ForumZonesView({
         ) : null}
 
         {isMember ? (
-          <View style={styles.memberActions}>
+          canPost || canLeave ? <View style={styles.memberActions}>
             {canPost ? (
               <View style={styles.composeFlex}>
                 <LedgeButton
@@ -236,13 +239,15 @@ export function ForumZonesView({
                 </LedgeButton>
               </View>
             ) : null}
-            <Button
-              label={t("leave_zone_cta")}
-              onPress={() => setLeaveConfirmOpen(true)}
-              loading={membershipBusy}
-              variant="secondary"
-            />
-          </View>
+            {canLeave ? (
+              <Button
+                label={t("leave_zone_cta")}
+                onPress={() => setLeaveConfirmOpen(true)}
+                loading={membershipBusy}
+                variant="secondary"
+              />
+            ) : null}
+          </View> : null
         ) : (
           <View style={styles.joinBox}>
             <AppText variant="caption" tone="secondary">
@@ -257,6 +262,13 @@ export function ForumZonesView({
             </LedgeButton>
           </View>
         )}
+        {activeZone.canModerate ? (
+          <Button
+            label={t("manage_link")}
+            onPress={() => router.push({ pathname: "/(app)/community/manage", params: { slug: activeZone.slug } })}
+            variant="secondary"
+          />
+        ) : null}
       </PanelCard>
 
       <SlidingTabs

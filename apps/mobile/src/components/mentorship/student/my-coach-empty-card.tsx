@@ -27,17 +27,17 @@ export function MyCoachEmptyCard({
   const [codeDraft, setCodeDraft] = useState(() =>
     initialCode ? parseInviteCodeFromInput(initialCode) : "",
   );
-  const [preview, setPreview] = useState<MentorshipInvitationPreviewDto | null>(null);
+  const [preview, setPreview] = useState<(MentorshipInvitationPreviewDto & { code: string }) | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const normalizedCode = parseInviteCodeFromInput(codeDraft);
 
   const previewMutation = useMutation({
-    mutationFn: () => previewInvitation(normalizedCode),
-    onSuccess: (res) => {
+    mutationFn: previewInvitation,
+    onSuccess: (res, code) => {
       void haptics.selection();
       setErrorMsg(null);
-      setPreview(res);
+      setPreview({ ...res, code });
     },
     onError: (err) => {
       void haptics.error();
@@ -46,7 +46,7 @@ export function MyCoachEmptyCard({
   });
 
   const acceptMutation = useMutation({
-    mutationFn: () => acceptInvitation(normalizedCode),
+    mutationFn: acceptInvitation,
     onSuccess: (linked) => {
       void haptics.success();
       setErrorMsg(null);
@@ -108,7 +108,7 @@ export function MyCoachEmptyCard({
             label={t("preview_invite_cta")}
             disabled={!normalizedCode}
             loading={previewMutation.isPending}
-            onPress={() => previewMutation.mutate()}
+            onPress={() => previewMutation.mutate(normalizedCode)}
           />
         </PanelCard>
       ) : (
@@ -173,7 +173,7 @@ export function MyCoachEmptyCard({
             <Button
               label={t("accept_invite_cta")}
               loading={acceptMutation.isPending}
-              onPress={() => acceptMutation.mutate()}
+              onPress={() => acceptMutation.mutate(preview.code)}
             />
             <Button
               label={t("cancel_preview_cta")}

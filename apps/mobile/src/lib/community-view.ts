@@ -5,11 +5,17 @@ import type {
   ForumPollView,
   ForumTagView,
   LeaderboardWindow,
+  ReportView,
   ThreadStatus,
   ThreadView,
   ZoneType,
   ZoneView,
 } from "@mentor/types";
+
+export function forumReportRestorePath({ targetType, targetId }: Pick<ReportView, "targetType" | "targetId">): string {
+  const segment = targetType === "THREAD" ? "threads" : "answers";
+  return `/v1/forum/${segment}/${encodeURIComponent(targetId)}/restore`;
+}
 
 const IST_OFFSET_MS = 3 * 60 * 60 * 1000;
 

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiClientError } from "@mentor/api-client";
+import { parseCoachInvitationCode } from "@mentor/core";
 import { MentorshipStackBar } from "../../components/mentorship/coach-identity-badges.js";
 import { MyCoachEmptyCard } from "../../components/mentorship/student/my-coach-empty-card.js";
 import { MyCoachFollowupsCard } from "../../components/mentorship/student/my-coach-followups-card.js";
@@ -18,6 +19,7 @@ import { extractMentorshipError } from "../../lib/mentorship-view.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
+import { useCoachInvitationStore } from "../../stores/coach-invitation.store.js";
 
 export default function MyCoachScreen() {
   const insets = useSafeAreaInsets();
@@ -28,9 +30,15 @@ export default function MyCoachScreen() {
   const tCommon = useTranslations("common");
   const toast = useToast();
   const params = useLocalSearchParams<{ code?: string | string[]; welcome?: string }>();
-  const initialCode = Array.isArray(params.code) ? params.code[0] : params.code;
+  const initialCode = parseCoachInvitationCode(params.code);
   const [justAccepted, setJustAccepted] = useState(params.welcome === "1");
   const [followupsTick, setFollowupsTick] = useState(0);
+
+  useEffect(() => {
+    if (initialCode && useCoachInvitationStore.getState().code === initialCode) {
+      useCoachInvitationStore.setState({ code: null });
+    }
+  }, [initialCode]);
 
   const coachQuery = useQuery({
     queryKey: ["my-coach"],
@@ -80,7 +88,10 @@ export default function MyCoachScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.bg }]}>
-      <MentorshipStackBar title={t("my_coach_title")} onBack={() => router.back()} />
+      <MentorshipStackBar title={t("my_coach_title")} onBack={() => {
+        if (router.canGoBack()) router.back();
+        else router.replace("/(app)/(tabs)/dashboard");
+      }} />
       <ScrollView
         style={styles.scroll}
         keyboardShouldPersistTaps="handled"
@@ -113,8 +124,9 @@ export default function MyCoachScreen() {
         ) : off || coach === null ? (
           <>
             <MyCoachEmptyCard
+              key={initialCode}
               off={off}
-              initialCode={initialCode}
+              initialCode={initialCode ?? undefined}
               onAccepted={async () => {
                 setJustAccepted(true);
                 setFollowupsTick((n) => n + 1);

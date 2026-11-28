@@ -94,6 +94,10 @@
 
 ## 5. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-11-28 — Android notebook ink editing (QA-05).** Open a notebook page and select **Pen** or **Eraser**. A sweep erases every stroke it touches as one edit, including previously saved strokes. Use **Undo** and **Redo** before saving. Finish drawing to scroll the page again. History applies to ink edits in the current session, and a new edit clears the redo stack. See `notebook-page-editor.tsx`, `notebook-canvas.tsx`, and the shared `packages/core/src/notebook-ink.ts`.
+
+- **2026-11-28 — Android first mock exam CTA (QA-01).** Open **Analiz → Gelişim** with no recorded results and tap **İlk denemeni gir** above the guidance steps. The Analysis scroll viewport ends above the floating navigation and expands when the keyboard hides the bar. The phone-width web tests now expect the Turkish net format, such as `42,00`. See the mobile Analysis screen and focus card and `apps/web/e2e/analysis.spec.ts`.
+
 - **2026-11-28 — Notebook page photo preview (V-002).** Web notebook pages display signed photos without requiring storage CORS headers. Select a photo and choose **Enlarge photo**, or double-click it. The preview uses the existing signed URL and the notebook lightbox. Vision Board export still requests CORS so it can read canvas pixels. See `notebook-page-stage.tsx`, `notebook-image-lightbox.tsx` and `bounded-media.spec.ts`.
 
 - **2026-11-27 — Mobile collage labels.** Goal text scales within its collage layer when there is little vertical space. Stored coordinates and typography settings are preserved. See `apps/mobile/src/components/vision-board/board-item.tsx`.

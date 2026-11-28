@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { coachInvitationWebLink } from "@mentor/core";
 import type {
   MentorshipCoachOverviewDto,
   MentorshipCoachRegistrationStateDto,
@@ -61,7 +62,7 @@ export function CoachInviteSeatsCard({
     void haptics.selection();
     try {
       await Share.share({
-        message: t("invite_share_message", { code: code.code }),
+        message: `${t("invite_share_message", { code: code.code })}\n${coachInvitationWebLink(code.code, locale)}`,
       });
     } catch {
       // User cancelled share sheet

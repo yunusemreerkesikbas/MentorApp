@@ -19,6 +19,7 @@ import { CompleteStep, type ReadySummary } from "../../components/onboarding/com
 import { FieldStep } from "../../components/onboarding/field-step.js";
 import { WhyStep } from "../../components/onboarding/why-step.js";
 import { useAuth } from "../../providers/auth-provider.js";
+import { useCoachInvitationStore } from "../../stores/coach-invitation.store.js";
 import { usePreferencesStore } from "../../stores/preferences.store.js";
 
 /**
@@ -170,7 +171,12 @@ export default function OnboardingWizardScreen() {
           summary={summary}
           onFinish={(destination) => {
             setOnboardingCompleted(true);
-            router.replace(destination as never);
+            const { code } = useCoachInvitationStore.getState();
+            if (code && audience === "student") {
+              router.replace({ pathname: "/(app)/my-coach", params: { code } });
+            } else {
+              router.replace(destination as never);
+            }
           }}
         />
       );

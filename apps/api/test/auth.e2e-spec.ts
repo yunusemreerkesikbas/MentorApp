@@ -4,6 +4,7 @@ import { Test } from "@nestjs/testing";
 import { ThrottlerStorage } from "@nestjs/throttler";
 import cookieParser from "cookie-parser";
 import request from "./browser-request";
+import nativeRequest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FeatureFlag } from "../src/common/config/config.catalog";
 import { ConfigRegistryService } from "../src/common/config/config-registry.service";
@@ -393,6 +394,28 @@ describe("identity (e2e)", () => {
     );
     expect(res.status).toBe(302);
     expect(res.headers.location).toContain("googleError=");
+  });
+
+  it("redeems a mobile Google handoff once and only with its private verifier", async () => {
+    const api = nativeRequest(app.getHttpServer());
+    const base = "/v1/auth/google/mobile";
+    const native = { "X-Client-Platform": "mobile" };
+    const { body } = await api.post(`${base}/start`).set(native).send({ mode: "login", locale: "tr" }).expect(200);
+    const browserUrl = new URL(body.browserUrl);
+    expect(browserUrl.search).toBe(`?id=${body.id}`);
+    const browser = await api.get(`${browserUrl.pathname}${browserUrl.search}`).expect(302);
+    const state = new URL(browser.headers.location).searchParams.get("state");
+    const cookie = browser.headers["set-cookie"]?.[0]?.split(";")[0];
+    expect(state).toBeTruthy();
+    expect(cookie).toContain("mentor_google_oauth=");
+    await api.get("/v1/auth/google/callback").set("Cookie", cookie!)
+      .query({ state, error: "access_denied" }).expect(303)
+      .expect("Location", `${base}/return?locale=tr`);
+    const redeem = (verifier: string) => api.post(`${base}/redeem`).set(native).send({ id: body.id, verifier });
+    await redeem("z".repeat(43)).expect(400);
+    const attempts = await Promise.all([redeem(body.verifier), redeem(body.verifier)]);
+    expect(attempts.map(({ status }) => status).sort()).toEqual([204, 400]);
+    expect(attempts.find(({ status }) => status === 204)?.headers["set-cookie"]).toBeUndefined();
   });
 
   it("forgot-password always returns 200 (no enumeration)", async () => {
