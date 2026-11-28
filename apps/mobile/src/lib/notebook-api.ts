@@ -1,6 +1,6 @@
 import { http } from "@mentor/api-client";
-import type { CreateNotebookInput, NotebookContentsDto, NotebookDto, NotebookImageUploadUrlDto, NotebookOverviewDto, NotebookPageDoc, NotebookPageDto, NotebookSummaryDto, Paginated, UpdateNotebookInput } from "@mentor/types";
-import { NOTEBOOK_IMAGE_MAX_BYTES, NOTEBOOK_IMAGE_MIMES } from "@mentor/validation";
+import type { CreateNotebookInput, NotebookEntryDto, NotebookContentsDto, NotebookDto, NotebookImageUploadUrlDto, NotebookOverviewDto, NotebookPageDoc, NotebookPageDto, NotebookSummaryDto, Paginated, UpdateNotebookInput } from "@mentor/types";
+import { NOTEBOOK_IMAGE_MAX_BYTES, NOTEBOOK_IMAGE_MIMES, type AttachmentInput } from "@mentor/validation";
 import { getApiBaseUrl } from "./env.js";
 import { devicePhotoSize, pickDevicePhoto, putDevicePhoto } from "./device-photo.js";
 
@@ -8,10 +8,10 @@ const desk = "/v1/coaching/notebooks";
 const mistake = "/v1/coaching/notebook";
 const bookPath = (id?: string) => id ? desk + "/" + encodeURIComponent(id) : mistake;
 export const listBooks = (page: number) => http<Paginated<NotebookSummaryDto>>(desk + "?page=" + page + "&pageSize=12");
-export async function getBook(id?: string): Promise<NotebookSummaryDto> {
+export async function getBook(id?: string): Promise<NotebookSummaryDto & { dueCount?: number }> {
   if (id) return http<NotebookDto>(bookPath(id));
   const overview = await http<NotebookOverviewDto>(mistake);
-  return { ...overview.notebook, limits: overview.limits };
+  return { ...overview.notebook, limits: overview.limits, dueCount: overview.dueCount };
 }
 export const createBook = (input: CreateNotebookInput) => http<NotebookDto>(desk, { method: "POST", body: JSON.stringify(input) });
 export const updateBook = (id: string, input: UpdateNotebookInput) => http<NotebookDto>(bookPath(id), { method: "PATCH", body: JSON.stringify(input) });
@@ -35,3 +35,11 @@ export async function uploadNotebookPhoto(source: "camera" | "gallery", purpose?
   if (!(await putDevicePhoto(notebookImageUri(ticket.uploadUrl), photo))) throw new Error("photo_upload_failed");
   return { ...photo, key: ticket.key };
 }
+
+/** Links a posted community question back to its mistake card (web `linkNotebookThread`). */
+export const linkNotebookThread = (id: string, threadId: string) => http<NotebookEntryDto>(
+  mistake + "/entries/" + encodeURIComponent(id) + "/community-thread", { method: "POST", body: JSON.stringify({ threadId }) });
+
+/** The card photo is already stored: the server copies it into the forum, nothing is uploaded. */
+export const copyNotebookPhoto = (sourceKey: string) => http<AttachmentInput>(
+  "/v1/forum/attachments/copy", { method: "POST", body: JSON.stringify({ sourceKey }) });

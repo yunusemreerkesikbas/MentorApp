@@ -72,3 +72,11 @@ export function headlineScale(windowWidth: number): number {
 export function clipDriftCheckDue(elapsedMs: number, checkedAtMs: number | null): boolean {
   return checkedAtMs === null || Math.abs(elapsedMs - checkedAtMs) >= 1000;
 }
+
+/** The link's exam, else the student's own (web `weekly-recap-entry.tsx` does the same). */
+export async function resolveRecapExam(param: string | undefined, fallback: () => Promise<string | null>): Promise<string> {
+  if (param) return param;
+  const exam = await fallback();
+  if (!exam) throw new Error("no-exam");
+  return exam;
+}

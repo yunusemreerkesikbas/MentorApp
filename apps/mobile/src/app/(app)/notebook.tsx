@@ -8,10 +8,10 @@ import { listNotebookEntriesQuerySchema, NOTEBOOK_MAX_PAGES } from "@mentor/vali
 import { MistakeNotebookView, type NotebookSheetState } from "../../components/analysis/mistake-notebook-view.js";
 import { NotebookFrame, NotebookError } from "../../components/notebooks/notebook-frame.js";
 import { NotebookPageEditor } from "../../components/notebooks/notebook-page-editor.js";
-import { AppText, Button, Skeleton } from "../../components/ui/index.js";
+import { AppText, Button, Chip, Skeleton } from "../../components/ui/index.js";
 import { fetchExamTaxonomy } from "../../lib/analysis-api.js";
 import { getBook, getContents } from "../../lib/notebook-api.js";
-import { nextPageIndex, readPageParam } from "../../lib/notebooks-view.js";
+import { dueChipCount, nextPageIndex, readPageParam } from "../../lib/notebooks-view.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 
@@ -46,6 +46,7 @@ function OpenBook({ params }: { params: Params }) {
   if (book.data && page !== null) return <NotebookPageEditor key={page} book={book.data} page={page} close={() => setPage(null)} />;
   const pages = contents.data?.pages ?? [];
   const next = nextPageIndex(pages);
+  const due = dueChipCount(book.data);
   const refresh = async () => { await Promise.all([
     client.invalidateQueries({ queryKey: ["notebook"] }), client.invalidateQueries({ queryKey: ["coaching", "analysis"] }),
     client.invalidateQueries({ queryKey: ["coaching", "today"] }),
@@ -53,6 +54,8 @@ function OpenBook({ params }: { params: Params }) {
   return <NotebookFrame title={book.data?.title ?? t("mistakes")} onBack={back}>
     {book.isError || contents.isError ? <NotebookError retry={() => { void book.refetch(); void contents.refetch(); }} /> :
       book.isPending || contents.isPending ? <Skeleton height={120} /> : <>
+        {due !== null && <Chip label={t("dueStrip", { count: due })} tone="warning" style={{ alignSelf: "flex-start" }}
+          onPress={() => setSheet({ reviewing: true, scope })} />}
         <AppText variant="sectionHeading">{t("contents")}</AppText>
         {!pages.length && <AppText tone="secondary">{t("empty")}</AppText>}
         {pages.map(p => <Pressable key={p.pageIndex} accessibilityRole="button" onPress={() => setPage(p.pageIndex)}

@@ -65,3 +65,8 @@ export function editNotebookInk(state: NotebookInkHistory, action: NotebookInkEd
   }
   return next === doc ? state : { doc: next, past: [...past, doc.ink].slice(-MAX_INK_HISTORY), future: [] };
 }
+
+/** Web `due_strip`: only the mistake book has a review schedule, and nothing due means no chip. */
+export function dueChipCount(book: { kind: string; dueCount?: number } | undefined): number | null {
+  return book?.kind === "MISTAKE" && book.dueCount ? book.dueCount : null;
+}

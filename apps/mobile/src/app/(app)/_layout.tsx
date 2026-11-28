@@ -24,6 +24,10 @@ export default function AuthenticatedAppLayout() {
   const pathname = usePathname();
   const { palette } = useThemeTokens();
 
+  // Cold deep links land here before the stored session is restored: a screen mounted now sends its
+  // first request without a token, gets a 401 that is never retried, and sticks on its error state.
+  if (status === "loading") return null;
+
   if (status === "anonymous") {
     return <Redirect href="/(auth)/welcome" />;
   }

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { NotebookPageDoc } from "@mentor/types";
 import { NOTEBOOK_MAX_PAGES } from "@mentor/validation";
-import { appendStroke, editNotebookInk, nextPageIndex, readPageParam, newWriting, replacePageItem, strokeCoordinates } from "./notebooks-view.ts";
+import { askReady, askTitle, askZones, linkOutcome, stuckOffer } from "../components/notebooks/notebook-ask-flow.ts";
+import { appendStroke, dueChipCount, editNotebookInk, nextPageIndex, readPageParam, newWriting, replacePageItem, strokeCoordinates } from "./notebooks-view.ts";
 
 const blank: NotebookPageDoc = { version: 1, paper: "plain", items: [], ink: [] };
 
@@ -66,4 +67,44 @@ test("redo restores drawing and a new ink edit discards the redo branch", () => 
   assert.deepEqual(editNotebookInk(undone, { type: "redo" }).doc.ink, [pen]);
   const replaced = editNotebookInk(undone, { type: "draw", stroke: marker });
   assert.equal(editNotebookInk(replaced, { type: "redo" }), replaced);
+});
+
+test("the due chip shows only on the mistake book with something due", () => {
+  assert.equal(dueChipCount(undefined), null);
+  assert.equal(dueChipCount({ kind: "MISTAKE", dueCount: 0 }), null);
+  assert.equal(dueChipCount({ kind: "MISTAKE" }), null);
+  assert.equal(dueChipCount({ kind: "MISTAKE", dueCount: 3 }), 3);
+  assert.equal(dueChipCount({ kind: "CUSTOM", dueCount: 3 }), null);
+});
+
+const card = (over: Partial<{ reviewCount: number; communityThreadId: string | null; subjectName: string | null; topicName: string | null }> = {}) =>
+  ({ reviewCount: 0, communityThreadId: null, subjectName: null, topicName: null, ...over }) as never;
+test("the community is offered on the second miss only, like the web", () => {
+  assert.equal(stuckOffer(card(), card({ reviewCount: 1 }), false), false);
+  assert.equal(stuckOffer(card({ reviewCount: 1 }), card({ reviewCount: 2 }), false), true);
+  assert.equal(stuckOffer(card({ reviewCount: 1 }), card({ reviewCount: 2 }), true), false);
+  assert.equal(stuckOffer(card({ reviewCount: 1 }), card({ reviewCount: 2, communityThreadId: "t1" }), false), false);
+});
+test("a question goes only to joined question zones", () => {
+  const zone = (id: string, type: string, myStatus: string | null) => ({ id, type, myStatus }) as never;
+  assert.deepEqual(askZones([]), []);
+  assert.deepEqual(askZones([zone("a", "QA", "ACTIVE"), zone("b", "CHAT", "ACTIVE"), zone("c", "QA", null), zone("d", "QA", "PENDING")])
+    .map((z: { id: string }) => z.id), ["a"]);
+});
+test("the title starts from the card label", () => {
+  assert.equal(askTitle(card({ subjectName: "Fizik", topicName: "Optik" }), "Etiketsiz"), "Fizik · Optik");
+  assert.equal(askTitle(card({ subjectName: "Fizik" }), "Etiketsiz"), "Fizik");
+  assert.equal(askTitle(card(), "Etiketsiz"), "Etiketsiz");
+});
+test("a question needs a zone, a 5-200 character title and a body", () => {
+  assert.equal(askReady("z", "Fizik · Optik", "Takıldım"), true);
+  assert.equal(askReady("", "Fizik · Optik", "Takıldım"), false);
+  assert.equal(askReady("z", " Din ", "Takıldım"), false);
+  assert.equal(askReady("z", "x".repeat(201), "Takıldım"), false);
+  assert.equal(askReady("z", "Fizik · Optik", "  "), false);
+  assert.equal(askReady("z", "Fizik · Optik", "x".repeat(4001)), false);
+});
+test("a failed link still opens the posted question", () => {
+  assert.deepEqual(linkOutcome("linked"), { toast: "linked", openThread: true });
+  assert.deepEqual(linkOutcome("failed"), { toast: "linkFailed", openThread: true });
 });
