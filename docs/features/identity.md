@@ -85,3 +85,9 @@ context helpers (`withUserContext` / `withServiceContext`).
 - **2026-10-02..15 — Turkey Mobile SMS OTP (`Netgsm`) & Phone-Optional Rollout Switches (`APP-114`):** Shipped `/v1/users/me/phone/*` OTP challenges, HMAC phone fingerprints, and independent requirement switches.
 - **2026-09-05..23 — Session-Bound JWT (`sid`), Separate Admin Refresh Cookie & Google Account Linking (`0102`):** Hardened server-side sessions, isolated `/v1/auth/admin/*` cookies, and shipped password-confirmed Google OAuth linking.
 - **2026-07-15..25 — W1 Foundation, Follow Graph & Full KVKK Erasure (`0006–0008`, `APP-022`, `WP-K`):** Built JWT + argon2 auth, RLS helpers, one-way follow graph, and cross-module KVKK anonymization.
+
+- **2026-11-29 — APP-142 native auth email links.** Open `/sifre-sifirla` from the reset email to enter a new password, or open
+  `/eposta-dogrula` to verify the email and refresh the verification badge in Settings. Both mobile screens accept signed-in
+  and signed-out entry. The API enforces expiry, single use, and session revocation. Email handoff from the operating system
+  depends on the release App Links and AASA registrations for the two Turkish paths. See `apps/mobile/src/app/+native-intent.tsx`,
+  `apps/mobile/src/app/(auth)/{reset-password,verify-email,_layout}.tsx`, and `apps/mobile/src/lib/auth-link.ts`.

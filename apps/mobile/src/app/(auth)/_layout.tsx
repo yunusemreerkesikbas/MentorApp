@@ -1,12 +1,14 @@
 import { useEffect } from "react";
-import { Redirect, Stack } from "expo-router";
+import { Redirect, Stack, usePathname } from "expo-router";
 import { hasCompletedOnboarding, isCoach, postAuthDestination } from "@mentor/core";
+import { isAuthLinkScreen } from "../../lib/auth-link.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { useCoachInvitationStore } from "../../stores/coach-invitation.store.js";
 
 export default function AuthLayout() {
+  const pathname = usePathname();
   const { status, user } = useAuth();
   const { availability } = useAppAvailability();
   const { palette } = useThemeTokens();
@@ -17,7 +19,7 @@ export default function AuthLayout() {
     if (status === "authenticated" && coach && code) useCoachInvitationStore.setState({ code: null });
   }, [status, coach, code]);
 
-  if (status === "authenticated" && user) {
+  if (!isAuthLinkScreen(pathname) && status === "authenticated" && user) {
     if (!hasCompletedOnboarding(user)) {
       return <Redirect href="/(onboarding)" />;
     }
