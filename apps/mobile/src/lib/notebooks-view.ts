@@ -70,3 +70,88 @@ export function editNotebookInk(state: NotebookInkHistory, action: NotebookInkEd
 export function dueChipCount(book: { kind: string; dueCount?: number } | undefined): number | null {
   return book?.kind === "MISTAKE" && book.dueCount ? book.dueCount : null;
 }
+
+// ---- Desk book: the web desk's arithmetic (`apps/web/src/lib/notebook-desk.ts`), kept identical.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any namespace's typed `t` fits
+type Translate = (key: any, params?: Record<string, string | number>) => string;
+type BookSummary = { kind: string; title: string | null; pageCount: number; dueCount: number; subjectName: string | null; subjectRef: string | null };
+
+/** What is printed on a closed book: label, page count, the sticky due note, the subject tape. */
+export function bookFace(item: BookSummary, t: Translate) {
+  const mistake = item.kind === "MISTAKE";
+  return {
+    title: item.title ?? t("coverTitle"),
+    meta: t("pages", { n: item.pageCount }),
+    dueLabel: mistake && item.dueCount > 0 ? t("deskDue", { count: item.dueCount }) : null,
+    tape: !mistake && item.subjectName ? { key: item.subjectRef ?? item.subjectName, name: item.subjectName } : null,
+    tabs: mistake ? Math.max(0, Math.min(5, Math.floor(item.dueCount))) : 0,
+  };
+}
+
+/** Page-block thickness as a share of the book's width (percent): grows with pages, stops before a brick. */
+export function bookThickness(pageCount: number) {
+  return Number(Math.min(7.2, 2.6 + Math.max(0, Math.floor(pageCount)) * 0.36).toFixed(2));
+}
+
+export const TAPE_COLORS = ["#8fbef0", "#9fd6ad", "#f0aab3", "#f0cd8c", "#c3b5f2", "#9ad8d0"] as const;
+
+/** FNV-1a: a book keeps the same tape and pose on every visit. */
+export function hashSeed(value: string) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+export function tapeColor(subjectKey: string) {
+  return TAPE_COLORS[hashSeed(subjectKey) % TAPE_COLORS.length];
+}
+
+/** Mixes `#rrggbb` towards black (negative) or white (positive): boards and edges are the cover in other light. */
+export function shadeHex(hex: string, amount: number) {
+  const value = Number.parseInt(hex.replace("#", ""), 16);
+  if (!Number.isFinite(value)) return hex;
+  const target = amount < 0 ? 0 : 255;
+  const share = Math.min(1, Math.abs(amount));
+  const channel = (shift: number) => {
+    const current = (value >> shift) & 255;
+    return Math.round(current + (target - current) * share);
+  };
+  return `#${((1 << 24) + (channel(16) << 16) + (channel(8) << 8) + channel(0)).toString(16).slice(1)}`;
+}
+
+/** A deterministic 0…1 stream from one seed (mulberry32), as on the web desk. */
+function seeded(seed: number) {
+  let state = seed || 1;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Web `deskBookPose`: the desk's 34° tilt and a small stable spin, never perfectly square. */
+export function deskBookPose(id: string, lifted: boolean) {
+  const spin = (seeded(hashSeed(id))() * 2 - 1) * 5;
+  const rotate = Math.abs(spin) < 1 ? (spin < 0 ? -1.2 : 1.2) : Number(spin.toFixed(2));
+  return { rotateX: lifted ? 30 : 34, rotateZ: lifted ? rotate * 0.6 : rotate };
+}
+
+/** Where an open notebook is: its closed cover, the contents page, or the n-th written page (0-based, in contents order). */
+export type Place = "cover" | "contents" | number;
+
+/** Web `turnTarget` on a phone, one page at a time: cover ↔ contents ↔ pages; null past either end. */
+export function turnTarget(place: Place, dir: 1 | -1, pageCount: number): Place | null {
+  if (place === "cover") return dir === 1 ? "contents" : null;
+  if (place === "contents") return dir === -1 ? "cover" : pageCount > 0 ? 0 : null;
+  const next = place + dir;
+  if (next < 0) return "contents";
+  return next < pageCount ? next : null;
+}
+
+export function placeLabel(place: Place, t: Translate) {
+  return place === "cover" ? t("cover") : place === "contents" ? t("contents") : t("page", { n: place + 1 });
+}

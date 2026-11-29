@@ -227,7 +227,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
           />
         </View>
       ) : chronologicalMessages.length === 0 && !live ? (
-        <CoachWelcome />
+        <CoachWelcome compact={Boolean(communityCard)} />
       ) : (
         <ScrollView
           ref={transcriptRef}

@@ -31,7 +31,8 @@ export function CoachHistoryButton({ onPress }: { onPress: () => void }) {
   </Pressable>;
 }
 
-export function CoachWelcome() {
+/** `compact`: the community source card sits above, so Puhu shrinks rather than being cut off by the chips. */
+export function CoachWelcome({ compact = false }: { compact?: boolean }) {
   const { user } = useAuth();
   const premium = useIsPremium();
   const t = useTranslations("coach");
@@ -46,7 +47,7 @@ export function CoachWelcome() {
     <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingTop: space.sm, paddingBottom: space.xl }}>
       <CoachProfileMemoryCard calibrationOnly>
         <Image source={premium ? art.puhuPremiumHero : art.puhuEncouraging} contentFit="contain"
-          style={{ alignSelf: "center", width: premium ? 168 : 120, height: premium ? 168 : 120 }} />
+          style={{ alignSelf: "center", width: (premium ? 168 : 120) * (compact ? 0.6 : 1), height: (premium ? 168 : 120) * (compact ? 0.6 : 1) }} />
       </CoachProfileMemoryCard>
     </ScrollView>
   </View>;

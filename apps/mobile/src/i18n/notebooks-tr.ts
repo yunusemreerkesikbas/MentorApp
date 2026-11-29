@@ -77,5 +77,20 @@ export const notebooksTr = {
   "deleteBody": "Defter ve içindeki sayfalar silinecek. Bu işlem geri alınamaz.",
   "deleteError": "Defter şu anda silinemedi. Biraz sonra yeniden deneyebilirsin.",
   "cancel": "Vazgeç",
-  "all": "Tüm dersler"
+  "all": "Tüm dersler",
+  "cover": "Kapak",
+  "prevPage": "Önceki",
+  "nextPage": "Sonraki",
+  "coverOpen": "Defteri aç",
+  "contentsEmpty": "Burası henüz boş. Sayfayı çevir, ilk satırı sen yaz.",
+  "coverTitle": "Yanlış Defterim",
+  "deskDue": "Bugün {count} tekrar",
+  "deskSubtitle": "Yanlışlarını takip et veya kendine ders ders çalışma alanları aç.",
+  "deskCreate": "Yeni defter",
+  "deskQuota": "Özel defter: {used} / {max}",
+  "deskOpen": "{details}. Defteri aç",
+  "deskEdit": "{title} defterini düzenle",
+  "deskDelete": "{title} defterini sil",
+  "deskError": "Defterlerin şu an yüklenemedi. Hazır olduğunda yeniden deneyebiliriz.",
+  "deskDeleteError": "{title} şu anda silinemedi. Biraz sonra yeniden deneyebilirsin."
 } as const;

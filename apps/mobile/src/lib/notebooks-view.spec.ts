@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { NotebookPageDoc } from "@mentor/types";
 import { NOTEBOOK_MAX_PAGES } from "@mentor/validation";
 import { askReady, askTitle, askZones, linkOutcome, stuckOffer } from "../components/notebooks/notebook-ask-flow.ts";
-import { appendStroke, dueChipCount, editNotebookInk, nextPageIndex, readPageParam, newWriting, replacePageItem, strokeCoordinates } from "./notebooks-view.ts";
+import { appendStroke, bookFace, placeLabel, turnTarget, deskBookPose, bookThickness, dueChipCount, shadeHex, tapeColor, editNotebookInk, nextPageIndex, readPageParam, newWriting, replacePageItem, strokeCoordinates } from "./notebooks-view.ts";
 
 const blank: NotebookPageDoc = { version: 1, paper: "plain", items: [], ink: [] };
 
@@ -107,4 +107,61 @@ test("a question needs a zone, a 5-200 character title and a body", () => {
 test("a failed link still opens the posted question", () => {
   assert.deepEqual(linkOutcome("linked"), { toast: "linked", openThread: true });
   assert.deepEqual(linkOutcome("failed"), { toast: "linkFailed", openThread: true });
+});
+
+const summary = (over: Record<string, unknown> = {}) => ({ id: "b1", kind: "MISTAKE", examId: null, subjectRef: null, subjectName: null,
+  title: "Yanlış Defterim", cover: { color: "navy", material: "cloth" }, pageCount: 4, dueCount: 0, updatedAt: "", ...over }) as never;
+const tt = (key: string, params?: Record<string, unknown>) => `${key}:${JSON.stringify(params ?? {})}`;
+test("book face: a due mistake notebook gets its sticky note and one tab per due card", () => {
+  const face = bookFace(summary({ dueCount: 3 }), tt);
+  assert.equal(face.dueLabel, 'deskDue:{"count":3}');
+  assert.equal(face.tabs, 3);
+  assert.equal(face.meta, 'pages:{"n":4}');
+  assert.equal(face.tape, null);
+});
+test("book face: nothing due means no note and no tabs; tabs stop at five", () => {
+  assert.equal(bookFace(summary(), tt).dueLabel, null);
+  assert.equal(bookFace(summary(), tt).tabs, 0);
+  assert.equal(bookFace(summary({ dueCount: 9 }), tt).tabs, 5);
+});
+test("book face: a subject notebook wears its subject tape and never the due marks", () => {
+  const face = bookFace(summary({ kind: "CUSTOM", subjectName: "Tarih", subjectRef: "tarih", dueCount: 2, title: "Tarih" }), tt);
+  assert.deepEqual(face.tape, { key: "tarih", name: "Tarih" });
+  assert.equal(face.dueLabel, null);
+  assert.equal(face.tabs, 0);
+});
+test("book face: an untitled book falls back to the cover title", () => {
+  assert.equal(bookFace(summary({ title: null }), tt).title, "coverTitle:{}");
+});
+test("desk arithmetic matches the web desk", () => {
+  assert.equal(bookThickness(0), 2.6);
+  assert.equal(bookThickness(100), 7.2);
+  assert.equal(shadeHex("#33415c", -0.35), "#212a3c");
+  assert.equal(tapeColor("tarih"), tapeColor("tarih"));
+});
+
+test("desk pose: a book keeps its pose, never lies square, and spins less when lifted", () => {
+  const rest = deskBookPose("b1", false);
+  assert.deepEqual(deskBookPose("b1", false), rest);
+  assert.ok(Math.abs(rest.rotateZ) >= 1 && Math.abs(rest.rotateZ) <= 5);
+  assert.equal(rest.rotateX, 34);
+  const lifted = deskBookPose("b1", true);
+  assert.ok(Math.abs(lifted.rotateZ) < Math.abs(rest.rotateZ));
+  assert.ok(lifted.rotateX < rest.rotateX);
+});
+
+test("turning: cover, contents, then the written pages; nothing past either end", () => {
+  assert.equal(turnTarget("cover", 1, 0), "contents");
+  assert.equal(turnTarget("cover", -1, 3), null);
+  assert.equal(turnTarget("contents", -1, 3), "cover");
+  assert.equal(turnTarget("contents", 1, 0), null);
+  assert.equal(turnTarget("contents", 1, 3), 0);
+  assert.equal(turnTarget(0, -1, 3), "contents");
+  assert.equal(turnTarget(1, 1, 3), 2);
+  assert.equal(turnTarget(2, 1, 3), null);
+});
+test("the pager names where the book is open", () => {
+  assert.equal(placeLabel("cover", tt), "cover:{}");
+  assert.equal(placeLabel("contents", tt), "contents:{}");
+  assert.equal(placeLabel(0, tt), 'page:{"n":1}');
 });

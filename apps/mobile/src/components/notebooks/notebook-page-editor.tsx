@@ -15,17 +15,21 @@ import { AppText, Button, Chip, Skeleton, TextField } from "../ui/index.js";
 import { NotebookLayerTools } from "./notebook-layer-tools.js";
 import { NotebookCanvas, type NotebookCanvasTool } from "./notebook-canvas.js";
 import { NotebookError, NotebookFrame } from "./notebook-frame.js";
+import { NotebookPager } from "./notebook-pager.js";
 
-type Props = { book: NotebookSummaryDto; page: number; close: () => void };
+/** The pager under a page; each turn goes through the unsaved-changes check, like closing the page. */
+type Turn = { label: string; prev: (() => void) | null; next: (() => void) | null };
+type Props = { book: NotebookSummaryDto; page: number; close: () => void; turn?: Turn };
 export function NotebookPageEditor(props: Props) {
   const page = useQuery({ queryKey: ["notebook", props.book.id, "page", props.page], queryFn: () => getPage(props.page, props.book.id) });
   const t = useTranslations("notebooks");
   return page.data ? <Editor {...props} initial={page.data.doc} entries={page.data.entries} /> :
-    <NotebookFrame title={t("page", { n: props.page + 1 })} onBack={props.close}>
+    <NotebookFrame title={t("page", { n: props.page + 1 })} onBack={props.close}
+      footer={props.turn ? <NotebookPager label={props.turn.label} prev={props.turn.prev} next={props.turn.next} /> : null}>
       {page.isError ? <NotebookError retry={() => void page.refetch()} /> : <Skeleton height={260} />}
     </NotebookFrame>;
 }
-function Editor({ book, page, close, initial, entries }: Props & { initial: NotebookPageDoc; entries: NotebookEntryDto[] }) {
+function Editor({ book, page, close, turn, initial, entries }: Props & { initial: NotebookPageDoc; entries: NotebookEntryDto[] }) {
   const t = useTranslations("notebooks");
 
   const { space, touchTargets } = useThemeTokens();
@@ -96,7 +100,8 @@ function Editor({ book, page, close, initial, entries }: Props & { initial: Note
     <Button label={t("redo")} variant="secondary" style={historyStyle} disabled={busy || !future.length} onPress={() => editInk({ type: "redo" })} />
     {tool && <Chip label={t("done")} onPress={busy ? undefined : () => setTool(null)} style={toolStyle} />}
   </View>;
-  return <NotebookFrame title={t("page", { n: page + 1 })} onBack={closePage} scroll={!tool} toolbar={toolbar}>
+  const pager = turn ? <NotebookPager label={turn.label} prev={turn.prev && (() => leave(turn.prev!))} next={turn.next && (() => leave(turn.next!))} /> : null;
+  return <NotebookFrame title={t("page", { n: page + 1 })} onBack={closePage} scroll={!tool} toolbar={toolbar} footer={pager}>
     <NotebookCanvas doc={doc} entries={entries} tool={busy ? null : tool} selected={selected} onSelect={setSelected}
       onStroke={stroke => editInk({ type: "draw", stroke })} onErase={ids => editInk({ type: "erase", ids })} />
     <View style={{ gap: space.sm }}>

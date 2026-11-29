@@ -77,5 +77,20 @@ export const notebooksEn = {
   "deleteBody": "The notebook and all its pages will be deleted. This can't be undone.",
   "deleteError": "The notebook couldn't be deleted right now. You can try again in a moment.",
   "cancel": "Cancel",
-  "all": "All subjects"
+  "all": "All subjects",
+  "cover": "Cover",
+  "prevPage": "Previous",
+  "nextPage": "Next",
+  "coverOpen": "Open the notebook",
+  "contentsEmpty": "Nothing here yet. Turn the page and write the first line.",
+  "coverTitle": "My Mistake Notebook",
+  "deskDue": "{count} reviews today",
+  "deskSubtitle": "Track mistakes or create a calm study space for each subject.",
+  "deskCreate": "New notebook",
+  "deskQuota": "Custom notebooks: {used} / {max}",
+  "deskOpen": "{details}. Open the notebook",
+  "deskEdit": "Edit {title}",
+  "deskDelete": "Delete {title}",
+  "deskError": "Your notebooks could not be loaded right now. Try again when you're ready.",
+  "deskDeleteError": "{title} couldn't be deleted right now. You can try again in a moment."
 } as const;
