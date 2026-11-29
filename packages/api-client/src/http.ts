@@ -75,10 +75,11 @@ export async function http<T>(url: string, init?: RequestInit): Promise<T> {
  * Same auth/locale headers as `http`, but returns the raw Response — for streaming endpoints
  * (SSE over POST) where the caller reads `res.body` incrementally. Does NOT throw on non-2xx;
  * callers that need the localized ApiError can pass the response to `throwApiClientError`.
+ * `fetchImpl` lets React Native pass `expo/fetch`, whose response body streams.
  */
-export async function httpRaw(url: string, init?: RequestInit): Promise<Response> {
+export async function httpRaw(url: string, init?: RequestInit, fetchImpl: typeof fetch = fetch): Promise<Response> {
   const sentToken = config.getAccessToken?.() ?? null;
-  const res = await send(url, init, sentToken);
+  const res = await send(url, init, sentToken, fetchImpl);
   if (res.status !== 401 || !sentToken || !config.refreshAccessToken) return res;
   const body: unknown = await res.clone().json().catch(() => undefined);
   const code = (body as Partial<ApiError> | undefined)?.code;
@@ -92,10 +93,10 @@ export async function httpRaw(url: string, init?: RequestInit): Promise<Response
   // The auth guard rejected it before any handler ran, so resending (even a POST) is safe.
   // Another request's refresh may have landed while this one was in flight: then just resend.
   const renewed = (current !== null && current !== sentToken) || (await config.refreshAccessToken());
-  return renewed ? send(url, init, config.getAccessToken?.() ?? null) : res;
+  return renewed ? send(url, init, config.getAccessToken?.() ?? null, fetchImpl) : res;
 }
 
-function send(url: string, init: RequestInit | undefined, token: string | null): Promise<Response> {
+function send(url: string, init: RequestInit | undefined, token: string | null, fetchImpl: typeof fetch = fetch): Promise<Response> {
   const headers = new Headers(init?.headers);
   if (!headers.has("content-type") && init?.body)
     headers.set("content-type", "application/json");
@@ -110,7 +111,7 @@ function send(url: string, init: RequestInit | undefined, token: string | null):
     }
   }
 
-  return fetch(`${config.baseUrl}${url}`, {
+  return fetchImpl(`${config.baseUrl}${url}`, {
     ...init,
     headers,
     credentials: config.clientPlatform === "mobile" ? "omit" : "include",

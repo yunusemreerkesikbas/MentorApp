@@ -8,15 +8,18 @@ import { PanelCard, PanelCardTitle } from "../panel/primitives.js";
 import { AppText, Button } from "../ui/index.js";
 import { AnalysisLink } from "./analysis-link.js";
 
-export function AnalysisSavedCard({ item, analysis, onProgress, onMistakes, onNew }: {
+export function AnalysisSavedCard({ item, analysis, narration, onProgress, onMistakes, onNew }: {
   item: MockExamDto;
   analysis?: CoachingAnalysisDto;
+  /** Puhu's Premium line on the latest attempt; shown only when this card is that attempt. */
+  narration: string | null;
   onProgress: () => void;
   onMistakes: () => void;
   onNew: () => void;
 }) {
   const { locale } = useLocale();
   const t = useTranslations("analysisEntry");
+  const tFocus = useTranslations("analysisFocus");
   const tAnalysis = useTranslations("analysis");
   const tNet = useTranslations("analysisNet");
   const { space } = useThemeTokens();
@@ -27,7 +30,8 @@ export function AnalysisSavedCard({ item, analysis, onProgress, onMistakes, onNe
 
   return (
     <PanelCard style={{ gap: space.md }}>
-      <CompanionBubble mood="happy" text={message} />
+      <CompanionBubble mood={ghost && narration ? "winking" : "happy"} text={ghost && narration ? narration : message}
+        aiLabel={ghost && narration ? tFocus("ai_label") : null} />
       <PanelCardTitle>{t("title", { publisher: item.publisherName ?? item.examName, date: formatTrendDate(item.takenAt, locale) })}</PanelCardTitle>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: space.sm }}>
         <AppText variant="display" tabularNums>{tAnalysis("net_suffix", { net: formatNet(item.totalNet, locale) })}</AppText>

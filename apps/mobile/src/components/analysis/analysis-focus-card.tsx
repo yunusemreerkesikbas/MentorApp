@@ -16,10 +16,12 @@ import { AnalysisLink } from "./analysis-link.js";
 import { AnalysisFocusSteps } from "./analysis-focus-steps.js";
 
 export function AnalysisFocusCard({
-  examId, analysis, dueCount, onEntry, onReview, onCoach, onRefresh,
+  examId, analysis, narration, dueCount, onEntry, onReview, onCoach, onRefresh,
 }: {
   examId: string;
   analysis: CoachingAnalysisDto;
+  /** Puhu's Premium line on the latest attempt (`useGhostNarration`); null keeps the headline. */
+  narration: string | null;
   dueCount: number | null;
   onEntry: () => void;
   onReview: (scope: MistakeScope, start: boolean) => void;
@@ -41,7 +43,6 @@ export function AnalysisFocusCard({
 
   if (!view) return null;
   const ghost = analysis.ghost;
-  const narration = ghost?.aiNarration;
   const bubble = (
     <CompanionBubble
       mood={ghost?.beatPrevious ? "winking" : ghost || view.kind === "empty" ? "encouraging" : "default"}

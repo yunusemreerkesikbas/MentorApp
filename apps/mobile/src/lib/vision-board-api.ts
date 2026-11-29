@@ -1,6 +1,6 @@
 import { VISION_BOARD_IMAGE_MAX_BYTES, visionBoardDocSchema } from "@mentor/validation";
 import { http, getGeoControllerGetGeoUrl, getGeoControllerSearchUrl } from "@mentor/api-client";
-import { FORUM_IMAGE_MAX_BYTES, type ExamType, type GeoResponseDto, type GeoSearchResultDto, type VisionBoardDoc, type VisionDto, type VisionBoardImageUploadUrlDto } from "@mentor/types";
+import { FORUM_IMAGE_MAX_BYTES, type ExamType, type GeoResponseDto, type GeoSearchResultDto, type VisionBoardDoc, type VisionDto, type VisionBoardImageUploadUrlDto, type VisionNoteDto } from "@mentor/types";
 import { getApiBaseUrl } from "./env.js";
 import { resolveContentMediaUrl } from "./knowledge-view.js";
 import { devicePhotoSize, putDevicePhoto, type DevicePhoto } from "./device-photo.js";
@@ -36,4 +36,9 @@ export async function searchGoalTargets(q: string, examType: ExamType) {
 
 export async function fetchGoalCities() {
   return await http<GeoResponseDto>(getGeoControllerGetGeoUrl()) as GeoResponseDto;
+}
+
+/** Premium: Puhu's one-line note on the goal. The server stores it as `vision.aiNote`. */
+export async function writeVisionNote() {
+  return http<VisionNoteDto>("/v1/coach/vision-note", { method: "POST" });
 }

@@ -1,4 +1,6 @@
 export const visionTr = {
+  "noteWriting": "Puhu sana özel bir not hazırlıyor…",
+  "noteLabel": "Puhu",
   "desk": "Defterlerim",
   "home": "Hedef Panosu",
   "editor": "Kolajı düzenle",

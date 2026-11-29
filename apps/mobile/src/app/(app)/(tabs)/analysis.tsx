@@ -12,6 +12,7 @@ import { AnalysisMistakesView } from "../../../components/analysis/analysis-mist
 import { AnalysisNetCard } from "../../../components/analysis/analysis-net-card.js";
 import { AnalysisHistoryCard, AnalysisSubjectsCard } from "../../../components/analysis/analysis-progress-view.js";
 import { AnalysisSavedCard } from "../../../components/analysis/analysis-saved-card.js";
+import { useGhostNarration } from "../../../components/analysis/use-ghost-narration.js";
 
 import { MockExamEntryView } from "../../../components/analysis/mock-exam-entry-view.js";
 import { useKeyboardOpen } from "../../../components/navigation/role-tab-bar.js";
@@ -85,6 +86,7 @@ export default function AnalysisScreen() {
     enabled: Boolean(examId),
   });
   const analysis = analysisQuery.data;
+  const narration = useGhostNarration(analysis, examId);
   const focus = analysis?.improvementCycle?.focus;
   const focusDue = useQuery({
     queryKey: ["notebook", "summary", examId, focus?.subjectRef, focus?.topicRef],
@@ -171,7 +173,7 @@ export default function AnalysisScreen() {
         />
       ) : activeTab === "entry" ? (
         saved?.examId === taxonomy.exam.id ? (
-          <AnalysisSavedCard item={saved} analysis={analysis}
+          <AnalysisSavedCard item={saved} analysis={analysis} narration={narration}
             onProgress={() => changeTab("progress")}
             onMistakes={() => openExamMistakes(saved.id)}
             onNew={() => changeTab("entry")} />
@@ -194,7 +196,7 @@ export default function AnalysisScreen() {
           onEntry={(entryId, scope) => openNotebook(scope, true, entryId)} />
       ) : analysis ? (
         <>
-          <AnalysisFocusCard key={`focus-${taxonomy.exam.id}`} examId={taxonomy.exam.id} analysis={analysis}
+          <AnalysisFocusCard key={`focus-${taxonomy.exam.id}`} examId={taxonomy.exam.id} analysis={analysis} narration={narration}
             dueCount={focusDue.data?.dueCount ?? null} onEntry={() => changeTab("entry")}
             onReview={openNotebook} onCoach={openCoach} onRefresh={refreshAll} />
           <AnalysisNetCard analysis={analysis} />

@@ -1,11 +1,13 @@
 import { notebooksEn } from "./notebooks-en.ts";
 import { onboardingPlayEn } from "./onboarding-play-en.ts";
+import { puhuEn } from "./puhu-en.ts";
 import { visionEn } from "./vision-en.ts";
 import type { TranslationCatalog } from "./tr.ts";
 
 export const enMessages: TranslationCatalog = {
   notebooks: notebooksEn,
   play: onboardingPlayEn,
+  puhu: puhuEn,
   visionBoard: visionEn,
   common: {
     loading: "Loading…",

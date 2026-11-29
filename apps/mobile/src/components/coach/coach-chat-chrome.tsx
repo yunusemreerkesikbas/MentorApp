@@ -3,9 +3,12 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInpu
 import { Image } from "expo-image";
 import { PanelRightIcon } from "@solar-icons/react-native/linear/panel-right";
 import { Plane2Icon } from "@solar-icons/react-native/linear/plane-2";
+import { TrashBinTrashIcon } from "@solar-icons/react-native/linear/trash-bin-trash";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { firstName, greetingKeyForHour } from "@mentor/core";
 import type { CoachConversationDto } from "@mentor/types";
 import { art } from "../../lib/art.js";
+import { deleteCoachConversation } from "../../lib/coach-api.js";
 import { fontFamilyFor } from "../../lib/fonts.js";
 import { cardShadow } from "../../lib/layout.js";
 import { useIsPremium } from "../../lib/premium.js";
@@ -14,7 +17,7 @@ import { useAuth } from "../../providers/auth-provider.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { BottomSheet } from "../panel/primitives.js";
-import { AppText, Button, Chip } from "../ui/index.js";
+import { AppText, Button, Chip, ConfirmDialog } from "../ui/index.js";
 import { CoachProfileMemoryCard } from "./coach-profile-memory-card.js";
 
 export { AmbientBackdrop as CoachChatBackdrop } from "../ui/ambient-backdrop.js";
@@ -49,16 +52,27 @@ export function CoachWelcome() {
   </View>;
 }
 
-export function CoachHistorySheet({ open, conversations, selectedId, onClose, onSelect }: {
+export function CoachHistorySheet({ open, conversations, selectedId, onClose, onSelect, onDeleted }: {
   open: boolean;
   conversations: CoachConversationDto[];
   selectedId: string | null;
   onClose: () => void;
   onSelect: (id: string | null) => void;
+  onDeleted: (id: string) => void;
 }) {
   const t = useTranslations("coach");
+  const tPuhu = useTranslations("puhu");
   const common = useTranslations("common");
-  const { space } = useThemeTokens();
+  const { palette, space, touchTargets } = useThemeTokens();
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: deleteCoachConversation,
+    onSuccess: (_, id) => {
+      onDeleted(id);
+      void queryClient.invalidateQueries({ queryKey: ["coach", "conversations"] });
+    },
+  });
+  const [confirming, setConfirming] = useState<CoachConversationDto | null>(null);
   return <BottomSheet visible={open} onClose={onClose} closeLabel={common("close")}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, gap: space.md }}>
       <AppText variant="sectionHeading">{t("threads_title")}</AppText>
@@ -66,12 +80,30 @@ export function CoachHistorySheet({ open, conversations, selectedId, onClose, on
       {conversations.length === 0 ? (
         <AppText variant="caption" tone="secondary">{t("threads_empty")}</AppText>
       ) : (
-        conversations.map((conversation) => <Chip key={conversation.id} label={conversation.title}
-          selected={conversation.id === selectedId} onPress={() => { onSelect(conversation.id); onClose(); }} />)
+        conversations.map((conversation) => {
+          const deleting = remove.isPending && remove.variables === conversation.id;
+          return <View key={conversation.id} style={{ flexDirection: "row", alignItems: "center", gap: space.xs, opacity: deleting ? 0.4 : 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Chip label={conversation.title} selected={conversation.id === selectedId}
+                onPress={() => { if (deleting) return; onSelect(conversation.id); onClose(); }} />
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={tPuhu("deleteAria", { title: conversation.title })}
+              accessibilityState={{ disabled: deleting, busy: deleting }} disabled={deleting} onPress={() => setConfirming(conversation)}
+              style={{ width: touchTargets.min, height: touchTargets.min, alignItems: "center", justifyContent: "center" }}>
+              {deleting ? <ActivityIndicator color={palette.danger} /> : <TrashBinTrashIcon size={20} color={palette.danger} />}
+            </Pressable>
+          </View>;
+        })
       )}
       <CoachProfileMemoryCard />
       <Button label={common("close")} variant="secondary" onPress={onClose} />
     </ScrollView>
+    {/* Web confirm copy; "Sil" is the destructive button. */}
+    <ConfirmDialog visible={confirming !== null} destructive title={tPuhu("deleteTitle")}
+      message={tPuhu("deleteMessage", { title: confirming?.title ?? "" })}
+      confirmLabel={tPuhu("deleteYes")} cancelLabel={tPuhu("deleteNo")}
+      onCancel={() => setConfirming(null)}
+      onConfirm={() => { if (confirming) remove.mutate(confirming.id); setConfirming(null); }} />
   </BottomSheet>;
 }
 

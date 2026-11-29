@@ -1,4 +1,6 @@
 export const visionEn = {
+  "noteWriting": "Puhu is preparing a note for you…",
+  "noteLabel": "Puhu",
   "desk": "My notebooks",
   "home": "Vision board",
   "editor": "Edit collage",

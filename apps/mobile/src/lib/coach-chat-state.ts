@@ -1,23 +1,63 @@
+import type { CoachConversationMessagesDto } from "@mentor/types";
+
 export type CoachChatRoute = {
   seed?: string;
   contextMockExamId?: string;
   contextArticleSlug?: string;
+  /** Route contract for the community thread screen: `/(app)/(tabs)/coach?contextCommunityThreadId=`. */
+  contextCommunityThreadId?: string;
 };
 
 export function openCoachChat(
-  { seed, contextMockExamId, contextArticleSlug }: CoachChatRoute = {},
+  { seed, contextMockExamId, contextArticleSlug, contextCommunityThreadId }: CoachChatRoute = {},
   conversationId?: string | null,
 ) {
   const draft = typeof seed === "string" ? seed : "";
   const context = {
     ...(typeof contextMockExamId === "string" && contextMockExamId && { contextMockExamId }),
     ...(typeof contextArticleSlug === "string" && contextArticleSlug && { contextArticleSlug }),
+    ...(typeof contextCommunityThreadId === "string" && contextCommunityThreadId && { contextCommunityThreadId }),
   };
-  const hasEntry = Boolean(draft || context.contextMockExamId || context.contextArticleSlug);
+  const hasEntry = Boolean(draft || context.contextMockExamId || context.contextArticleSlug || context.contextCommunityThreadId);
   return {
     draft,
     // Undefined follows history on tab entry; null explicitly starts a fresh thread.
     conversationId: conversationId === undefined && hasEntry ? null : conversationId,
     context,
   };
+}
+
+/** Web `use-ghost-narration`: one request per new attempt, only when entitled and nothing is cached. */
+export function ghostNarrationRequest(input: {
+  allowed: boolean; examId: string | null; latestId: string | null; cached: string | null; requestedId: string | null;
+}): boolean {
+  return input.allowed && Boolean(input.examId) && Boolean(input.latestId) && !input.cached && input.requestedId !== input.latestId;
+}
+
+/** Deleting the thread on screen opens a fresh one; any other thread just leaves the list. */
+export function afterConversationDelete(deletedId: string, openId: string | null): "reset" | "keep" {
+  return deletedId === openId ? "reset" : "keep";
+}
+
+/** Web `coach-memory-dialog` choices; keys not listed here take free text. */
+export const MEMORY_OPTIONS: Partial<Record<string, readonly string[]>> = {
+  STUDY_TIME: ["MORNING", "AFTERNOON", "EVENING", "LATE_NIGHT"],
+  RESPONSE_PREFERENCE: ["SHORT", "BALANCED", "DETAILED"],
+  CHALLENGE_CATEGORY: ["FOCUS", "PROCRASTINATION", "ANXIETY", "CONSISTENCY", "PLANNING"],
+};
+
+/** `coachMemoryFactPatchSchema`: one of the key's options, or 1–80 trimmed characters. */
+export function memoryEditValid(key: string, value: string): boolean {
+  const options = MEMORY_OPTIONS[key];
+  if (options) return options.includes(value);
+  const length = value.trim().length;
+  return length >= 1 && length <= 80;
+}
+
+/** A thread born from a community question adds its suggested tasks through its own endpoint. */
+export function communityPlanTarget(
+  messages: Pick<CoachConversationMessagesDto, "origin"> | undefined,
+  conversationId: string | null,
+): string | null {
+  return conversationId && messages?.origin?.type === "COMMUNITY_THREAD" ? conversationId : null;
 }
