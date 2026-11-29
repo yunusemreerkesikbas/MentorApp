@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { afterConversationDelete, communityPlanTarget, ghostNarrationRequest, memoryEditValid, openCoachChat } from "./coach-chat-state.ts";
+import { afterConversationDelete, communityPlanTarget, ghostNarrationRequest, memoryEditValid, openCoachChat, settleAfterReply } from "./coach-chat-state.ts";
 
 it("opens each linked deneme as its own draft with that deneme's context", () => {
   assert.deepEqual(openCoachChat({ seed: "Birinci deneme", contextMockExamId: "first" }), {
@@ -57,8 +57,25 @@ it("opens a community question as a fresh thread carrying its context", () => {
 
 it("sends a community conversation's plan task to the conversation endpoint", () => {
   const origin = { type: "COMMUNITY_THREAD" as const, refId: "t1", meta: { intent: "ASK" as never, tagSlug: "matematik" } };
-  assert.equal(communityPlanTarget({ origin }, "c1"), "c1");
-  assert.equal(communityPlanTarget({ origin: null }, "c1"), null);
+  const source = (type: string) => ({ zone: { type } }) as never;
+  assert.equal(communityPlanTarget({ origin, communitySource: source("CHAT") }, "c1"), "c1");
+  assert.equal(communityPlanTarget({ origin, communitySource: source("QA") }, "c1"), "c1");
+  assert.equal(communityPlanTarget({ origin: null, communitySource: null }, "c1"), null);
   assert.equal(communityPlanTarget(undefined, "c1"), null);
-  assert.equal(communityPlanTarget({ origin }, null), null);
+  assert.equal(communityPlanTarget({ origin, communitySource: source("CHAT") }, null), null);
+});
+
+it("adds a plain plan task once the community source is gone or is not a chat or QA zone (web)", () => {
+  const origin = { type: "COMMUNITY_THREAD" as const, refId: "t1", meta: { intent: "ASK" as never, tagSlug: "matematik" } };
+  assert.equal(communityPlanTarget({ origin, communitySource: null }, "c1"), null);
+  assert.equal(communityPlanTarget({ origin, communitySource: { zone: { type: "STUDY_GROUP" } } as never }, "c1"), null);
+});
+
+it("treats a failed refresh after a delivered reply as settled, and still runs the later steps", async () => {
+  const ran: string[] = [];
+  await settleAfterReply(
+    () => { ran.push("fetch"); return Promise.reject(new Error("offline")); },
+    async () => { ran.push("refresh"); },
+  );
+  assert.deepEqual(ran, ["fetch", "refresh"]);
 });

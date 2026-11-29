@@ -12,7 +12,8 @@ import { NotebookCover } from "./notebook-cover.js";
 import { FormSheet } from "../panel/primitives.js";
 import { AppText, Button, Chip, ConfirmDialog, TextField } from "../ui/index.js";
 
-export function NotebookCoverForm({ book, close }: { book?: NotebookSummaryDto; close: () => void }) {
+/** `onCreated` names the new notebook before the list refreshes, so the desk can wait for it. */
+export function NotebookCoverForm({ book, close, onCreated }: { book?: NotebookSummaryDto; close: () => void; onCreated?: (id: string) => void }) {
   const t = useTranslations("notebooks");
   const { user } = useAuth();
   const { locale } = useLocale();
@@ -27,7 +28,11 @@ export function NotebookCoverForm({ book, close }: { book?: NotebookSummaryDto; 
   const scope = subject === (book?.subjectRef ?? null) && book ? {} : { subjectRef: subject, examId: subject ? taxonomy.data?.exam.id : null };
   const save = useMutation({
     mutationFn: () => book ? updateBook(book.id, { title: name.trim() || null, cover, ...scope }) : createBook({ title: name.trim(), cover, ...scope }),
-    onSuccess: async () => { await client.invalidateQueries({ queryKey: ["notebook"] }); close(); },
+    onSuccess: async (saved) => {
+      if (!book) onCreated?.(saved.id);
+      await client.invalidateQueries({ queryKey: ["notebook"] });
+      close();
+    },
   });
   const [confirming, setConfirming] = useState(false);
   const remove = useMutation({

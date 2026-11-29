@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,6 +10,7 @@ import { MentorshipStackBar } from "../../components/mentorship/coach-identity-b
 import { NotebookCoverForm } from "../../components/notebooks/notebook-cover-form.js";
 import { NotebookCapacity } from "../../components/notebooks/notebook-capacity.js";
 import { DeskBook } from "../../components/notebooks/desk-book.js";
+import { deskArrival } from "../../lib/notebooks-view.js";
 import { DeskBackdrop, DeskChip, DeskNotice, DeskPackageArt, DeskPuhu, GRID_TOP, WALL_H, useDeskRoom } from "../../components/notebooks/desk-scene.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText, ConfirmDialog } from "../../components/ui/index.js";
@@ -33,12 +34,11 @@ export default function NotebooksDesk() {
   const [droppingId, setDroppingId] = useState<string | null>(null);
   const [sceneHeight, setSceneHeight] = useState(screenHeight);
   const [headBottom, setHeadBottom] = useState(0);
-  const known = useRef<Set<string> | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const books = useInfiniteQuery({ queryKey: ["notebook", "desk"], initialPageParam: 1, queryFn: ({ pageParam }) => listBooks(pageParam),
     getNextPageParam: p => p.page * p.pageSize < p.total ? p.page + 1 : undefined });
   const items = books.data?.pages.flatMap(p => p.items) ?? [];
   const limits = items.find(book => book.limits)?.limits;
-  const customCount = items.filter(book => book.kind === "CUSTOM").length;
   const maxCustom = limits?.maxCustomNotebooks ?? null;
   const showQuota = Boolean(limits && !limits.isPremium && maxCustom !== null && maxCustom > 0);
   const full = maxCustom !== null && (limits?.customNotebookCount ?? 0) >= maxCustom;
@@ -47,29 +47,27 @@ export default function NotebooksDesk() {
     onError: (_error, book) => setFailedDelete(book),
     onSettled: () => client.invalidateQueries({ queryKey: ["notebook"] }) });
 
-  // A notebook that was not on the desk when the form opened has just been made: the first one opens
-  // straight away (web), any later one falls onto the desk.
+  // The notebook the form just made stays off the desk (held from its first render) while the form is
+  // up, then the first one opens straight away (web) and any later one falls in.
   const ids = items.map(item => item.id).join(",");
   useEffect(() => {
-    const before = known.current;
-    if (!before || editing) return;
-    // The form has closed and its save already refreshed the list: look once, then forget.
-    known.current = null;
-    const made = items.find(item => !before.has(item.id));
-    if (!made) return;
-    if (made.kind === "CUSTOM" && customCount === 1) {
-      router.push({ pathname: "/(app)/notebook" as never, params: { notebookId: made.id } });
-      return;
-    }
-    if (still) return;
-    setDroppingId(made.id);
+    const next = deskArrival(createdId, items, editing !== null);
+    if (next.kind === "idle") return;
+    if (next.kind === "hold") return;
+    setCreatedId(null);
+    if (next.kind === "open") router.push({ pathname: "/(app)/notebook" as never, params: { notebookId: next.id } });
+    else if (next.kind === "drop" && !still) setDroppingId(next.id);
+  }, [ids, editing, createdId]);
+
+  // Its own effect: a later list or form change must not cancel the drop and leave Puhu waving.
+  useEffect(() => {
+    if (!droppingId) return;
     const timer = setTimeout(() => setDroppingId(null), 1400);
     return () => clearTimeout(timer);
-  }, [ids, editing]);
+  }, [droppingId]);
 
   const create = () => {
     if (limits && !limits.isPremium && full) return setCapacity(true);
-    known.current = new Set(items.map(item => item.id));
     setEditing("new");
   };
   const cellWidth = (width - space.md * 2 - 12) / 2;
@@ -118,7 +116,7 @@ export default function NotebooksDesk() {
             )) : null}
             {!books.isPending && !books.isError ? items.map(item => (
               <View key={item.id} style={{ width: cellWidth, alignItems: "center" }}>
-                <DeskBook item={item} width={bookWidth} room={room} dropping={droppingId === item.id} still={still}
+                <DeskBook item={item} width={bookWidth} room={room} dropping={droppingId === item.id} held={createdId === item.id} still={still}
                   onOpen={() => router.push({ pathname: "/(app)/notebook" as never, params: { notebookId: item.id } })}
                   onEdit={() => setEditing(item)} onDelete={() => setRemoving(item)} />
               </View>
@@ -142,7 +140,7 @@ export default function NotebooksDesk() {
         </View>
       </ScrollView>
       {capacity && <NotebookCapacity count={limits?.customNotebookCount ?? 0} close={() => setCapacity(false)} />}
-      {editing && <NotebookCoverForm book={editing === "new" ? undefined : editing} close={() => setEditing(null)} />}
+      {editing && <NotebookCoverForm book={editing === "new" ? undefined : editing} close={() => setEditing(null)} onCreated={setCreatedId} />}
       <ConfirmDialog visible={removing !== null} destructive title={t("deleteTitle", { title: removing?.title ?? "" })} message={t("deleteBody")}
         confirmLabel={t("delete")} cancelLabel={t("cancel")} onCancel={() => setRemoving(null)}
         onConfirm={() => { const book = removing; setRemoving(null); if (book) remove.mutate(book); }} />

@@ -155,3 +155,19 @@ export function turnTarget(place: Place, dir: 1 | -1, pageCount: number): Place 
 export function placeLabel(place: Place, t: Translate) {
   return place === "cover" ? t("cover") : place === "contents" ? t("contents") : t("page", { n: place + 1 });
 }
+
+export type DeskArrival = { kind: "idle" } | { kind: "hold" | "open" | "drop"; id: string };
+
+/**
+ * What the desk does with the notebook its form just created. The list refresh and the form closing
+ * land in either order, so the desk waits for both: until the book is listed nothing happens, while
+ * the form is still up the book is held off the desk, then the first custom one opens (web) and any
+ * later one falls in.
+ */
+export function deskArrival(createdId: string | null, items: ReadonlyArray<{ id: string; kind: string }>, formOpen: boolean): DeskArrival {
+  const made = createdId ? items.find(item => item.id === createdId) : undefined;
+  if (!made) return { kind: "idle" };
+  if (formOpen) return { kind: "hold", id: made.id };
+  const custom = items.filter(item => item.kind === "CUSTOM").length;
+  return { kind: made.kind === "CUSTOM" && custom === 1 ? "open" : "drop", id: made.id };
+}

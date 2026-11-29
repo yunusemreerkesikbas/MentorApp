@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { NotebookPageDoc } from "@mentor/types";
 import { NOTEBOOK_MAX_PAGES } from "@mentor/validation";
 import { askReady, askTitle, askZones, linkOutcome, stuckOffer } from "../components/notebooks/notebook-ask-flow.ts";
-import { appendStroke, bookFace, placeLabel, turnTarget, deskBookPose, bookThickness, dueChipCount, shadeHex, tapeColor, editNotebookInk, nextPageIndex, readPageParam, newWriting, replacePageItem, strokeCoordinates } from "./notebooks-view.ts";
+import { appendStroke, bookFace, deskArrival, placeLabel, turnTarget, deskBookPose, bookThickness, dueChipCount, shadeHex, tapeColor, editNotebookInk, nextPageIndex, readPageParam, newWriting, replacePageItem, strokeCoordinates } from "./notebooks-view.ts";
 
 const blank: NotebookPageDoc = { version: 1, paper: "plain", items: [], ink: [] };
 
@@ -164,4 +164,18 @@ test("the pager names where the book is open", () => {
   assert.equal(placeLabel("cover", tt), "cover:{}");
   assert.equal(placeLabel("contents", tt), "contents:{}");
   assert.equal(placeLabel(0, tt), 'page:{"n":1}');
+});
+
+test("the notebook the form just made waits off the desk, then opens (first custom) or drops", () => {
+  const mistake = { id: "m", kind: "MISTAKE" };
+  const first = { id: "a", kind: "CUSTOM" };
+  const second = { id: "b", kind: "CUSTOM" };
+  assert.deepEqual(deskArrival(null, [mistake, first], false), { kind: "idle" });
+  // Either order: the list may refresh before or after the form closes.
+  assert.deepEqual(deskArrival("a", [mistake], true), { kind: "idle" });
+  assert.deepEqual(deskArrival("a", [mistake], false), { kind: "idle" });
+  assert.deepEqual(deskArrival("a", [mistake, first], true), { kind: "hold", id: "a" });
+  assert.deepEqual(deskArrival("a", [mistake, first], false), { kind: "open", id: "a" });
+  assert.deepEqual(deskArrival("b", [mistake, first, second], true), { kind: "hold", id: "b" });
+  assert.deepEqual(deskArrival("b", [mistake, first, second], false), { kind: "drop", id: "b" });
 });

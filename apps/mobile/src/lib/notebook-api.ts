@@ -9,7 +9,11 @@ const mistake = "/v1/coaching/notebook";
 const bookPath = (id?: string) => id ? desk + "/" + encodeURIComponent(id) : mistake;
 export const listBooks = (page: number) => http<Paginated<NotebookSummaryDto>>(desk + "?page=" + page + "&pageSize=12");
 export async function getBook(id?: string): Promise<NotebookSummaryDto & { dueCount?: number }> {
-  if (id) return http<NotebookDto>(bookPath(id));
+  if (id) {
+    const book = await http<NotebookDto>(bookPath(id));
+    // The desk opens the mistake book by id too, but only its overview carries the review count.
+    if (book.kind !== "MISTAKE") return book;
+  }
   const overview = await http<NotebookOverviewDto>(mistake);
   return { ...overview.notebook, limits: overview.limits, dueCount: overview.dueCount };
 }

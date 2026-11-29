@@ -31,7 +31,7 @@ export function PlanCalendarHeader({ scale, month, selectedDate, onScaleChange, 
           <AppText accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.title}>
             {title}
           </AppText>
-        ) : <View style={styles.spacer} />}
+        ) : null /* Agenda: the week strip already shows the range, so the controls sit left as on the web. */}
         <Pressable
           accessibilityRole="button"
           onPress={onToday}
@@ -75,7 +75,6 @@ const styles = StyleSheet.create({
   header: { gap: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 2 },
   title: { flex: 1, fontSize: 16, fontWeight: "700" },
-  spacer: { flex: 1 },
   today: { minHeight: 36, justifyContent: "center", paddingHorizontal: 12 },
   todayLabel: { fontSize: 14, fontWeight: "600" },
   arrow: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

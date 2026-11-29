@@ -54,10 +54,23 @@ export function memoryEditValid(key: string, value: string): boolean {
   return length >= 1 && length <= 80;
 }
 
-/** A thread born from a community question adds its suggested tasks through its own endpoint. */
+/**
+ * A thread born from a community question adds its suggested tasks through its own endpoint — only
+ * while its chat or QA source is still readable (web `coach-transcript`); otherwise the server would
+ * refuse every attempt, so the task goes to the plain plan endpoint.
+ */
 export function communityPlanTarget(
-  messages: Pick<CoachConversationMessagesDto, "origin"> | undefined,
+  messages: Pick<CoachConversationMessagesDto, "origin" | "communitySource"> | undefined,
   conversationId: string | null,
 ): string | null {
-  return conversationId && messages?.origin?.type === "COMMUNITY_THREAD" ? conversationId : null;
+  const zone = messages?.communitySource?.zone.type;
+  return conversationId && messages?.origin?.type === "COMMUNITY_THREAD" && (zone === "CHAT" || zone === "QA") ? conversationId : null;
+}
+
+/**
+ * Once the stream has ended the reply is saved: a refresh that fails afterwards (flaky network)
+ * must not read as a failed send, or a resend would post the message twice.
+ */
+export async function settleAfterReply(...steps: Array<() => Promise<unknown>>): Promise<void> {
+  for (const step of steps) await step().catch(() => undefined);
 }

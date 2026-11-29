@@ -20,7 +20,7 @@ import {
   listCoachConversations,
   listCoachMessages,
 } from "../../../lib/coach-api.js";
-import { afterConversationDelete, communityPlanTarget, openCoachChat, type CoachChatRoute } from "../../../lib/coach-chat-state.js";
+import { afterConversationDelete, communityPlanTarget, openCoachChat, settleAfterReply, type CoachChatRoute } from "../../../lib/coach-chat-state.js";
 import { getForumCoachBridge } from "../../../lib/forum-api.js";
 import { haptics } from "../../../lib/haptics.js";
 import { tabBarClearance } from "../../../lib/layout.js";
@@ -180,10 +180,10 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   };
 
   // The saved rows are in the cache before the live bubble goes, so the reply never blinks out.
-  const settleReply = async (conversationId: string) => {
-    await queryClient.fetchQuery({ queryKey: ["coach", "messages", conversationId], queryFn: () => loadMessages(conversationId), staleTime: 0 });
-    await refreshCoach(conversationId);
-  };
+  const settleReply = (conversationId: string) => settleAfterReply(
+    () => queryClient.fetchQuery({ queryKey: ["coach", "messages", conversationId], queryFn: () => loadMessages(conversationId), staleTime: 0 }),
+    () => refreshCoach(conversationId),
+  );
 
   const streamFailure = (err: unknown) => err instanceof CoachStreamError
     ? tPuhu("streamError")
