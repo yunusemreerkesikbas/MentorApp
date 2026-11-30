@@ -90,14 +90,14 @@ function OpenBook({ params }: { params: Params }) {
         ) : (
           <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md }}>
             {dueChip}
-            <View style={{ gap: space.md, padding: space.lg, borderRadius: radii.card, backgroundColor: "#fbf6ea", elevation: 3 }}>
-              <AppText variant="sectionHeading" style={{ color: "#1f2433" }}>{t("contents")}</AppText>
-              {!pages.length && <AppText style={{ color: "#6a5f4f" }}>{t("contentsEmpty")}</AppText>}
+            <View style={{ gap: space.md, padding: space.lg, borderRadius: radii.card, backgroundColor: room.paper, elevation: 3 }}>
+              <AppText variant="sectionHeading" style={{ color: room.paperInk }}>{t("contents")}</AppText>
+              {!pages.length && <AppText style={{ color: room.paperInkSoft }}>{t("contentsEmpty")}</AppText>}
               {pages.map(p => <Pressable key={p.pageIndex} accessibilityRole="button" onPress={() => go(p.pageIndex, 1)}
                 style={{ minHeight: touchTargets.comfortable, justifyContent: "center", paddingVertical: space.sm, gap: 2,
-                  borderBottomWidth: 1, borderBottomColor: "rgba(110,90,60,0.22)" }}>
-                <AppText variant="cardTitle" style={{ color: "#1f2433" }}>{t("page", { n: p.pageIndex + 1 })}</AppText>
-                {(p.noteTitle || p.topicName || p.subjectName) && <AppText style={{ color: "#6a5f4f" }}>{p.noteTitle ?? p.topicName ?? p.subjectName}</AppText>}
+                  borderBottomWidth: 1, borderBottomColor: room.paperRule }}>
+                <AppText variant="cardTitle" style={{ color: room.paperInk }}>{t("page", { n: p.pageIndex + 1 })}</AppText>
+                {(p.noteTitle || p.topicName || p.subjectName) && <AppText style={{ color: room.paperInkSoft }}>{p.noteTitle ?? p.topicName ?? p.subjectName}</AppText>}
               </Pressable>)}
             </View>
             <Button label={t("add")} disabled={next >= maxPages} onPress={() => go(next, 1)} />

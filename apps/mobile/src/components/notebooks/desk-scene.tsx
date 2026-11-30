@@ -2,24 +2,22 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Image } from "expo-image";
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Pattern, Rect, Stop } from "react-native-svg";
-import readLeft from "../../../../web/public/mascot/puhu/desk/read-left.png";
-import readRight from "../../../../web/public/mascot/puhu/desk/read-right.png";
-import blink from "../../../../web/public/mascot/puhu/desk/blink.png";
-import wave from "../../../../web/public/mascot/puhu/desk/wave.png";
-import footLeft from "../../../../web/public/mascot/puhu/desk/foot-left.png";
-import footRight from "../../../../web/public/mascot/puhu/desk/foot-right.png";
+import { deskPuhuArt } from "../../lib/art.js";
 import { hashSeed } from "../../lib/notebooks-view.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText, Button } from "../ui/index.js";
+
+/** A notebook page is paper in both themes (web `notebook-paper`). */
+const PAPER = { paper: "#fbf6ea", paperInk: "#1f2433", paperInkSoft: "#6a5f4f", paperRule: "rgba(110,90,60,0.22)" } as const;
 
 /** Web `notebook-desk.css` room colours, day and night. The desk is a scene, not app chrome. */
 const ROOM = {
   light: { wallTop: "#e9e3f1", wallMid: "#f2ece4", wallBottom: "#efe5d8", dots: "rgba(150,110,60,0.09)", wallShade: "rgba(90,60,30,0.22)",
     wood: "#b88757", woodEdge: "#d4a77a", shadeTop: 0.32, shadeBottom: 0.16, ink: "#1d1a16", inkSoft: "#5d5348", frame: "#8a6a4f",
-    skyTop: "#8fcaf7", skyBottom: "#eaf6ff", hillFar: "#8dbf8a", hillNear: "#a9d1a0", chip: "rgba(255,255,255,0.72)", chipInk: "#2a2118", shadow: 0.28 },
+    skyTop: "#8fcaf7", skyBottom: "#eaf6ff", hillFar: "#8dbf8a", hillNear: "#a9d1a0", chip: "rgba(255,255,255,0.72)", chipInk: "#2a2118", shadow: 0.28, ...PAPER },
   dark: { wallTop: "#121731", wallMid: "#1b2040", wallBottom: "#211d34", dots: "rgba(255,214,150,0.11)", wallShade: "rgba(0,0,0,0.42)",
     wood: "#4a2e1c", woodEdge: "#6b4630", shadeTop: 0.5, shadeBottom: 0.32, ink: "#f6ecdd", inkSoft: "#cdbba3", frame: "#2a1d15",
-    skyTop: "#0a1030", skyBottom: "#2e3b6c", hillFar: "#0b1028", hillNear: "#121a3a", chip: "rgba(251,245,233,0.92)", chipInk: "#2a2118", shadow: 0.5 },
+    skyTop: "#0a1030", skyBottom: "#2e3b6c", hillFar: "#0b1028", hillNear: "#121a3a", chip: "rgba(251,245,233,0.92)", chipInk: "#2a2118", shadow: 0.5, ...PAPER },
 } as const;
 export type DeskRoom = (typeof ROOM)["light"] | (typeof ROOM)["dark"];
 export function useDeskRoom(): DeskRoom {
@@ -92,7 +90,7 @@ export function DeskBackdrop({ width, height, room, dark }: { width: number; hei
   );
 }
 
-const SPRITES = { readLeft, readRight, blink, wave, footLeft, footRight };
+const SPRITES = deskPuhuArt;
 type Frame = "readLeft" | "readRight" | "blink" | "wave";
 /** Sprite canvas 360 × 384; his belly rests at 0.896 of it (web `DESK_PUHU_ART`). */
 const PUHU_W = 116;

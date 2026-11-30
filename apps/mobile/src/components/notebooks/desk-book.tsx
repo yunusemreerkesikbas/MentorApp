@@ -32,7 +32,8 @@ export function DeskBook({ item, width, room, dropping, held = false, still, onO
   useEffect(() => {
     if (!dropping || still) return setArmed(false);
     fall.value = -height * 1.6;
-    fall.value = withSequence(withTiming(0, { duration: 560, easing: Easing.in(Easing.quad) }), withSpring(0, { damping: 9, stiffness: 220 }));
+    // Lands a touch past the desk, then springs back up to rest (web drop bounce).
+    fall.value = withSequence(withTiming(6, { duration: 560, easing: Easing.in(Easing.quad) }), withSpring(0, { damping: 9, stiffness: 220 }));
     setArmed(true);
   }, [dropping, still, fall, height]);
   const hidden = held || (dropping && !still && !armed);

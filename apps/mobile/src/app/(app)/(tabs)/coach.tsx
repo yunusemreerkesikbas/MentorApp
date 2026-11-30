@@ -20,7 +20,7 @@ import {
   listCoachConversations,
   listCoachMessages,
 } from "../../../lib/coach-api.js";
-import { afterConversationDelete, communityPlanTarget, openCoachChat, settleAfterReply, type CoachChatRoute } from "../../../lib/coach-chat-state.js";
+import { afterConversationDelete, communityPlanTarget, openCoachChat, restoreDraft, settleAfterReply, type CoachChatRoute } from "../../../lib/coach-chat-state.js";
 import { getForumCoachBridge } from "../../../lib/forum-api.js";
 import { haptics } from "../../../lib/haptics.js";
 import { tabBarClearance } from "../../../lib/layout.js";
@@ -141,6 +141,8 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
     haptics.selection();
     setLive({ user: text, coach: "" });
     setEphemeralFollowUps([]);
+    // The text now lives in the sent bubble only (web), and comes back if the send fails.
+    setChat((current) => ({ ...current, draft: "" }));
     try {
       const reply = await streamCoachMessage({
         message: text,
@@ -152,8 +154,9 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
       setEphemeralFollowUps(reply.followUps ?? []);
       haptics.success();
     } catch (err) {
-      // The draft stays in the composer, so the student can send it again.
+      setChat((current) => ({ ...current, draft: restoreDraft(current.draft, text) }));
       setErrorMessage(streamFailure(err));
+      void refreshAfterFailure();
     } finally {
       setLive(null);
       setSending(false);
@@ -173,6 +176,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
       setEphemeralFollowUps(reply.followUps ?? []);
     } catch (err) {
       setErrorMessage(streamFailure(err));
+      void refreshAfterFailure();
     } finally {
       setLive(null);
       setSending(false);
@@ -184,6 +188,12 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
     () => queryClient.fetchQuery({ queryKey: ["coach", "messages", conversationId], queryFn: () => loadMessages(conversationId), staleTime: 0 }),
     () => refreshCoach(conversationId),
   );
+
+  // A broken stream may already have used quota or Coin (web refreshPremiumQuota + notifyEconomyChanged).
+  const refreshAfterFailure = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["coach", "access"] }),
+    queryClient.invalidateQueries({ queryKey: ["economy", "balance"] }),
+  ]).catch(() => undefined);
 
   const streamFailure = (err: unknown) => err instanceof CoachStreamError
     ? tPuhu("streamError")
@@ -254,11 +264,14 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
           {live?.user ? <CoachMessageBubble message={{ id: "live-user", role: "USER", content: live.user, sources: [], feedback: null, createdAt: "" }}
             onActionMutated={() => undefined} /> : null}
           {live && (live.coach || !live.replacing) ? (
-            <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              {live.coach ? <AppText variant="body" tone="main" style={{ flex: 1 }}>{live.coach}</AppText> : <>
-                <ActivityIndicator color={palette.secondary} />
-                <AppText variant="caption" tone="secondary">{tPuhu("typing")}</AppText>
-              </>}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+              {/* Only "typing" is announced: a live region on the growing text re-reads every chunk in TalkBack. */}
+              {live.coach ? <AppText variant="body" tone="main" style={{ flex: 1 }}>{live.coach}</AppText> : (
+                <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                  <ActivityIndicator color={palette.secondary} />
+                  <AppText variant="caption" tone="secondary">{tPuhu("typing")}</AppText>
+                </View>
+              )}
             </View>
           ) : null}
         </ScrollView>

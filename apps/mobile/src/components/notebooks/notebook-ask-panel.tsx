@@ -20,12 +20,14 @@ import { askReady, askTitle, askZones, linkOutcome } from "./notebook-ask-flow.j
  * composer is not ours to change, so the notebook posts the question itself (as `board-share` does)
  * and opens it in the community's own thread screen.
  */
-export function NotebookAskPanel({ entry, intro, onSkip, onPosted }: {
+export function NotebookAskPanel({ entry, intro, onSkip, onPosted, onPostingChange }: {
   entry: NotebookEntryDto;
   /** The stuck screen after a second miss; false when the student asks from the card itself. */
   intro: boolean;
   onSkip: () => void;
   onPosted: () => void;
+  /** The sheet holds its close while the question posts, so the thread never opens behind a closed sheet. */
+  onPostingChange?: (posting: boolean) => void;
 }) {
   const t = useTranslations("notebooks");
   const tAnalysis = useTranslations("analysis");
@@ -46,14 +48,15 @@ export function NotebookAskPanel({ entry, intro, onSkip, onPosted }: {
       <Button variant="secondary" label={t("stuckSkip")} onPress={onSkip} />
     </View>
   );
-  return <AskCompose entry={entry} label={label} onBack={onSkip} onPosted={onPosted} />;
+  return <AskCompose entry={entry} label={label} onBack={onSkip} onPosted={onPosted} onPostingChange={onPostingChange} />;
 }
 
-function AskCompose({ entry, label, onBack, onPosted }: {
+function AskCompose({ entry, label, onBack, onPosted, onPostingChange }: {
   entry: NotebookEntryDto;
   label: string;
   onBack: () => void;
   onPosted: () => void;
+  onPostingChange?: (posting: boolean) => void;
 }) {
   const t = useTranslations("notebooks");
   const tCommon = useTranslations("common");
@@ -79,6 +82,7 @@ function AskCompose({ entry, label, onBack, onPosted }: {
     if (postingRef.current || !askReady(zone, title, body)) return;
     postingRef.current = true;
     setPosting(true);
+    onPostingChange?.(true);
     setError(null);
     try {
       const attachments = withPhoto && photo ? [await copyNotebookPhoto(photo.key)] : undefined;
@@ -95,6 +99,7 @@ function AskCompose({ entry, label, onBack, onPosted }: {
     } finally {
       postingRef.current = false;
       setPosting(false);
+      onPostingChange?.(false);
     }
   }
 

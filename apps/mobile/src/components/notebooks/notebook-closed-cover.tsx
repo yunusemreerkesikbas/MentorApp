@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 import type { NotebookSummaryDto } from "@mentor/types";
 import { bookFace } from "../../lib/notebooks-view.js";
@@ -18,7 +18,9 @@ export function NotebookClosedCover({ book, room, top, onOpen }: {
   const { mode, space } = useThemeTokens();
   const { width, height } = useWindowDimensions();
   const face = bookFace(book, t);
-  const bookWidth = Math.min(width * 0.74, 340, (height * 0.56) / BOOK_RATIO);
+  // Sized from the space the book really gets (short phones, large text), not from the window.
+  const [slot, setSlot] = useState<number | null>(null);
+  const bookWidth = Math.min(width * 0.74, 340, slot === null ? (height * 0.56) / BOOK_RATIO : (slot * 0.9) / BOOK_RATIO);
   return (
     <View style={{ flex: 1, overflow: "hidden" }}>
       <DeskBackdrop width={width} height={height} room={room} dark={mode === "dark"} />
@@ -26,7 +28,8 @@ export function NotebookClosedCover({ book, room, top, onOpen }: {
       <View style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0,
         backgroundColor: mode === "dark" ? "rgba(6,8,20,0.5)" : "rgba(40,24,10,0.3)" }} />
       <View style={{ padding: space.md, minHeight: space.md * 2 }}>{top}</View>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: space.xl }}>
+      <View onLayout={event => setSlot(Math.max(0, event.nativeEvent.layout.height - space.xl))}
+        style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: space.xl }}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${face.title}, ${face.meta}. ${t("coverOpen")}`} onPress={onOpen}
           style={({ pressed }) => ({ transform: [{ perspective: 1800 }, { rotateX: "5deg" }, { rotateY: "-9deg" }, { rotateZ: "-1.2deg" },
             { translateY: pressed ? -6 : 0 }] })}>

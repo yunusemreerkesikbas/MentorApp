@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { afterConversationDelete, communityPlanTarget, ghostNarrationRequest, memoryEditValid, openCoachChat, settleAfterReply } from "./coach-chat-state.ts";
+import { afterConversationDelete, communityPlanTarget, ghostNarrationRequest, memoryEditValid, openCoachChat, restoreDraft, settleAfterReply } from "./coach-chat-state.ts";
 
 it("opens each linked deneme as its own draft with that deneme's context", () => {
   assert.deepEqual(openCoachChat({ seed: "Birinci deneme", contextMockExamId: "first" }), {
@@ -78,4 +78,10 @@ it("treats a failed refresh after a delivered reply as settled, and still runs t
     async () => { ran.push("refresh"); },
   );
   assert.deepEqual(ran, ["fetch", "refresh"]);
+});
+
+it("puts a failed message back in the composer, unless the student has typed something new (web)", () => {
+  assert.equal(restoreDraft("", "Bu hafta neye odaklanayım?"), "Bu hafta neye odaklanayım?");
+  assert.equal(restoreDraft("  ", "Bu hafta neye odaklanayım?"), "Bu hafta neye odaklanayım?");
+  assert.equal(restoreDraft("Yeni soru", "Bu hafta neye odaklanayım?"), "Yeni soru");
 });

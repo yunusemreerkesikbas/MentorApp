@@ -53,6 +53,7 @@ export function MistakeNotebookView({ examId, addExamId, subjects, initial, onCl
   const [revealed, setRevealed] = useState<string | null>(null);
   const tNotebooks = useTranslations("notebooks");
   const [asking, setAsking] = useState<{ entry: NotebookEntryDto; intro: boolean } | null>(null);
+  const [askPosting, setAskPosting] = useState(false);
   const request = useRef<{ id: string; solved: boolean; reviewId: string; before: NotebookEntryDto } | null>(null);
 
   const entries = useInfiniteQuery({
@@ -98,10 +99,10 @@ export function MistakeNotebookView({ examId, addExamId, subjects, initial, onCl
   const state = selected ? details : entries;
 
   return (
-    <FormSheet visible title={shownTitle} closeLabel={tCommon("close")} onClose={onClose} closeDisabled={review.isPending}>
+    <FormSheet visible title={shownTitle} closeLabel={tCommon("close")} onClose={onClose} closeDisabled={review.isPending || askPosting}>
       {asking ? (
         <NotebookAskPanel key={asking.entry.id} entry={asking.entry} intro={asking.intro}
-          onSkip={() => setAsking(null)} onPosted={() => { setAsking(null); onClose(); }} />
+          onSkip={() => setAsking(null)} onPosted={() => { setAsking(null); onClose(); }} onPostingChange={setAskPosting} />
       ) : adding && addExamId ? (
         <NotebookAddForm examId={addExamId} subjects={subjects} scope={initial.scope}
           onBack={showIndex} onSaved={async () => { await onRefresh(); showIndex(); }} />

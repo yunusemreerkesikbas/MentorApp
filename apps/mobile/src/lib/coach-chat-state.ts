@@ -74,3 +74,8 @@ export function communityPlanTarget(
 export async function settleAfterReply(...steps: Array<() => Promise<unknown>>): Promise<void> {
   for (const step of steps) await step().catch(() => undefined);
 }
+
+/** Web: the composer clears on send; a failed send puts the text back unless something new was typed. */
+export function restoreDraft(current: string, sent: string): string {
+  return current.trim() ? current : sent;
+}
