@@ -7,8 +7,9 @@ import type { AttachmentInput } from "@mentor/validation";
 import { AltArrowLeftIcon } from "@solar-icons/react-native/linear/alt-arrow-left";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CommunityReplyCard } from "../../components/community/community-reply-card.js";
+import { CommunityTextLink } from "../../components/community/community-surface.js";
 import { ReplyBar } from "../../components/community/reply-bar.js";
-import { AppText, Chip, ScreenLoadingSkeleton, StateView } from "../../components/ui/index.js";
+import { AppText, ScreenLoadingSkeleton, StateView } from "../../components/ui/index.js";
 import { getCommentDetail, isForumDisabled, postCommentReply } from "../../lib/forum-api.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
@@ -59,7 +60,7 @@ export default function CommunityCommentScreen() {
         </View>
       </View>
 
-      <ScrollView style={styles.screen} contentContainerStyle={{ padding: space.md, paddingBottom: 24, gap: 14 }} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.screen} contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled">
         {!availability.forum || isForumDisabled(detail.error) ? (
           <StateView title={t("soon_title")} body={t("soon_desc")} />
         ) : !postId ? (
@@ -72,26 +73,24 @@ export default function CommunityCommentScreen() {
             actionLabel={t("retry")} onAction={() => void detail.refetch()} />
         ) : (
           <>
-            <View style={styles.crumbs}>
+            <View style={[styles.crumbs, { gap: space.xs }]}>
+              <CommunityTextLink label={t("title")} onPress={() => router.replace("/(app)/(tabs)/community")} />
               {comment.parentPostId ? (
-                <Chip label={t("comment_detail_parent")} onPress={() => openComment(comment.parentPostId!)} />
+                <CommunityTextLink label={t("comment_detail_parent")} onPress={() => openComment(comment.parentPostId!)} />
               ) : (
-                <Chip label={t("post_detail_title")}
+                <CommunityTextLink label={t("post_detail_title")}
                   onPress={() => router.push({ pathname: "/(app)/community-thread", params: { id: comment.threadId, kind: "thread" } })} />
               )}
+              <AppText variant="caption">{t("comment_detail_title")}</AppText>
             </View>
             {card(comment)}
-            {detail.data.replies.length > 0 ? (
-              <>
-                <AppText variant="cardTitle">{t("replies_title")}</AppText>
-                {detail.data.replies.map((item) => card(item, item.id === highlight))}
-              </>
-            ) : null}
+            <AppText variant="cardTitle" accessibilityRole="header">{t("replies_title")}</AppText>
+            <ReplyBar placeholder={t("reply_placeholder")} submitLabel={t("reply_submit")} onSubmit={reply} />
+            {detail.data.replies.map((item) => card(item, item.id === highlight))}
           </>
         )}
       </ScrollView>
 
-      {comment ? <ReplyBar placeholder={t("reply_placeholder")} submitLabel={t("reply_submit")} onSubmit={reply} /> : null}
     </KeyboardAvoidingView>
   );
 }
@@ -102,5 +101,5 @@ const styles = StyleSheet.create({
   navBar: { height: 56, flexDirection: "row", alignItems: "center", paddingHorizontal: 8 },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   navTitle: { flex: 1, fontSize: 17, fontWeight: "800", textAlign: "center" },
-  crumbs: { flexDirection: "row" },
+  crumbs: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
 });

@@ -4,9 +4,10 @@ import { useRouter } from "expo-router";
 import { isWaitlistOn, opensWaitlist } from "@mentor/core";
 import { ApiClientError } from "@mentor/api-client";
 import { loginSchema } from "@mentor/validation";
+import { AuthFormField } from "../../components/auth/auth-form-field.js";
 import { AuthFormLink, AuthFormScreen, type AuthFormPose } from "../../components/auth/auth-form-screen.js";
 import { GoogleAuthButton } from "../../components/auth/google-auth-button.js";
-import { Button, TextField, AppText } from "../../components/ui/index.js";
+import { Button, AppText } from "../../components/ui/index.js";
 import { haptics } from "../../lib/haptics.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useAuth } from "../../providers/auth-provider.js";
@@ -17,13 +18,13 @@ export default function LoginScreen() {
   const router = useRouter();
   const { login, acceptSession } = useAuth();
   const { availability } = useAppAvailability();
-  const { space } = useThemeTokens();
+  const { space, touchTargets } = useThemeTokens();
   const t = useTranslations("auth");
   const tCommon = useTranslations("common");
 
   const [pose, setPose] = useState<AuthFormPose>("rest");
   const emailRef = useRef("");
-  const passwordRef = useRef("");
+  const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -42,7 +43,7 @@ export default function LoginScreen() {
     setErrorMessage(null);
     const parsed = loginSchema.safeParse({
       email: emailRef.current.trim(),
-      password: passwordRef.current,
+      password,
     });
     if (!parsed.success) {
       haptics.error();
@@ -67,7 +68,7 @@ export default function LoginScreen() {
 
   return (
     <AuthFormScreen title={t("login_title")} pose={pose}>
-      <TextField
+      <AuthFormField
         label={t("email_label")}
         keyboardType="email-address"
         autoComplete="email"
@@ -77,22 +78,26 @@ export default function LoginScreen() {
         onBlur={() => setPose("rest")}
         onChangeText={(value) => { emailRef.current = value; }}
       />
-      <TextField
+      <AuthFormField
         label={t("password_label")}
+        value={password}
         secureTextEntry
+        revealPassword
         autoComplete="current-password"
         autoCapitalize="none"
+        autoCorrect={false}
         returnKeyType="go"
         onSubmitEditing={() => void handleSubmit()}
         onFocus={() => setPose("cover")}
         onBlur={() => setPose("rest")}
-        onChangeText={(value) => { passwordRef.current = value; }}
+        onChangeText={setPassword}
         errorMessage={errorMessage}
       />
       <View style={{ alignSelf: "flex-end" }}>
         <AuthFormLink label={t("forgot_link")} onPress={() => router.push("/(auth)/forgot-password")} />
       </View>
-      <Button label={t("login_submit")} loading={submitting} disabled={googleSubmitting} onPress={() => void handleSubmit()} />
+      <Button label={t("login_submit")} loading={submitting} disabled={googleSubmitting}
+        style={{ minHeight: touchTargets.comfortable + space.md }} onPress={() => void handleSubmit()} />
       <GoogleAuthButton mode="login" disabled={submitting}
         onPendingChange={(pending) => {
           setGoogleSubmitting(pending);

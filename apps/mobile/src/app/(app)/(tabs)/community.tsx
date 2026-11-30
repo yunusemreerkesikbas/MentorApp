@@ -138,7 +138,7 @@ export default function CommunityScreen() {
         ]}
       >
         <View style={styles.headerBar}>
-          <AppText variant="title" accessibilityRole="header" style={{ flex: 1 }} numberOfLines={1}>
+          <AppText variant="sectionHeading" accessibilityRole="header" style={{ flex: 1 }}>
             {t("title")}
           </AppText>
           <View style={styles.headerActions}>
@@ -184,7 +184,7 @@ export default function CommunityScreen() {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={{
-          padding: space.md,
+          padding: space.lg,
           paddingBottom: tabBarClearance(insets.bottom),
         }}
         refreshControl={
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   topChrome: { borderBottomWidth: StyleSheet.hairlineWidth },
   headerBar: {
-    height: 48,
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

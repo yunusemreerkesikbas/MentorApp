@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ApiClientError } from "@mentor/api-client";
 import type { ZoneType, ZoneView } from "@mentor/types";
+import { ChatRoundDotsIcon } from "@solar-icons/react-native/linear/chat-round-dots";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   groupZonesByMembership,
@@ -20,6 +21,7 @@ import {
 import { haptics } from "../../lib/haptics.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
+import { useThemeTokens } from "../../providers/theme-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
 import { LedgeButton, PanelCard } from "../panel/primitives.js";
 import {
@@ -32,6 +34,8 @@ import {
   StateView,
 } from "../ui/index.js";
 import type { ComposerMode } from "./community-composer-sheet.js";
+import { useCommunityCopy } from "./community-copy.js";
+import { CommunityTextLink } from "./community-surface.js";
 import { CommunityTrendRail } from "./community-trends.js";
 import { FeedPostCard } from "./feed-post-card.js";
 
@@ -61,10 +65,13 @@ export function ForumZonesView({
   const { availability } = useAppAvailability();
   const t = useTranslations("community");
   const tCommon = useTranslations("common");
+  const copy = useCommunityCopy();
+  const { palette, space } = useThemeTokens();
   const toast = useToast();
 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSlug ?? null);
-  const [sort, setSort] = useState<ThreadSort>("recent");
+  const [roomTab, setRoomTab] = useState<ThreadSort | "about">("recent");
+  const sort = roomTab === "about" ? "recent" : roomTab;
   const [membershipBusy, setMembershipBusy] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 
@@ -172,6 +179,7 @@ export function ForumZonesView({
   const isMember = activeZone.myStatus === "ACTIVE";
   const canPost = isMember && activeZone.type !== "ANNOUNCEMENT";
   const canLeave = isMember && activeZone.myRole !== "OWNER";
+  const pinned = feedQuery.data?.pages[0]?.pinnedThreads ?? [];
 
   return (
     <View style={styles.root}>
@@ -211,21 +219,41 @@ export function ForumZonesView({
         </View>
       ) : null}
 
-      <PanelCard style={styles.zoneCard}>
-        <View style={styles.zoneTopRow}>
-          <Chip label={t(zoneTypeLabelKey(activeZone.type))} />
-          <AppText variant="caption" tone="muted" tabularNums>
-            {`${t("members_count", { count: activeZone.memberCount })} · ${t("messages_count", { count: activeZone.threadCount })}`}
-          </AppText>
+      <PanelCard style={{ gap: space.md, padding: space.xl }}>
+        <View style={[styles.zoneTopRow, { gap: space.md }]}>
+          <ChatRoundDotsIcon size={27} color={palette.main} accessibilityLabel={t(zoneTypeLabelKey(activeZone.type))} />
+          <View style={{ flex: 1, minWidth: 0, gap: space.sm }}>
+            <AppText variant="title" accessibilityRole="header">{activeZone.title}</AppText>
+            {activeZone.description ? <AppText tone="secondary">{activeZone.description}</AppText> : null}
+            <AppText variant="caption" tone="secondary" tabularNums>
+              {`${t("members_count", { count: activeZone.memberCount })} · ${t("messages_count", { count: activeZone.threadCount })}`}
+            </AppText>
+          </View>
         </View>
+        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: palette.border }}>
+          <SlidingTabs variant="underline" accessibilityLabel={t("zones_title")} value={roomTab} onChange={setRoomTab}
+            items={[
+              { id: "recent", label: t("sort_recent") },
+              { id: "popular", label: copy("room_most_popular") },
+              { id: "about", label: copy("room_about") },
+            ]} />
+        </View>
+      </PanelCard>
 
-        <AppText variant="title">{activeZone.title}</AppText>
-        {activeZone.description ? (
-          <AppText variant="body" tone="secondary">
-            {activeZone.description}
-          </AppText>
-        ) : null}
-
+      {roomTab === "about" ? (
+        <PanelCard style={{ gap: space.md }}>
+          <AppText variant="cardTitle" accessibilityRole="header">{copy("room_about")}</AppText>
+          <AppText tone="secondary">{activeZone.description || copy("room_about_empty")}</AppText>
+          {pinned.length ? <AppText variant="cardTitle" accessibilityRole="header">{copy("pinned_posts")}</AppText> : null}
+          {pinned.map((item) => (
+            <CommunityTextLink key={item.id} label={item.title ?? item.bodyExcerpt} onPress={() => router.push({
+              pathname: "/(app)/community-thread",
+              params: { id: item.id, kind: item.zoneType === "QA" ? "question" : "thread" },
+            })} />
+          ))}
+        </PanelCard>
+      ) : (
+        <View style={{ gap: space.sm }}>
         {isMember ? (
           canPost || canLeave ? <View style={styles.memberActions}>
             {canPost ? (
@@ -272,20 +300,10 @@ export function ForumZonesView({
             variant="secondary"
           />
         ) : null}
-      </PanelCard>
+        </View>
+      )}
 
-      <SlidingTabs
-        variant="pill"
-        accessibilityLabel={t("zones_title")}
-        value={sort}
-        onChange={setSort}
-        items={[
-          { id: "recent", label: t("sort_recent") },
-          { id: "popular", label: t("sort_popular") },
-        ]}
-      />
-
-      {feedQuery.isLoading ? (
+      {roomTab === "about" ? null : feedQuery.isLoading ? (
         <ScreenLoadingSkeleton />
       ) : feedQuery.isError ? (
         <StateView
@@ -347,10 +365,9 @@ const styles = StyleSheet.create({
   root: { gap: 12 },
   groupWrap: { gap: 6 },
   chipsRow: { gap: 8, paddingVertical: 2 },
-  zoneCard: { gap: 10 },
-  zoneTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  memberActions: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 2 },
-  composeFlex: { flex: 1 },
+  zoneTopRow: { flexDirection: "row", alignItems: "flex-start" },
+  memberActions: { gap: 8 },
+  composeFlex: { width: "100%" },
   joinBox: { gap: 8, marginTop: 2 },
   ledgeText: { fontSize: 15, fontWeight: "800" },
   feedList: { gap: 12 },

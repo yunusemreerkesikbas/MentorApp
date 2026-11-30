@@ -14,6 +14,7 @@ import {
   Button,
   Chip,
   ScreenLoadingSkeleton,
+  Skeleton,
   SlidingTabs,
   StateView,
 } from "../../components/ui/index.js";
@@ -134,7 +135,7 @@ export default function CommunityMemberScreen() {
             <AltArrowLeftIcon size={22} color={palette.main} strokeWidth={1.75} />
           </Pressable>
           <AppText accessibilityRole="header" style={styles.navTitle} numberOfLines={1}>
-            {profile ? profile.displayName : t("profile_title")}
+            {t("profile_title")}
           </AppText>
           <View style={styles.spacer} />
         </View>
@@ -143,7 +144,7 @@ export default function CommunityMemberScreen() {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={{
-          padding: space.md,
+          padding: space.xl,
           paddingBottom: insets.bottom + 24,
           gap: 14,
         }}
@@ -157,19 +158,30 @@ export default function CommunityMemberScreen() {
             onAction={() => router.back()}
           />
         ) : profileQuery.isLoading || !profile ? (
-          <ScreenLoadingSkeleton />
+          <View style={{ gap: space.lg }} accessibilityRole="progressbar">
+            <PanelCard style={{ gap: space.md, padding: space.xl }}>
+              <View style={[styles.identityRow, { gap: space.md }]}>
+                <Skeleton width={72} height={72} borderRadius={36} />
+                <View style={[styles.identityMeta, { gap: space.sm }]}>
+                  <Skeleton width="90%" height={24} />
+                  <Skeleton height={16} />
+                </View>
+              </View>
+              <Skeleton height={16} />
+              <Skeleton width={144} height={44} />
+            </PanelCard>
+            <ScreenLoadingSkeleton />
+          </View>
         ) : (
           <>
-            <PanelCard style={styles.cardGap}>
-              <View style={styles.identityRow}>
-                <CommunityAvatar name={profile.displayName} avatarUrl={profile.avatarUrl} size={60} />
+            <PanelCard style={{ gap: space.md, padding: space.xl }}>
+              <View style={[styles.identityRow, { gap: space.md }]}>
+                <CommunityAvatar name={profile.displayName} avatarUrl={profile.avatarUrl} size={72} />
                 <View style={styles.identityMeta}>
-                  <AppText variant="title">{profile.displayName}</AppText>
-                  <AppText variant="caption" tone="muted">{`@${profile.username}`}</AppText>
-                  <AppText variant="caption" tone="muted">
-                    {t("profile_member_since", {
-                      date: formatMemberSince(profile.createdAt, locale),
-                    })}
+                  <AppText variant="sectionHeading" accessibilityRole="header">{profile.displayName}</AppText>
+                  <AppText variant="caption" tone="secondary">
+                    {[`@${profile.username}`, profile.examType,
+                      t("profile_member_since", { date: formatMemberSince(profile.createdAt, locale) })].filter(Boolean).join(" · ")}
                   </AppText>
                 </View>
               </View>
@@ -180,16 +192,7 @@ export default function CommunityMemberScreen() {
                 </AppText>
               ) : null}
 
-              {!isSelf ? (
-                <Button
-                  label={profile.isFollowing ? t("following_state") : t("follow")}
-                  loading={followBusy}
-                  onPress={() => void handleFollowToggle()}
-                  variant={profile.isFollowing ? "secondary" : "primary"}
-                />
-              ) : null}
-
-              <View style={[styles.statsRow, { borderTopColor: palette.playLine }]}>
+              <View style={[styles.statsRow, { gap: space.md }]}>
                 <View style={styles.statBox}>
                   <AppText variant="cardTitle" tabularNums>{profile.followerCount}</AppText>
                   <AppText variant="caption" tone="muted">{t("followers_label")}</AppText>
@@ -203,6 +206,12 @@ export default function CommunityMemberScreen() {
                   <AppText variant="caption" tone="muted">{t("activity_label")}</AppText>
                 </View>
               </View>
+
+              {!isSelf ? (
+                <Button style={{ alignSelf: "flex-start" }} label={profile.isFollowing ? t("following_state") : t("follow")}
+                  loading={followBusy} onPress={() => void handleFollowToggle()}
+                  variant={profile.isFollowing ? "secondary" : "primary"} />
+              ) : null}
 
               <View style={styles.chipsWrap}>
                 {profile.streak > 0 ? (
@@ -346,15 +355,13 @@ const styles = StyleSheet.create({
   spacer: { width: 44 },
   scroll: { flex: 1 },
   cardGap: { gap: 12 },
-  identityRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  identityMeta: { flex: 1, gap: 2 },
+  identityRow: { flexDirection: "row", alignItems: "flex-start" },
+  identityMeta: { flex: 1, minWidth: 0, gap: 4 },
   statsRow: {
     flexDirection: "row",
-    justifyContent: "space-around",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 12,
+    flexWrap: "wrap",
   },
-  statBox: { alignItems: "center", gap: 2 },
+  statBox: { flexDirection: "row", alignItems: "baseline", gap: 4 },
   chipsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
   levelPill: {
     minHeight: 34,

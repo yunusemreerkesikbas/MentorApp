@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { ApiClientError, http, usersControllerUpdateMe } from "@mentor/api-client";
@@ -9,9 +10,11 @@ import { errorText } from "../../lib/plan-view.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
+import { useThemeTokens } from "../../providers/theme-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
-import { ActionSheet } from "../panel/primitives.js";
-import { ConfirmDialog } from "../ui/confirm-dialog.js";
+import { FormSheet } from "../panel/primitives.js";
+import { AppText, Button } from "../ui/index.js";
+import { SettingsOptionsSheet } from "./settings-options-sheet.js";
 import { SettingsCard, SettingsRow } from "./settings-row.js";
 
 /**
@@ -24,6 +27,7 @@ export function AccountCard({ user }: { user: AuthUser }) {
   const router = useRouter();
   const toast = useToast();
   const { locale } = useLocale();
+  const { space } = useThemeTokens();
   const { logout, setUserFromServer } = useAuth();
   const { availability } = useAppAvailability();
   const coach = isCoach(user);
@@ -90,33 +94,36 @@ export function AccountCard({ user }: { user: AuthUser }) {
         onPress={() => { if (!deleting) setDeleteOpen(true); }} />
 
       {/* KPSS needs its level before anything is saved: the three guides have different exam dates. */}
-      <ActionSheet
-        title={examSheet === "type" ? t("exam_sheet_title") : examSheet ? t(coach ? "exam_variant_label_coach" : "exam_variant_label") : null}
-        onClose={() => setExamSheet(null)}
-        actions={examSheet === "type"
-          ? EXAM_TYPES.map((exam) => ({
-            label: user.examType === exam ? `${exam} ✓` : exam,
-            onPress: () => {
-              if (EXAM_CATALOG[exam].variants.length > 0) setExamSheet(exam);
-              else { setExamSheet(null); void saveExam(exam, null); }
-            },
-          }))
-          : examSheet ? EXAM_CATALOG[examSheet].variants.map((variant) => ({
-            label: variantLabel(variant),
-            onPress: () => { const exam = examSheet; setExamSheet(null); void saveExam(exam, variant); },
-          })) : []}
-      />
+      {examSheet ? (
+        <SettingsOptionsSheet
+          title={examSheet === "type" ? t("exam_sheet_title") : t(coach ? "exam_variant_label_coach" : "exam_variant_label")}
+          onClose={() => setExamSheet(null)}
+          options={examSheet === "type"
+            ? EXAM_TYPES.map((exam) => ({
+              label: exam,
+              selected: user.examType === exam,
+              onPress: () => {
+                if (EXAM_CATALOG[exam].variants.length > 0) setExamSheet(exam);
+                else { setExamSheet(null); void saveExam(exam, null); }
+              },
+            }))
+            : EXAM_CATALOG[examSheet].variants.map((variant) => ({
+              label: variantLabel(variant),
+              selected: user.examType === examSheet && user.examVariant === variant,
+              onPress: () => { setExamSheet(null); void saveExam(examSheet, variant); },
+            }))}
+        />
+      ) : null}
 
-      <ConfirmDialog
-        visible={deleteOpen}
-        title={t("delete_account_title")}
-        message={t("delete_account_body")}
-        confirmLabel={t("delete_account_confirm")}
-        cancelLabel={t("delete_account_cancel")}
-        destructive
-        onConfirm={() => void deleteAccount()}
-        onCancel={() => setDeleteOpen(false)}
-      />
+      {deleteOpen ? (
+        <FormSheet visible title={t("delete_account_title")} closeLabel={t("delete_account_cancel")} onClose={() => setDeleteOpen(false)}>
+          <AppText variant="body" tone="secondary">{t("delete_account_body")}</AppText>
+          <View style={{ gap: space.sm }}>
+            <Button label={t("delete_account_cancel")} variant="secondary" onPress={() => setDeleteOpen(false)} />
+            <Button label={t("delete_account_confirm")} variant="danger" onPress={() => void deleteAccount()} />
+          </View>
+        </FormSheet>
+      ) : null}
     </SettingsCard>
   );
 }

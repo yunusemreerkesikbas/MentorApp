@@ -5,7 +5,11 @@ import { formatScopeValue } from "../../../lib/mentorship-view.js";
 import { useLocale, useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
 import { PanelCard, PanelCardTitle } from "../../panel/primitives.js";
-import { AppText, Button, ConfirmDialog } from "../../ui/index.js";
+import { AppText, ConfirmDialog } from "../../ui/index.js";
+
+import { MentorshipAction } from "../mentorship-action.js";
+import { useMentorshipParityTranslations } from "../mentorship-parity-copy.js";
+import { MentorshipPrivateScope, MentorshipScopeRows } from "./mentorship-scope.js";
 
 export function MyCoachSharedDataCard({
   scope,
@@ -20,7 +24,8 @@ export function MyCoachSharedDataCard({
 }) {
   const t = useTranslations("students");
   const { locale } = useLocale();
-  const { palette, radii, space } = useThemeTokens();
+  const copy = useMentorshipParityTranslations();
+  const { palette, space } = useThemeTokens();
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
 
   const scopeLabels = {
@@ -41,60 +46,27 @@ export function MyCoachSharedDataCard({
   };
 
   return (
-    <PanelCard style={{ gap: space.md }}>
-      <PanelCardTitle>{t("data_scope_title")}</PanelCardTitle>
-
-      <View style={{ gap: space.sm }}>
-        {scope.map((key) => {
-          const liveValue = values
-            ? formatScopeValue(key, values, scopeLabels, locale)
-            : null;
-          return (
-            <View
-              key={key}
-              style={[
-                styles.scopeRow,
-                {
-                  borderColor: palette.playLine,
-                  backgroundColor: palette.surfaceAlt,
-                  borderRadius: radii.inner,
-                },
-              ]}
-            >
-              <AppText variant="cardTitle">
-                {t(`scope_short_${key}` as "scope_short_ACTIVITY")}
-              </AppText>
-              <AppText variant="caption" tone="secondary">
-                {t(`scope_${key}` as "scope_ACTIVITY")}
-              </AppText>
-              {liveValue ? (
-                <AppText variant="caption" tone="coach" tabularNums>
-                  {liveValue}
-                </AppText>
-              ) : null}
-            </View>
-          );
-        })}
-      </View>
-
-      <View
-        style={[
-          styles.trustBox,
-          { backgroundColor: palette.coachAccentSoft, borderRadius: radii.inner },
-        ]}
-      >
-        <AppText variant="caption" tone="coach">
-          {t("privacy_trust_notice")}
-        </AppText>
-      </View>
-
-      <Button
-        label={t("end_my_coach_cta")}
-        variant="danger"
-        loading={busy}
-        onPress={() => setConfirmEndOpen(true)}
-      />
-
+    <>
+      <PanelCard style={{ gap: space.sm }}>
+        <PanelCardTitle>{copy("scope_title")}</PanelCardTitle>
+        <MentorshipScopeRows
+          scope={scope}
+          valueForKey={values ? (key) => formatScopeValue(key, values, scopeLabels, locale) : undefined}
+          planRate={values?.planTasks?.planCompletionRate7d}
+        />
+        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.playLine, paddingTop: space.sm }}>
+          <AppText variant="caption" tone="secondary">{copy("scope_coach_writes")}</AppText>
+        </View>
+        <MentorshipAction
+          label={t("end_my_coach_cta")}
+          tone="danger"
+          busy={busy}
+          onPress={() => setConfirmEndOpen(true)}
+        />
+      </PanelCard>
+      <PanelCard>
+        <MentorshipPrivateScope />
+      </PanelCard>
       <ConfirmDialog
         visible={confirmEndOpen}
         title={t("my_coach_end_confirm_title")}
@@ -108,17 +80,6 @@ export function MyCoachSharedDataCard({
           onEndLink();
         }}
       />
-    </PanelCard>
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  scopeRow: {
-    borderWidth: 1,
-    padding: 12,
-    gap: 4,
-  },
-  trustBox: {
-    padding: 12,
-  },
-});

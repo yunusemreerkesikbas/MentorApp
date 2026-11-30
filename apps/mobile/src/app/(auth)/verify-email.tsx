@@ -19,7 +19,7 @@ export default function VerifyEmailScreen() {
   const link = verifyEmailSchema.safeParse({ token });
 
   return (
-    <AuthFormScreen title={copy.title} pose="rest"
+    <AuthFormScreen title={copy.title}
       back={{ label: auth("login_link"), onPress: () => router.replace("/(auth)/login") }}>
       {link.success ? (
         <VerifyEmailResult key={link.data.token} token={link.data.token} copy={copy} />

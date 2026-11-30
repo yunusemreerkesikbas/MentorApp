@@ -29,7 +29,7 @@ export default function CommunitySearchScreen() {
 function CommunitySearch({ historyKey }: { historyKey: string | null }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { palette, radii, space, touchTargets, typeScale } = useThemeTokens();
+  const { palette, space, touchTargets, typeScale } = useThemeTokens();
   const t = useTranslations("community");
   const copy = useCommunityCopy();
 
@@ -71,21 +71,13 @@ function CommunitySearch({ historyKey }: { historyKey: string | null }) {
       <View style={[styles.topChrome, {
         paddingTop: insets.top, backgroundColor: palette.surface, borderBottomColor: palette.playLine,
       }]}>
-        <View style={styles.navBar}>
+        <View style={[styles.searchField, { paddingHorizontal: space.sm, minHeight: touchTargets.comfortable }]}>
           <Pressable accessibilityRole="button" accessibilityLabel={t("back_cta")} onPress={() => router.back()}
             style={[styles.icon, { width: touchTargets.min, height: touchTargets.min }]}>
             <AltArrowLeftIcon size={22} color={palette.main} />
           </Pressable>
-          <AppText accessibilityRole="header" variant="sectionHeading" style={styles.navTitle}>{copy("search_dialog_title")}</AppText>
-          <View style={{ width: touchTargets.min }} />
-        </View>
-
-        <View style={[styles.searchField, {
-          marginHorizontal: space.md, backgroundColor: palette.surfaceAlt, borderColor: palette.border,
-          borderRadius: radii.inner, minHeight: touchTargets.min,
-        }]}>
           <MagnifierIcon size={18} color={palette.muted} />
-          <TextInput autoFocus accessibilityLabel={copy("global_search_placeholder")} placeholder={copy("global_search_placeholder")}
+          <TextInput autoFocus accessibilityLabel={copy("search_dialog_title")} placeholder={copy("global_search_placeholder")}
             placeholderTextColor={palette.muted} value={queryText} onChangeText={setQueryText}
             returnKeyType="search" maxLength={120}
             style={[styles.input, {
@@ -100,7 +92,8 @@ function CommunitySearch({ historyKey }: { historyKey: string | null }) {
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.md }}>
+          style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: palette.border }}
+          contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm }}>
           {SEARCH_FILTERS.map((key) => (
             <Chip key={key} label={key === "all" ? copy("search_filter_all") : copy(communitySearchLabels[key])}
               selected={filter === key} onPress={() => setFilter(key)} />
@@ -135,10 +128,8 @@ function readHistory(key: string | null): string[] {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topChrome: { borderBottomWidth: StyleSheet.hairlineWidth, gap: 8, paddingBottom: 8 },
-  navBar: { minHeight: 48, flexDirection: "row", alignItems: "center", paddingHorizontal: 8 },
+  topChrome: { borderBottomWidth: StyleSheet.hairlineWidth },
   icon: { alignItems: "center", justifyContent: "center" },
-  navTitle: { flex: 1, textAlign: "center" },
-  searchField: { borderWidth: 1, paddingLeft: 12, flexDirection: "row", alignItems: "center", gap: 8 },
+  searchField: { flexDirection: "row", alignItems: "center", gap: 8 },
   input: { flex: 1, paddingVertical: 8 },
 });

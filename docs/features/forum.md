@@ -61,6 +61,11 @@
 
 ## 4. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-11-30 — APP-142 Android forum visual parity.** Filters sit above the compact feed composer. Search uses a single input bar,
+  flat result groups and row-shaped loading placeholders. Visit a room's About tab for its description and pinned posts.
+  Thread and comment details place the composer with the replies. The edit sheet explains the title length rule without changing
+  the server edit window. See the mobile Community routes and `apps/mobile/src/components/community/`.
+
 - **2026-11-29 — APP-142 Android discovery and post actions.** In Community, open **Filters** to choose feed order and tags. Search shows popular tags, account-local recent searches, and result groups. The question composer can send a new tag for review. Edit eligible threads, comments, and answers from the post menu. Room moderators can pin or unpin a thread. Detail responses expose the existing server edit policy, including the interaction lock and the author's edit deadline. See `apps/mobile/src/components/community`, `apps/mobile/src/lib/forum-api.ts`, and `apps/api/src/modules/forum`.
 
 - **2026-11-28 — Android room management (QA-03).** A room owner or moderator can open **Manage room** from the room detail, approve or reject requests, remove members, and hide, dismiss, or restore reported content. The same API policies and actions as web apply. Restored items leave the current view. The API retains the resolved report as history and can return it on a new visit. See the mobile `community/manage` route, `forum-management-view.tsx`, and `forum-moderation-api.ts`.

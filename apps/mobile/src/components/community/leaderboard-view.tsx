@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { ApiClientError } from "@mentor/api-client";
 import type { CommunityBadgeId, LeaderboardWindow } from "@mentor/types";
-import { CupStarIcon } from "@solar-icons/react-native/linear/cup-star";
 import { useQuery } from "@tanstack/react-query";
 import {
   fetchCommunityLeaderboard,
@@ -20,6 +19,11 @@ import {
   StateView,
 } from "../ui/index.js";
 import { CommunityAvatar } from "./community-avatar.js";
+import { useCommunityCopy } from "./community-copy.js";
+import { CommunityPuhuNote } from "./community-surface.js";
+
+const titles = { today: "rank_title_today", weekly: "rank_page_title", all_time: "rank_title_alltime" } as const;
+const subtitles = { today: "rank_subtitle_today", weekly: "rank_subtitle_weekly", all_time: "rank_subtitle_alltime" } as const;
 
 function badgeLabelKey(id: CommunityBadgeId) {
   if (id === "marathon") return "badge_marathon" as const;
@@ -29,8 +33,9 @@ function badgeLabelKey(id: CommunityBadgeId) {
 }
 
 export function LeaderboardView() {
-  const { palette, radii } = useThemeTokens();
+  const { palette, radii, space } = useThemeTokens();
   const t = useTranslations("community");
+  const copy = useCommunityCopy();
   const [windowKey, setWindowKey] = useState<LeaderboardWindow>("weekly");
   const [now, setNow] = useState(() => new Date());
 
@@ -67,23 +72,16 @@ export function LeaderboardView() {
   const summary = summaryQuery.data;
 
   return (
-    <View style={styles.root}>
-      <PanelCard style={styles.heroCard}>
+    <View style={{ gap: space.lg }}>
+      <View style={{ gap: space.xs }}>
         <View style={styles.heroHeader}>
-          <CupStarIcon size={24} color={palette.playSelectedInk} strokeWidth={1.75} />
-          <AppText variant="cardTitle" style={{ flex: 1 }}>
-            {t("league_title")}
+          <AppText variant="title" accessibilityRole="header" style={{ flexShrink: 1 }}>
+            {copy(titles[windowKey])}
           </AppText>
+          {resetLabel ? <AppText variant="caption" tone="secondary">{resetLabel}</AppText> : null}
         </View>
-        <AppText variant="body" tone="secondary">
-          {t("league_subtitle")}
-        </AppText>
-        {resetLabel ? (
-          <AppText variant="caption" style={{ color: palette.playSelectedInk, fontWeight: "700" }}>
-            {resetLabel}
-          </AppText>
-        ) : null}
-      </PanelCard>
+        <AppText tone="secondary">{copy(subtitles[windowKey])}</AppText>
+      </View>
 
       <SlidingTabs
         variant="pill"
@@ -97,19 +95,6 @@ export function LeaderboardView() {
           { id: "all_time", label: t("window_all_time") },
         ]}
       />
-
-      {summary && summary.badges.length > 0 ? (
-        <PanelCard style={styles.badgesCard}>
-          <AppText variant="micro" tone="muted">
-            {t("badges_title")}
-          </AppText>
-          <View style={styles.chipsWrap}>
-            {summary.badges.map((badge) => (
-              <Chip key={badge} label={t(badgeLabelKey(badge))} tone="coach" />
-            ))}
-          </View>
-        </PanelCard>
-      ) : null}
 
       {leaderboardQuery.isLoading ? (
         <ScreenLoadingSkeleton />
@@ -126,7 +111,7 @@ export function LeaderboardView() {
           onAction={() => void leaderboardQuery.refetch()}
         />
       ) : !data || data.items.length === 0 ? (
-        <StateView title={t("league_title")} body={t("league_empty")} />
+        <PanelCard><CommunityPuhuNote text={t("league_empty")} /></PanelCard>
       ) : (
         <View style={styles.list}>
           {data.me ? (
@@ -196,14 +181,20 @@ export function LeaderboardView() {
           })}
         </View>
       )}
+      {summary && summary.badges.length > 0 ? (
+        <PanelCard style={styles.badgesCard}>
+          <AppText variant="cardTitle" accessibilityRole="header">{t("badges_title")}</AppText>
+          <View style={styles.chipsWrap}>
+            {summary.badges.map((badge) => <Chip key={badge} label={t(badgeLabelKey(badge))} tone="coach" />)}
+          </View>
+        </PanelCard>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: 12 },
-  heroCard: { gap: 6 },
-  heroHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+  heroHeader: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", justifyContent: "space-between", gap: 8 },
   badgesCard: { gap: 8 },
   chipsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   list: { gap: 8 },

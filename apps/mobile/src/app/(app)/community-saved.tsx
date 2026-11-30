@@ -1,11 +1,13 @@
 import { useMemo } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiClientError } from "@mentor/api-client";
 import { BookmarkIcon as BookmarkSolidIcon } from "@solar-icons/react-native/bold/bookmark";
 import { AltArrowLeftIcon } from "@solar-icons/react-native/linear/alt-arrow-left";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useCommunityCopy } from "../../components/community/community-copy.js";
+import { CommunityPuhuNote, CommunityTextLink } from "../../components/community/community-surface.js";
 import { PanelCard } from "../../components/panel/primitives.js";
 import {
   AppText,
@@ -14,7 +16,6 @@ import {
   ScreenLoadingSkeleton,
   StateView,
 } from "../../components/ui/index.js";
-import { art } from "../../lib/art.js";
 import { bookmarkPost, bookmarkThread, getBookmarks } from "../../lib/forum-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
@@ -27,6 +28,7 @@ export default function CommunitySavedScreen() {
   const queryClient = useQueryClient();
   const { palette, space } = useThemeTokens();
   const t = useTranslations("community");
+  const copy = useCommunityCopy();
   const toast = useToast();
 
   const savedQuery = useInfiniteQuery({
@@ -73,9 +75,6 @@ export default function CommunitySavedScreen() {
           >
             <AltArrowLeftIcon size={22} color={palette.main} strokeWidth={1.75} />
           </Pressable>
-          <AppText accessibilityRole="header" style={styles.navTitle} numberOfLines={1}>
-            {t("saved_title")}
-          </AppText>
           <View style={styles.spacer} />
         </View>
       </View>
@@ -83,14 +82,15 @@ export default function CommunitySavedScreen() {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={{
-          padding: space.md,
+          padding: space.xl,
           paddingBottom: insets.bottom + 24,
-          gap: 12,
+          gap: space.lg,
         }}
       >
-        <AppText variant="caption" tone="secondary">
-          {t("saved_subtitle")}
-        </AppText>
+        <View style={{ gap: space.xs }}>
+          <AppText variant="title" accessibilityRole="header">{t("saved_title")}</AppText>
+          <AppText tone="secondary">{t("saved_subtitle")}</AppText>
+        </View>
 
         {savedQuery.isLoading ? (
           <ScreenLoadingSkeleton />
@@ -103,12 +103,10 @@ export default function CommunitySavedScreen() {
             onAction={() => void savedQuery.refetch()}
           />
         ) : items.length === 0 ? (
-          <PanelCard style={styles.emptyCard}>
-            <Image source={art.puhuDefault} style={styles.emptyMascot} resizeMode="contain" />
-            <AppText variant="body" tone="secondary" style={styles.emptyText}>
-              {t("saved_empty")}
-            </AppText>
-            <Button label={t("saved_go_feed")} onPress={() => router.back()} variant="secondary" />
+          <PanelCard style={{ gap: space.md, padding: space.xl }}>
+            <CommunityPuhuNote text={t("saved_empty")} />
+            <CommunityTextLink label={copy("saved_go_feed")}
+              onPress={() => router.replace({ pathname: "/(app)/(tabs)/community", params: { tab: "feed" } })} />
           </PanelCard>
         ) : (
           <>
@@ -178,13 +176,9 @@ const styles = StyleSheet.create({
   topChrome: { borderBottomWidth: StyleSheet.hairlineWidth },
   navBar: { height: 56, flexDirection: "row", alignItems: "center", paddingHorizontal: 8 },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  navTitle: { flex: 1, fontSize: 17, fontWeight: "800", textAlign: "center" },
   spacer: { width: 44 },
   scroll: { flex: 1 },
-  emptyCard: { alignItems: "center", gap: 12, paddingVertical: 28 },
-  emptyMascot: { width: 84, height: 84 },
-  emptyText: { textAlign: "center" },
   card: { gap: 8 },
   cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  cardBody: { gap: 4 },
+  cardBody: { gap: 4, minHeight: 44 },
 });

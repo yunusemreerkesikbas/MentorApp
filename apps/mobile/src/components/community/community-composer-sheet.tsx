@@ -12,6 +12,7 @@ import { FormSheet } from "../panel/primitives.js";
 import { AppText, Button, Chip, TextField } from "../ui/index.js";
 import { AttachButton, AttachmentStrip, useForumAttachments } from "./attachment-picker.js";
 import { CommunityComposerTags } from "./community-composer-tags.js";
+import { useCommunityCopy } from "./community-copy.js";
 
 export type ComposerMode = "CHAT" | "QA";
 
@@ -40,6 +41,7 @@ export function CommunityComposerSheet({
   const queryClient = useQueryClient();
   const { palette, radii } = useThemeTokens();
   const t = useTranslations("community");
+  const copy = useCommunityCopy();
   const tCommon = useTranslations("common");
 
   const [mode, setMode] = useState<ComposerMode>(initialMode);
@@ -161,7 +163,7 @@ export function CommunityComposerSheet({
   return (
     <FormSheet
       visible={visible}
-      title={mode === "QA" ? t("new_question_title") : t("new_thread_title")}
+      title={mode === "QA" ? t("hub_ask") : t("new_thread_title")}
       closeLabel={tCommon("close")}
       closeDisabled={submitting}
       onClose={onClose}
@@ -173,7 +175,7 @@ export function CommunityComposerSheet({
             </AppText>
           ) : null}
           <Button
-            label={submitting ? t("composer_posting") : t("post_thread_cta")}
+            label={submitting ? t("composer_posting") : mode === "QA" ? copy("question_submit") : t("post_thread_cta")}
             onPress={() => void handleSubmit()}
             disabled={!canSubmit}
             loading={submitting}
@@ -196,8 +198,8 @@ export function CommunityComposerSheet({
       </View>
 
       <View style={styles.section}>
-        <AppText variant="caption" tone="secondary">
-          {t("composer_zone_label")}
+        <AppText variant="cardTitle" accessibilityRole="header">
+          {mode === "QA" ? copy("question_audience") : t("composer_zone_label")}
         </AppText>
         {eligibleZones.length === 0 ? (
           <AppText variant="caption" tone="muted">
@@ -228,8 +230,8 @@ export function CommunityComposerSheet({
       ) : null}
 
       <TextField
-        label={t("thread_body_label")}
-        placeholder={t("thread_body_placeholder")}
+        label={mode === "QA" ? copy("question_content_label") : t("thread_body_label")}
+        placeholder={mode === "QA" ? undefined : copy("composer_prompt")}
         value={body}
         onChangeText={setBody}
         multiline
@@ -237,6 +239,9 @@ export function CommunityComposerSheet({
         style={styles.bodyInput}
         maxLength={4000}
       />
+      {mode === "QA" ? <AppText variant="caption" tone="secondary" tabularNums style={{ alignSelf: "flex-end" }}>
+        {`${body.length}/4000`}
+      </AppText> : null}
 
       {pollOpen ? null : (
         <View style={styles.attachRow}>

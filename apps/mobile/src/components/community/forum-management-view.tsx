@@ -115,7 +115,7 @@ export function ForumManagementView({ zone }: { zone: ZoneView }) {
       <SectionList<ModerationRow, ModerationSection>
         contentContainerStyle={{ padding: space.md, gap: space.sm }}
         stickySectionHeadersEnabled={false}
-        ListHeaderComponent={<AppText variant="title">{zone.title}</AppText>}
+        ListHeaderComponent={<AppText variant="title" accessibilityRole="header">{zone.title}</AppText>}
         sections={[
           {
             key: "members",
@@ -124,6 +124,7 @@ export function ForumManagementView({ zone }: { zone: ZoneView }) {
               <PanelCard style={{ gap: space.sm }}>
                 <AppText variant="cardTitle" accessibilityRole="header">{t("active_tab")}</AppText>
                 <SlidingTabs
+                  variant="underline"
                   accessibilityLabel={t("members_tab_label")}
                   value={memberStatus}
                   onChange={setMemberStatus}
@@ -147,6 +148,7 @@ export function ForumManagementView({ zone }: { zone: ZoneView }) {
               <PanelCard style={{ gap: space.sm }}>
                 <AppText variant="cardTitle" accessibilityRole="header">{t("queue_title")}</AppText>
                 <SlidingTabs
+                  variant="underline"
                   accessibilityLabel={t("reports_tab_label")}
                   value={reportStatus}
                   onChange={setReportStatus}

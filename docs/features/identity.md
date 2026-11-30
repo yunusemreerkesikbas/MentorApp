@@ -91,3 +91,16 @@ context helpers (`withUserContext` / `withServiceContext`).
   and signed-out entry. The API enforces expiry, single use, and session revocation. Email handoff from the operating system
   depends on the release App Links and AASA registrations for the two Turkish paths. See `apps/mobile/src/app/+native-intent.tsx`,
   `apps/mobile/src/app/(auth)/{reset-password,verify-email,_layout}.tsx`, and `apps/mobile/src/lib/auth-link.ts`.
+
+- **2026-11-30 — APP-142 Android auth sheets.** Sign-in and registration use the web-style field spacing, Puhu rim art,
+  and a circular Google action where native Google is enabled. Use the eye button to reveal or hide the password.
+  On signup, select the required KVKK and terms checkboxes beside the legal links and use the footer to switch roles.
+  Recovery and email-link screens share the compact sheet with a back button. With `signupWaitlist` on, registration
+  opens an illustrated sheet and sends the selected role and current locale with the email. Waitlist submission in an
+  environment with Turnstile still requires a challenge token. See `apps/mobile/src/app/(auth)/*` and
+  `apps/mobile/src/components/auth/*`.
+
+- **2026-11-30 — APP-142 Android settings and profile parity.** Student and coach Settings use the phone web's identity hierarchy,
+  framed avatar, email status and grouped cards. The Premium student mark and coach data-scope notice follow their role.
+  Use the pencil to edit a profile, Appearance to choose a theme, and the account exam row to choose the exam and KPSS level.
+  Account deletion uses a separate confirmation sheet. See the mobile Settings route and `apps/mobile/src/components/settings/`.

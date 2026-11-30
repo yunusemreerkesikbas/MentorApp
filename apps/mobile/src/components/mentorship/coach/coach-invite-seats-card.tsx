@@ -24,9 +24,11 @@ import { AppText, Button, ConfirmDialog, Skeleton } from "../../ui/index.js";
 export function CoachInviteSeatsCard({
   overview,
   registrationState,
+  inline = false,
 }: {
   overview: MentorshipCoachOverviewDto | null;
   registrationState: MentorshipCoachRegistrationStateDto | null;
+  inline?: boolean;
 }) {
   const t = useTranslations("students");
   const tCommon = useTranslations("common");
@@ -69,9 +71,9 @@ export function CoachInviteSeatsCard({
     }
   }
 
-  return (
-    <PanelCard style={{ gap: space.sm }}>
-      <PanelCardTitle>{t("invite_seats_title")}</PanelCardTitle>
+  const contents = (
+    <>
+      {!inline ? <PanelCardTitle>{t("invite_seats_title")}</PanelCardTitle> : null}
 
       {state.kind === "loading" ? (
         <Skeleton height={96} />
@@ -197,7 +199,10 @@ export function CoachInviteSeatsCard({
           rotateMutation.mutate();
         }}
       />
-    </PanelCard>
+    </>
+  );
+  return inline ? <View style={{ gap: space.sm }}>{contents}</View> : (
+    <PanelCard style={{ gap: space.sm }}>{contents}</PanelCard>
   );
 }
 

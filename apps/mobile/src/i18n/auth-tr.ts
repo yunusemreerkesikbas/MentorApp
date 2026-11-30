@@ -13,3 +13,16 @@ export const authLinkTr = {
     success: "E-postan doğrulandı. Hoş geldin.",
   },
 };
+
+export const authFormTr = {
+  hidePassword: "Şifreyi gizle",
+  showPassword: "Şifreyi göster",
+  or: "veya",
+  signupPassword: "Şifre (en az 8 karakter, harf + rakam)",
+  kvkk: "KVKK aydınlatma metnini",
+  kvkkStatement: "{link} okudum.",
+  terms: "Kullanım koşullarını",
+  termsStatement: "{link} kabul ediyorum. En az 13 yaşındayım.",
+  waitlistLoginPrompt: "Hesabın var mı?",
+  waitlistEditPrompt: "Adresinde hata mı var?",
+};

@@ -4,7 +4,6 @@ import type { ForumSearchView } from "@mentor/types";
 import { communitySearchGroups, type CommunitySearchGroup } from "../../lib/community-discovery.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
-import { PanelCard } from "../panel/primitives.js";
 import { AppText, StateView } from "../ui/index.js";
 import { CommunityAvatar } from "./community-avatar.js";
 import { useCommunityCopy } from "./community-copy.js";
@@ -55,7 +54,7 @@ export function CommunitySearchResults({ data, filter }: { data: ForumSearchView
     return <StateView title={copy("search_empty_title")} body={copy("search_empty_hint")} />;
   }
   return groups.map(({ id, items }) => (
-    <PanelCard key={id} style={{ gap: space.sm }}>
+    <View key={id} style={{ gap: space.sm }}>
       <AppText accessibilityRole="header" variant="cardTitle">{copy(communitySearchLabels[id])}</AppText>
       {items.map((item) => {
         const row = presentation(item);
@@ -70,7 +69,7 @@ export function CommunitySearchResults({ data, filter }: { data: ForumSearchView
           </Pressable>
         );
       })}
-    </PanelCard>
+    </View>
   ));
 }
 

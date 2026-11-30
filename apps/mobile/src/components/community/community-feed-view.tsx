@@ -1,17 +1,21 @@
 import { useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { ApiClientError } from "@mentor/api-client";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { communityFeedQuery, type CommunityFeedContent, type CommunityFeedRank } from "../../lib/community-discovery.js";
 import { feedItemToPostModel, type CommunityPostModel } from "../../lib/community-view.js";
 import { getForumFeed, isForumDisabled } from "../../lib/forum-api.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
+import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
-import { LedgeButton } from "../panel/primitives.js";
+import { useThemeTokens } from "../../providers/theme-provider.js";
+import { PanelCard } from "../panel/primitives.js";
 import { AppText, Button, ScreenLoadingSkeleton, StateView } from "../ui/index.js";
 import type { ComposerMode } from "./community-composer-sheet.js";
+import { CommunityAvatar } from "./community-avatar.js";
 import { useCommunityCopy } from "./community-copy.js";
 import { CommunityFeedFilters } from "./community-feed-filters.js";
+import { CommunityTextLink } from "./community-surface.js";
 import { CommunityTrendRail } from "./community-trends.js";
 import { FeedPostCard } from "./feed-post-card.js";
 
@@ -33,6 +37,8 @@ export function CommunityFeedView({
   onOpenMember: (username: string) => void;
 }) {
   const { availability } = useAppAvailability();
+  const { user } = useAuth();
+  const { space, touchTargets } = useThemeTokens();
   const t = useTranslations("community");
   const copy = useCommunityCopy();
   const [sortTab, setSortTab] = useState<CommunityFeedRank>("featured");
@@ -58,25 +64,23 @@ export function CommunityFeedView({
 
   return (
     <View style={styles.root}>
-      <View style={styles.composeRow}>
-        <View style={styles.composeMain}>
-          <LedgeButton accessibilityLabel={t("hub_share")} onPress={() => onCompose("CHAT")}>
-            {(ink) => (
-              <AppText style={[styles.ledgeText, { color: ink }]} numberOfLines={1}>
-                {t("hub_share")}
-              </AppText>
-            )}
-          </LedgeButton>
-        </View>
-        <Button label={t("hub_ask")} onPress={() => onCompose("QA")} variant="secondary" />
-      </View>
-
       <CommunityFeedFilters rank={sortTab} tag={selectedTag} content={contentFilter} onContent={setContentFilter}
         onApply={(rank, tag) => {
           setSortTab(rank);
           if (tag) onSelectTag(tag);
           else onClearTag();
         }} />
+
+      <PanelCard style={{ gap: space.xs }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t("hub_share")} onPress={() => onCompose("CHAT")}
+          style={[styles.composeRow, { minHeight: touchTargets.min, gap: space.md }]}>
+          <CommunityAvatar name={user?.displayName ?? t("unknown_author")} avatarUrl={user?.avatarUrl ?? null} size={40} />
+          <AppText tone="secondary" style={{ flex: 1 }}>{copy("composer_prompt")}</AppText>
+        </Pressable>
+        <View style={{ alignItems: "flex-end" }}>
+          <CommunityTextLink label={t("hub_ask")} onPress={() => onCompose("QA")} />
+        </View>
+      </PanelCard>
 
       {feedQuery.isLoading ? (
         <ScreenLoadingSkeleton />
@@ -128,8 +132,6 @@ export function CommunityFeedView({
 
 const styles = StyleSheet.create({
   root: { gap: 12 },
-  composeRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  composeMain: { flex: 1 },
-  ledgeText: { fontSize: 15, fontWeight: "800" },
+  composeRow: { flexDirection: "row", alignItems: "center" },
   list: { gap: 12 },
 });

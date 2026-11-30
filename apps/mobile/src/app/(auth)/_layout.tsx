@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Redirect, Stack, usePathname } from "expo-router";
+import { useReducedMotion } from "react-native-reanimated";
 import { hasCompletedOnboarding, isCoach, postAuthDestination } from "@mentor/core";
 import { isAuthLinkScreen } from "../../lib/auth-link.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
@@ -12,6 +13,7 @@ export default function AuthLayout() {
   const { status, user } = useAuth();
   const { availability } = useAppAvailability();
   const { palette } = useThemeTokens();
+  const reduceMotion = useReducedMotion();
   const code = useCoachInvitationStore((state) => state.code);
   const coach = isCoach(user);
 
@@ -36,6 +38,12 @@ export default function AuthLayout() {
         headerShown: false,
         contentStyle: { backgroundColor: palette.bg },
       }}
-    />
+    >
+      <Stack.Screen name="waitlist" options={{
+        presentation: "transparentModal",
+        animation: reduceMotion ? "none" : "fade",
+        contentStyle: { backgroundColor: "transparent" },
+      }} />
+    </Stack>
   );
 }

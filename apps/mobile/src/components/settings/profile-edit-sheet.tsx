@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { Image } from "expo-image";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
-import { UserIcon } from "@solar-icons/react-native/bold/user";
 import { GalleryAddIcon } from "@solar-icons/react-native/bold/gallery-add";
 import { TrashBinTrashIcon } from "@solar-icons/react-native/linear/trash-bin-trash";
 import { ApiClientError, usersControllerUpdateMe } from "@mentor/api-client";
@@ -18,6 +16,7 @@ import { useThemeTokens } from "../../providers/theme-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
 import { FormSheet } from "../panel/primitives.js";
 import { AppText, Button, TextField } from "../ui/index.js";
+import { ProfileAvatar } from "./profile-avatar.js";
 
 const BIO_MAX = 200;
 
@@ -45,6 +44,7 @@ export function ProfileEditSheet({ user, onClose }: { user: AuthUser; onClose: (
   const previewUrl = photo ? photo.uri : removeAvatar ? null : user.avatarUrl;
   const trimmedUsername = username.trim();
   const usernameInvalid = Boolean(trimmedUsername || user.username) && !usernameSchema.safeParse(trimmedUsername).success;
+  const fieldStyle = [cardShadow, { paddingHorizontal: space.xl, borderColor: palette.playLine }];
 
   async function choosePhoto() {
     try {
@@ -119,26 +119,20 @@ export function ProfileEditSheet({ user, onClose }: { user: AuthUser; onClose: (
   return (
     <FormSheet visible title={t("edit_title")} closeLabel={t("edit_close")} onClose={onClose} closeDisabled={saving}
       footer={(
-        <View style={{ flexDirection: "row", gap: space.sm, padding: space.lg }}>
-          <View style={{ flex: 1 }}><Button label={t("edit_cancel")} variant="secondary" disabled={saving} onPress={onClose} /></View>
-          <View style={{ flex: 1 }}><Button label={t("edit_save")} disabled={usernameInvalid} loading={saving} onPress={() => void save()} /></View>
+        <View style={{ flexDirection: "row", gap: space.md }}>
+          <Button label={t("edit_cancel")} variant="secondary" disabled={saving} onPress={onClose} style={{ flex: 1, paddingHorizontal: space.sm }} />
+          <Button label={t("edit_save")} disabled={usernameInvalid} loading={saving} onPress={() => void save()} style={{ flex: 1, paddingHorizontal: space.sm }} />
         </View>
       )}>
       <View style={{ gap: space.md }}>
         {error ? <AppText variant="caption" tone="danger" accessibilityRole="alert">{error}</AppText> : null}
         <View style={[cardShadow, {
           flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md,
-          borderRadius: radii.card, backgroundColor: palette.surface,
+          borderRadius: radii.inner, backgroundColor: palette.surface,
         }]}>
-          <View style={{
-            width: 64, height: 64, borderRadius: 32, overflow: "hidden", borderWidth: 2,
-            borderColor: palette.border, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center",
-          }}>
-            {previewUrl ? <Image source={{ uri: previewUrl }} contentFit="cover" accessible={false} style={{ width: "100%", height: "100%" }} />
-              : <UserIcon size={32} color={palette.muted} />}
-          </View>
+          <ProfileAvatar uri={previewUrl} size={64} />
           <View style={{ flex: 1, minWidth: 0, gap: space.xs }}>
-            <AppText variant="caption" tone="secondary" style={{ fontWeight: "700" }}>{t("edit_avatar_label")}</AppText>
+            <AppText variant="caption" tone="secondary">{t("edit_avatar_label")}</AppText>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
               <PhotoButton label={t("edit_avatar_change")} icon={<GalleryAddIcon size={18} color={palette.main} />}
                 disabled={saving} onPress={() => void choosePhoto()} />
@@ -150,17 +144,22 @@ export function ProfileEditSheet({ user, onClose }: { user: AuthUser; onClose: (
             <AppText variant="caption" tone="secondary">{t("edit_avatar_hint")}</AppText>
           </View>
         </View>
-        <TextField label={t("edit_name_label")} value={displayName} onChangeText={setDisplayName} autoComplete="name" maxLength={64} />
+        <TextField label={t("edit_name_label")} value={displayName} onChangeText={setDisplayName} editable={!saving}
+          autoComplete="name" maxLength={64} style={fieldStyle} />
         <TextField label={t("edit_username_label")} value={username} onChangeText={setUsername}
-          autoCapitalize="none" autoCorrect={false} autoComplete="username"
+          editable={!saving} autoCapitalize="none" autoCorrect={false} autoComplete="username" maxLength={24}
+          style={usernameInvalid ? [fieldStyle, { borderColor: palette.danger }] : fieldStyle}
           errorMessage={usernameInvalid ? tOnboarding("username_invalid") : undefined} />
         <TextField label={t("edit_bio_label")} placeholder={t("edit_bio_placeholder")} value={bio} onChangeText={setBio}
-          multiline maxLength={BIO_MAX} textAlignVertical="top" style={{ minHeight: 96, paddingTop: space.sm }}
-          hint={t("edit_bio_count", { count: bio.length })} />
+          editable={!saving} multiline maxLength={BIO_MAX} textAlignVertical="top"
+          style={[fieldStyle, { minHeight: 96, paddingTop: space.md }]}
+          hint={t("edit_bio_count", { count: bio.trim().length })} />
         <TextField label={t("edit_website_label")} placeholder={t("edit_website_placeholder")} value={website}
-          onChangeText={setWebsite} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+          onChangeText={setWebsite} editable={!saving} autoCapitalize="none" autoCorrect={false} keyboardType="url"
+          maxLength={200} style={fieldStyle} />
         <TextField label={t("edit_email_label")} value={email} onChangeText={setEmail}
-          autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" />
+          editable={!saving} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email"
+          maxLength={254} style={fieldStyle} />
       </View>
     </FormSheet>
   );
@@ -169,16 +168,16 @@ export function ProfileEditSheet({ user, onClose }: { user: AuthUser; onClose: (
 function PhotoButton({ label, icon, onPress, disabled, danger }: {
   label: string; icon: React.ReactNode; onPress: () => void; disabled?: boolean; danger?: boolean;
 }) {
-  const { palette, radii, space } = useThemeTokens();
+  const { palette, radii, space, touchTargets } = useThemeTokens();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled}
       style={({ pressed }) => [cardShadow, {
-        minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.md,
-        borderRadius: radii.inner, opacity: disabled ? 0.5 : 1,
+        minHeight: touchTargets.min, maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: space.sm,
+        paddingHorizontal: space.md, borderRadius: radii.inner, opacity: disabled ? 0.5 : 1,
         backgroundColor: pressed ? palette.surfaceAlt : palette.surface,
       }]}>
       {icon}
-      <AppText variant="body" tone={danger ? "danger" : "main"} style={{ fontWeight: "700" }}>{label}</AppText>
+      <AppText variant="body" tone={danger ? "danger" : "main"} style={{ flexShrink: 1, fontWeight: "700" }}>{label}</AppText>
     </Pressable>
   );
 }

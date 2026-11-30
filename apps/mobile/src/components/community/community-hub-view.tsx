@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { ApiClientError } from "@mentor/api-client";
+import { ChatRoundDotsIcon } from "@solar-icons/react-native/linear/chat-round-dots";
+import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { art } from "../../lib/art.js";
 import { fetchFocusingNow } from "../../lib/community-api.js";
@@ -11,11 +13,12 @@ import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
-import { LedgeButton, PanelCard } from "../panel/primitives.js";
+import { PanelCard } from "../panel/primitives.js";
 import { AppText, Button, Chip, ScreenLoadingSkeleton, StateView } from "../ui/index.js";
 import { CommunityAvatar } from "./community-avatar.js";
+import { useCommunityCopy } from "./community-copy.js";
 import type { ComposerMode } from "./community-composer-sheet.js";
-import { FeedPostCard } from "./feed-post-card.js";
+import { CommunityPuhuNote, CommunityTextLink } from "./community-surface.js";
 
 export function CommunityHubView({
   onCompose,
@@ -36,10 +39,9 @@ export function CommunityHubView({
 }) {
   const queryClient = useQueryClient();
   const { availability } = useAppAvailability();
-  const { width } = useWindowDimensions();
-  const { palette, radii } = useThemeTokens();
-  const stackHeroActions = width < 390;
+  const { palette, radii, space, touchTargets } = useThemeTokens();
   const t = useTranslations("community");
+  const copy = useCommunityCopy();
   const toast = useToast();
   const [joiningZoneId, setJoiningZoneId] = useState<string | null>(null);
 
@@ -98,40 +100,18 @@ export function CommunityHubView({
 
   const hub = hubQuery.data;
   const focusingNow = focusingQuery.data ?? 0;
+  const discussions = [
+    ...(hub.featured ? [hub.featured] : []),
+    ...hub.continueDiscussions.filter((item) => item.id !== hub.featured?.id),
+  ].slice(0, 4);
 
   return (
-    <View style={styles.root}>
-      <PanelCard style={styles.heroCard}>
-        <View style={styles.heroTop}>
-          <Image source={art.puhuEncouraging} style={styles.mascot} resizeMode="contain" />
-          <View
-            style={[
-              styles.bubble,
-              {
-                backgroundColor: palette.surfaceAlt,
-                borderColor: palette.playLine,
-                borderRadius: radii.inner,
-              },
-            ]}
-          >
-            <AppText variant="body">{t("hub_bubble")}</AppText>
-          </View>
-        </View>
-
-        <AppText variant="title">{t("hub_prompt")}</AppText>
-
-        <View style={[styles.heroActions, stackHeroActions && styles.heroActionsStacked]}>
-          <View style={!stackHeroActions ? styles.primaryWrap : undefined}>
-            <LedgeButton accessibilityLabel={t("hub_share")} onPress={() => onCompose("CHAT")}>
-              {(ink) => (
-                <AppText style={[styles.ledgeText, { color: ink }]} numberOfLines={1}>
-                  {t("hub_share")}
-                </AppText>
-              )}
-            </LedgeButton>
-          </View>
-          <Button label={t("hub_ask")} onPress={() => onCompose("QA")} variant="secondary" />
-        </View>
+    <View style={{ gap: space.xl }}>
+      <PanelCard style={{ gap: space.md, padding: space.xl }}>
+        <CommunityPuhuNote text={discussions.length ? t("hub_bubble") : copy("hub_bubble_quiet")} />
+        <AppText variant="sectionHeading" accessibilityRole="header">{t("hub_prompt")}</AppText>
+        <Button label={t("hub_share")} onPress={() => onCompose("CHAT")} />
+        <CommunityTextLink label={t("hub_ask")} onPress={() => onCompose("QA")} />
 
         {focusingNow > 0 ? (
           <Pressable
@@ -159,36 +139,25 @@ export function CommunityHubView({
         ) : null}
       </PanelCard>
 
-      {hub.featured ? (
-        <View style={styles.section}>
-          <AppText variant="micro" tone="muted">
-            {t("hub_featured_eyebrow")}
-          </AppText>
-          <FeedPostCard
-            post={feedItemToPostModel(hub.featured)}
-            onOpenThread={onOpenThread}
-            onOpenMember={onOpenMember}
-            onOpenZone={onOpenZone}
-            onSelectTag={onOpenFeedWithTag}
-          />
-        </View>
-      ) : null}
-
-      {hub.continueDiscussions.length > 0 ? (
-        <View style={styles.section}>
-          <AppText variant="cardTitle">{t("hub_continue")}</AppText>
-          {hub.continueDiscussions.map((item) => (
-            <FeedPostCard
-              key={item.id}
-              post={feedItemToPostModel(item)}
-              excerptLines={3}
-              onOpenThread={onOpenThread}
-              onOpenMember={onOpenMember}
-              onOpenZone={onOpenZone}
-              onSelectTag={onOpenFeedWithTag}
-            />
+      {discussions.length > 0 ? (
+        <PanelCard style={{ padding: space.xl }}>
+          <View style={[styles.sectionHeader, { gap: space.sm }]}>
+            <AppText variant="cardTitle" accessibilityRole="header" style={styles.rowText}>{t("hub_continue")}</AppText>
+            <CommunityTextLink label={t("hub_open_feed")} onPress={onOpenFeed} />
+          </View>
+          {discussions.map((item) => (
+            <Pressable key={item.id} accessibilityRole="link" onPress={() => onOpenThread(feedItemToPostModel(item))}
+              style={[styles.discussion, { borderColor: palette.border, minHeight: touchTargets.min, gap: space.sm, paddingVertical: space.md }]}>
+              <ChatRoundDotsIcon size={20} color={palette.secondary} />
+              <View style={styles.rowText}>
+                {item.id === hub.featured?.id ? <AppText variant="caption" tone="secondary">{t("hub_featured_eyebrow")}</AppText> : null}
+                <AppText variant="cardTitle" numberOfLines={2}>{item.title ?? item.body}</AppText>
+                <AppText variant="caption" tone="secondary">{item.zone.title}</AppText>
+              </View>
+              <AltArrowRightIcon size={17} color={palette.secondary} />
+            </Pressable>
           ))}
-        </View>
+        </PanelCard>
       ) : null}
 
       {hub.recommendedZones.length > 0 ? (
@@ -196,13 +165,11 @@ export function CommunityHubView({
           <AppText variant="cardTitle">{t("hub_rooms")}</AppText>
           {hub.recommendedZones.map((zone) => (
             <View key={zone.id} style={[styles.zoneRow, { borderColor: palette.playLine, borderRadius: radii.inner }]}>
-              <Pressable accessibilityRole="button" onPress={() => onOpenZone(zone.slug)} style={styles.zoneInfo}>
+              <Pressable accessibilityRole="link" onPress={() => onOpenZone(zone.slug)} style={[styles.zoneInfo, { minHeight: touchTargets.min }]}>
                 <AppText style={styles.zoneTitle} numberOfLines={1}>
                   {zone.title}
                 </AppText>
-                <AppText variant="caption" tone="secondary" numberOfLines={1}>
-                  {t("members_count", { count: zone.memberCount })}
-                </AppText>
+                {zone.description ? <AppText variant="caption" tone="secondary" numberOfLines={2}>{zone.description}</AppText> : null}
               </Pressable>
               {zone.myStatus !== "ACTIVE" ? (
                 <Button
@@ -256,25 +223,19 @@ export function CommunityHubView({
         </PanelCard>
       ) : null}
 
-      <Button label={t("hub_open_feed")} onPress={onOpenFeed} variant="secondary" />
+      {!discussions.length ? <CommunityTextLink label={t("hub_open_feed")} onPress={onOpenFeed} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: 16 },
   section: { gap: 10 },
   disabledCard: { alignItems: "center", gap: 10, paddingVertical: 28 },
   disabledMascot: { width: 88, height: 88 },
   centeredText: { textAlign: "center" },
-  heroCard: { gap: 12 },
-  heroTop: { flexDirection: "row", alignItems: "center", gap: 12 },
-  mascot: { width: 58, height: 58 },
-  bubble: { flex: 1, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
-  heroActions: { flexDirection: "row", alignItems: "center", gap: 10 },
-  heroActionsStacked: { flexDirection: "column", alignItems: "stretch" },
-  primaryWrap: { flex: 1 },
-  ledgeText: { fontSize: 15, fontWeight: "800" },
+  sectionHeader: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
+  discussion: { flexDirection: "row", alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth },
+  rowText: { flex: 1, minWidth: 0 },
   focusStrip: {
     minHeight: 44,
     borderWidth: 1,
@@ -293,11 +254,11 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 10,
   },
-  zoneInfo: { flex: 1, minHeight: 40, justifyContent: "center" },
+  zoneInfo: { flex: 1, justifyContent: "center" },
   zoneTitle: { fontSize: 15, fontWeight: "700" },
   chipsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   supporterPill: {
-    minHeight: 40,
+    minHeight: 44,
     borderWidth: 1,
     paddingLeft: 6,
     paddingRight: 12,

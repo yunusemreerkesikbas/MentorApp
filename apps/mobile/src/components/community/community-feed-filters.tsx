@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { FilterIcon } from "@solar-icons/react-native/linear/filter";
 import { useQuery } from "@tanstack/react-query";
 import type { CommunityFeedContent, CommunityFeedRank } from "../../lib/community-discovery.js";
 import { listForumTags } from "../../lib/forum-api.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
+import { useThemeTokens } from "../../providers/theme-provider.js";
 import { FormSheet } from "../panel/primitives.js";
 import { AppText, Button, Chip, Skeleton } from "../ui/index.js";
 import { useCommunityCopy } from "./community-copy.js";
@@ -18,6 +20,7 @@ export function CommunityFeedFilters({ rank, tag, content, onApply, onContent }:
   const t = useTranslations("community");
   const common = useTranslations("common");
   const copy = useCommunityCopy();
+  const { palette, radii, space, touchTargets } = useThemeTokens();
   const [open, setOpen] = useState(false);
   const [draftRank, setDraftRank] = useState(rank);
   const [draftTag, setDraftTag] = useState(tag);
@@ -31,15 +34,23 @@ export function CommunityFeedFilters({ rank, tag, content, onApply, onContent }:
     all: t("feed_content_all"), posts: t("feed_content_posts"),
     questions: t("feed_content_questions"), waiting: copy("feed_content_waiting"),
   };
+  const filterLabel = tag ? `#${tag}` : ranks[rank];
 
   return (
     <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        <Chip label={`${copy("feed_filters")} · ${tag ? `#${tag}` : ranks[rank]}`} onPress={() => {
-          setDraftRank(rank);
-          setDraftTag(tag);
-          setOpen(true);
-        }} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`${copy("feed_filters")} · ${filterLabel}`}
+          accessibilityState={{ expanded: open }} onPress={() => {
+            setDraftRank(rank);
+            setDraftTag(tag);
+            setOpen(true);
+          }} style={({ pressed }) => [styles.filter, {
+            minHeight: touchTargets.min, borderRadius: radii.pill, gap: space.xs, paddingHorizontal: space.md,
+            borderColor: palette.border, backgroundColor: pressed ? palette.surfaceHover : palette.surface,
+          }]}>
+          <FilterIcon size={16} color={palette.main} />
+          <AppText variant="caption" style={{ fontWeight: "800" }}>{filterLabel}</AppText>
+        </Pressable>
         {(Object.keys(contents) as CommunityFeedContent[]).map((key) => (
           <Chip key={key} label={contents[key]} selected={key === content} onPress={() => onContent(key)} />
         ))}
@@ -70,5 +81,6 @@ export function CommunityFeedFilters({ rank, tag, content, onApply, onContent }:
 
 const styles = StyleSheet.create({
   row: { gap: 8, paddingVertical: 2 },
+  filter: { flexDirection: "row", alignItems: "center", borderWidth: 1 },
   options: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

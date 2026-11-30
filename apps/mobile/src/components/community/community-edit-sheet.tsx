@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { ApiClientError } from "@mentor/api-client";
+import { updateForumThreadSchema } from "@mentor/validation";
 import { useQueryClient } from "@tanstack/react-query";
 import { communityEditPatch, type CommunityEditContent } from "../../lib/community-edit.js";
 import { updateForumPost, updateForumThread } from "../../lib/forum-api.js";
@@ -23,6 +24,8 @@ export function CommunityEditSheet({ target, onClose }: {
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const patch = communityEditPatch(original, { body, title });
+  const titleValidation = updateForumThreadSchema.shape.title.safeParse(title.trim() || null);
+  const shortTitle = !titleValidation.success && titleValidation.error.issues.some(({ code }) => code === "too_small");
 
   async function save() {
     if (inFlight.current || !patch) return;
@@ -46,7 +49,7 @@ export function CommunityEditSheet({ target, onClose }: {
     <FormSheet visible title={t("edit")} closeLabel={common("cancel")} onClose={onClose} closeDisabled={saving}
       footer={<Button label={t("save")} onPress={() => void save()} loading={saving} disabled={!patch} />}>
       {original.kind === "thread" ? <TextField label={t("composer_title")} value={title} onChangeText={setTitle}
-        maxLength={200} editable={!saving} /> : null}
+        maxLength={200} editable={!saving} errorMessage={shortTitle ? t("edit_short_title") : null} /> : null}
       <TextField label={t("composer_content")} value={body} onChangeText={setBody} maxLength={4000}
         multiline editable={!saving} style={{ minHeight: 120, paddingVertical: 12, textAlignVertical: "top" }} />
       {error ? <AppText tone="danger" accessibilityLiveRegion="polite">{error}</AppText> : null}

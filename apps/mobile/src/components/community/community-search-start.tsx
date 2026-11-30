@@ -1,7 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { ClockCircleIcon } from "@solar-icons/react-native/linear/clock-circle";
 import { useThemeTokens } from "../../providers/theme-provider.js";
-import { PanelCard } from "../panel/primitives.js";
 import { AppText, Button, Chip, Skeleton } from "../ui/index.js";
 import { useCommunityCopy } from "./community-copy.js";
 import { useForumTrends } from "./community-trends.js";
@@ -18,7 +17,7 @@ export function CommunitySearchStart({ recent, onSearch, onClear }: {
   return (
     <>
       {recent.length > 0 ? (
-        <PanelCard style={{ gap: space.sm }}>
+        <View style={{ gap: space.sm }}>
           <View style={styles.header}>
             <AppText accessibilityRole="header" variant="cardTitle">{t("search_recent")}</AppText>
             <Chip label={t("search_recent_clear")} onPress={onClear} />
@@ -30,9 +29,9 @@ export function CommunitySearchStart({ recent, onSearch, onClear }: {
               <AppText style={styles.query}>{query}</AppText>
             </Pressable>
           ))}
-        </PanelCard>
+        </View>
       ) : null}
-      <PanelCard style={{ gap: space.sm }}>
+      <View style={{ gap: space.sm }}>
         <AppText accessibilityRole="header" variant="cardTitle">{t("search_trending")}</AppText>
         {trends.isLoading || (trends.isError && trends.isFetching) ? (
           <CommunitySearchSkeleton label={t("search_loading_trends")} />
@@ -52,7 +51,7 @@ export function CommunitySearchStart({ recent, onSearch, onClear }: {
         )) : (
           <AppText tone="secondary">{t("search_trends_empty")}</AppText>
         )}
-      </PanelCard>
+      </View>
     </>
   );
 }
@@ -60,9 +59,15 @@ export function CommunitySearchStart({ recent, onSearch, onClear }: {
 export function CommunitySearchSkeleton({ label }: { label: string }) {
   return (
     <View accessible accessibilityLabel={label} accessibilityLiveRegion="polite" style={styles.skeleton}>
-      <Skeleton height={44} />
-      <Skeleton height={44} />
-      <Skeleton height={44} />
+      {[0, 1, 2].map((index) => (
+        <View key={index} style={styles.skeletonRow}>
+          <Skeleton width={36} height={36} borderRadius={18} />
+          <View style={styles.skeletonLines}>
+            <Skeleton width="55%" height={12} />
+            <Skeleton width="84%" height={10} />
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -72,4 +77,6 @@ const styles = StyleSheet.create({
   recent: { flexDirection: "row", alignItems: "center" },
   query: { flexShrink: 1 },
   skeleton: { gap: 8 },
+  skeletonRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
+  skeletonLines: { flex: 1, gap: 8 },
 });
