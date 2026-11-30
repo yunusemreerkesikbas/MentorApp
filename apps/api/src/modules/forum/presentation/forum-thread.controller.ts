@@ -147,7 +147,7 @@ export class ForumThreadController {
     @CurrentUser() user: RequestUser,
     @Param("postId") postId: string,
   ): Promise<CommentDetail> {
-    return this.threads.getCommentDetail(user.id, postId);
+    return this.threads.getCommentDetail(user.id, postId, user.roles);
   }
 
   @Post("posts/:postId/replies")

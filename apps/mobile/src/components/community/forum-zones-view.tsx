@@ -32,6 +32,7 @@ import {
   StateView,
 } from "../ui/index.js";
 import type { ComposerMode } from "./community-composer-sheet.js";
+import { CommunityTrendRail } from "./community-trends.js";
 import { FeedPostCard } from "./feed-post-card.js";
 
 function zoneTypeLabelKey(type: ZoneType): "type_announcement" | "type_qa" | "type_chat" {
@@ -46,12 +47,14 @@ export function ForumZonesView({
   onCompose,
   onOpenThread,
   onOpenMember,
+  onSelectTag,
 }: {
   initialSlug?: string | null;
   onClearInitialSlug?: () => void;
   onCompose: (mode: ComposerMode, zoneId: string) => void;
   onOpenThread: (post: CommunityPostModel) => void;
   onOpenMember: (username: string) => void;
+  onSelectTag: (slug: string) => void;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -335,6 +338,7 @@ export function ForumZonesView({
         onCancel={() => setLeaveConfirmOpen(false)}
         onConfirm={() => void handleLeaveConfirm()}
       />
+      <CommunityTrendRail onSelectTag={onSelectTag} />
     </View>
   );
 }

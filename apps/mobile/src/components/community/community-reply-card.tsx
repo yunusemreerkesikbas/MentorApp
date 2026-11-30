@@ -15,6 +15,7 @@ import { LikeIcon } from "@solar-icons/react-native/linear/like";
 import { MenuDotsIcon } from "@solar-icons/react-native/linear/menu-dots";
 import { SmileCircleIcon } from "@solar-icons/react-native/linear/smile-circle";
 import { useQueryClient } from "@tanstack/react-query";
+import { communityContentActions } from "../../lib/community-edit.js";
 import {
   acceptQuestionAnswer,
   bookmarkPost,
@@ -32,6 +33,8 @@ import { ActionSheet, PanelCard, type SheetAction } from "../panel/primitives.js
 import { AppText, Button, Chip } from "../ui/index.js";
 import { AttachmentGallery } from "./attachment-gallery.js";
 import { CommunityAvatar } from "./community-avatar.js";
+import { useCommunityCopy } from "./community-copy.js";
+import { CommunityEditSheet } from "./community-edit-sheet.js";
 import {
   DeleteForumConfirmDialog,
   ReportReasonSheet,
@@ -61,6 +64,7 @@ export function CommunityReplyCard({
   const { locale } = useLocale();
   const { palette, radii } = useThemeTokens();
   const t = useTranslations("community");
+  const copy = useCommunityCopy();
   const tNotif = useTranslations("notifications");
   const toast = useToast();
 
@@ -79,6 +83,7 @@ export function CommunityReplyCard({
   const [bookmarked, setBookmarked] = useState(item.myBookmarked);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -178,8 +183,10 @@ export function CommunityReplyCard({
 
   const isOwn = Boolean(user && item.authorId === user.id);
   const allowDelete = Boolean(item.capabilities?.canDelete) || isOwn;
+  const { canEdit } = communityContentActions(item.capabilities, "post");
   const menuActions: SheetAction[] = [
     { label: bookmarked ? t("bookmark_remove") : t("bookmark_add"), onPress: () => void handleBookmark() },
+    ...(canEdit ? [{ label: copy("edit"), onPress: () => setEditOpen(true) }] : []),
     ...(!isOwn
       ? [{ label: t("report"), onPress: () => setReportTarget({ targetType: ModerationTargetType.POST, targetId: item.id }) }]
       : []),
@@ -296,6 +303,8 @@ export function CommunityReplyCard({
       </View>
 
       <ActionSheet title={menuOpen ? t("actions_label") : null} actions={menuActions} onClose={() => setMenuOpen(false)} />
+      {editOpen ? <CommunityEditSheet target={{ kind: "post", id: item.id, body: item.body }}
+        onClose={() => setEditOpen(false)} /> : null}
       <ReportReasonSheet target={reportTarget} onClose={() => setReportTarget(null)} />
       <DeleteForumConfirmDialog visible={deleteOpen} onCancel={() => setDeleteOpen(false)} onConfirm={() => void handleDeleteConfirm()} />
     </PanelCard>

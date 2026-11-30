@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ApiClientError } from "@mentor/api-client";
-import type { ForumTagView, ZoneView } from "@mentor/types";
+import type { ZoneView } from "@mentor/types";
 import { forumPollInputSchema } from "@mentor/validation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { listForumTags, postZoneThread } from "../../lib/forum-api.js";
+import { useQueryClient } from "@tanstack/react-query";
+import { postZoneThread } from "../../lib/forum-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { FormSheet } from "../panel/primitives.js";
 import { AppText, Button, Chip, TextField } from "../ui/index.js";
 import { AttachButton, AttachmentStrip, useForumAttachments } from "./attachment-picker.js";
+import { CommunityComposerTags } from "./community-composer-tags.js";
 
 export type ComposerMode = "CHAT" | "QA";
 
@@ -53,12 +54,6 @@ export function CommunityComposerSheet({
   const [errorText, setErrorText] = useState<string | null>(null);
   const picker = useForumAttachments();
 
-  const tagsQuery = useQuery({
-    queryKey: ["forum", "tags"],
-    queryFn: listForumTags,
-    enabled: visible,
-  });
-
   const eligibleZones = useMemo(
     () => zones.filter((z) => z.myStatus === "ACTIVE" && z.type === mode),
     [mode, zones],
@@ -88,11 +83,11 @@ export function CommunityComposerSheet({
     );
   }, [eligibleZones, initialZoneId, visible]);
 
-  function toggleTag(tag: ForumTagView) {
+  function toggleTag(tagId: string) {
     setSelectedTagIds((prev) => {
-      if (prev.includes(tag.id)) return prev.filter((id) => id !== tag.id);
+      if (prev.includes(tagId)) return prev.filter((id) => id !== tagId);
       if (prev.length >= 3) return prev;
-      return [...prev, tag.id];
+      return [...prev, tagId];
     });
   }
 
@@ -250,23 +245,8 @@ export function CommunityComposerSheet({
         </View>
       )}
 
-      {tagsQuery.data && tagsQuery.data.length > 0 ? (
-        <View style={styles.section}>
-          <AppText variant="caption" tone="secondary">
-            {t("composer_tags_label")}
-          </AppText>
-          <View style={styles.rowWrap}>
-            {tagsQuery.data.slice(0, 12).map((tag) => (
-              <Chip
-                key={tag.id}
-                label={`#${tag.name}`}
-                selected={selectedTagIds.includes(tag.id)}
-                onPress={() => toggleTag(tag)}
-              />
-            ))}
-          </View>
-        </View>
-      ) : null}
+      {visible ? <CommunityComposerTags key={mode} selected={selectedTagIds} onToggle={toggleTag}
+        allowSuggestion={mode === "QA"} disabled={submitting} /> : null}
 
       <View style={styles.section}>
         <View style={styles.pollHeader}>

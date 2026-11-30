@@ -19,9 +19,11 @@ import {
   canAcceptAnswer,
   canDeleteThread,
   canGiveHelpfulVote,
+  canModerateZone,
   canPostInZone,
   type ForumActor,
 } from "../domain/forum.policy";
+import { forumContentCapabilities } from "../domain/forum-discovery.policy";
 import { ForumEventTopic } from "../domain/forum.events";
 import { ForumZoneRepository } from "../infrastructure/forum-zone.repository";
 import { ForumThreadRepository, type ThreadWithAuthor } from "../infrastructure/forum-thread.repository";
@@ -141,17 +143,26 @@ export class ForumQaService {
     });
   }
 
-  async getQuestion(viewerId: string, threadId: string): Promise<QuestionDetail> {
+  async getQuestion(viewerId: string, threadId: string, roles: string[] = []): Promise<QuestionDetail> {
     await this.assertEnabled();
     const thread = await this.requireQuestion(threadId, viewerId);
-    const [counts, mine, answers] = await Promise.all([
+    const [counts, mine, answers, membership, editWindowMinutes, threadInteractions] = await Promise.all([
       this.threads.reactionCountsByThread([threadId]),
       this.threads.myReactionsByThread([threadId], viewerId),
       this.posts.listByThread(threadId, viewerId),
+      this.zones.findMembership(thread.zoneId, viewerId),
+      this.config.get("forum.discovery.edit_window_minutes"),
+      this.discovery?.interactionCount(ModerationTargetType.THREAD, threadId),
     ]);
+    const canModerate = canModerateZone({
+      userId: viewerId,
+      platformRoles: roles,
+      zoneRole: (membership?.role as ZoneRole | undefined) ?? null,
+    });
+    const now = new Date();
     // Batched attachment + bookmark lookups (no N+1): the question thread + all answer posts.
     const answerIds = answers.map((a) => a.id);
-    const [threadAttach, answerAttach, threadBm, answerBm, tags, threadHelpful, answerHelpful, myThreadHelpful, myAnswerHelpful, coachBridge] = await Promise.all([
+    const [threadAttach, answerAttach, threadBm, answerBm, tags, threadHelpful, answerHelpful, myThreadHelpful, myAnswerHelpful, coachBridge, answerInteractions] = await Promise.all([
       this.attachments.listForTargets(ModerationTargetType.THREAD, [threadId]),
       this.attachments.listForTargets(ModerationTargetType.POST, answerIds),
       this.bookmarks.myBookmarkedTargets(ModerationTargetType.THREAD, [threadId], viewerId),
@@ -168,6 +179,7 @@ export class ForumQaService {
         Promise.resolve(new Set()),
       this.coachBridge?.tryGetBridge(viewerId, threadId, I18nContext.current()?.lang ?? "tr") ??
         Promise.resolve(null),
+      this.discovery?.postInteractionCounts(answerIds),
     ]);
     const lang = (I18nContext.current()?.lang ?? "tr").toLowerCase().startsWith("en") ? "en" : "tr";
     const question = threadRowToView(
@@ -191,6 +203,10 @@ export class ForumQaService {
     question.myHelpfulVote = myThreadHelpful.has(threadId);
     question.canHelpfulVote = canGiveHelpfulVote(viewerId, thread.authorId);
     question.coachBridge = coachBridge;
+    question.capabilities = forumContentCapabilities({
+      viewerId, authorId: thread.authorId, createdAt: thread.createdAt, now,
+      editWindowMinutes: Number(editWindowMinutes), interactionCount: threadInteractions,
+    }, canModerate);
     return {
       question,
       answers: answers.map((a) => {
@@ -203,6 +219,10 @@ export class ForumQaService {
         answer.helpfulVoteCount = answerHelpful.get(a.id) ?? 0;
         answer.myHelpfulVote = myAnswerHelpful.has(a.id);
         answer.canHelpfulVote = canGiveHelpfulVote(viewerId, a.authorId);
+        answer.capabilities = forumContentCapabilities({
+          viewerId, authorId: a.authorId, createdAt: a.createdAt, now,
+          editWindowMinutes: Number(editWindowMinutes), interactionCount: answerInteractions?.get(a.id),
+        }, canModerate);
         return answer;
       }),
     };

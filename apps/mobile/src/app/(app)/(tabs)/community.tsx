@@ -227,6 +227,7 @@ export default function CommunityScreen() {
             onCompose={(mode, zoneId) => handleOpenComposer(mode, zoneId)}
             onOpenThread={handleOpenThread}
             onOpenMember={handleOpenMember}
+            onSelectTag={handleOpenFeedWithTag}
           />
         ) : null}
 

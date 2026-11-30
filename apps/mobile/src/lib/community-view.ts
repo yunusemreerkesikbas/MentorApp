@@ -1,6 +1,7 @@
 import { FORUM_IMAGE_MAX_BYTES, FORUM_IMAGE_MIMES, FORUM_MAX_ATTACHMENTS } from "@mentor/types";
 import type {
   Attachment,
+  ForumCapabilities,
   ForumFeedItem,
   ForumPollView,
   ForumTagView,
@@ -99,6 +100,7 @@ export interface CommunityPostModel {
   commentCount: number;
   myBookmarked: boolean;
   canDelete: boolean;
+  capabilities?: ForumCapabilities;
   createdAt: string;
 }
 
@@ -123,6 +125,7 @@ export function feedItemToPostModel(item: ForumFeedItem): CommunityPostModel {
     commentCount: item.commentCount,
     myBookmarked: item.myBookmarked,
     canDelete: item.capabilities.canDelete,
+    capabilities: item.capabilities,
     createdAt: item.createdAt,
   };
 }
@@ -156,6 +159,7 @@ export function threadViewToPostModel(
     commentCount: thread.commentCount,
     myBookmarked: thread.myBookmarked,
     canDelete: Boolean(thread.capabilities?.canDelete),
+    capabilities: thread.capabilities,
     createdAt: thread.createdAt,
   };
 }

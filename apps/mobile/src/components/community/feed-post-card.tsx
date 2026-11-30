@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ApiClientError } from "@mentor/api-client";
 import { FORUM_REACTION_EMOJIS, ModerationTargetType, type ForumPollView } from "@mentor/types";
@@ -9,8 +9,9 @@ import { LikeIcon } from "@solar-icons/react-native/linear/like";
 import { MenuDotsIcon } from "@solar-icons/react-native/linear/menu-dots";
 import { SmileCircleIcon } from "@solar-icons/react-native/linear/smile-circle";
 import { useQueryClient } from "@tanstack/react-query";
+import { communityContentActions } from "../../lib/community-edit.js";
 import { deriveQuestionStatus, type CommunityPostModel } from "../../lib/community-view.js";
-import { bookmarkThread, deleteForumThread, setHelpfulVote, toggleThreadReaction } from "../../lib/forum-api.js";
+import { bookmarkThread, deleteForumThread, setForumThreadPinned, setHelpfulVote, toggleThreadReaction } from "../../lib/forum-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { formatNotificationTime } from "../../lib/notifications-view.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
@@ -21,6 +22,8 @@ import { ActionSheet, PanelCard, type SheetAction } from "../panel/primitives.js
 import { AppText, Chip } from "../ui/index.js";
 import { AttachmentGallery } from "./attachment-gallery.js";
 import { CommunityAvatar } from "./community-avatar.js";
+import { useCommunityCopy } from "./community-copy.js";
+import { CommunityEditSheet } from "./community-edit-sheet.js";
 import { ForumPollCard } from "./forum-poll-card.js";
 import { DeleteForumConfirmDialog, ReportReasonSheet, type ReportTarget } from "./moderation-sheets.js";
 
@@ -48,6 +51,7 @@ export function FeedPostCard({
   const { locale } = useLocale();
   const { palette, radii } = useThemeTokens();
   const t = useTranslations("community");
+  const copy = useCommunityCopy();
   const tNotif = useTranslations("notifications");
   const toast = useToast();
 
@@ -59,9 +63,24 @@ export function FeedPostCard({
   const [bookmarked, setBookmarked] = useState(post.myBookmarked);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const pinning = useRef(false);
+
+  async function handlePin() {
+    if (pinning.current) return;
+    pinning.current = true;
+    try {
+      await setForumThreadPinned(post.id, !post.isPinned);
+      await queryClient.invalidateQueries({ queryKey: ["forum"] });
+    } catch (error) {
+      toast.show(error instanceof ApiClientError ? error.message : t("action_failed"));
+    } finally {
+      pinning.current = false;
+    }
+  }
 
   useEffect(() => {
     setPoll(post.poll);
@@ -152,8 +171,11 @@ export function FeedPostCard({
 
   const isOwn = Boolean(user && post.author.id === user.id);
   const allowDelete = post.canDelete || isOwn;
+  const { canEdit, canPin } = communityContentActions(post.capabilities, "thread");
   const menuActions: SheetAction[] = [
     { label: bookmarked ? t("bookmark_remove") : t("bookmark_add"), onPress: () => void handleBookmark() },
+    ...(canEdit ? [{ label: copy("edit"), onPress: () => setEditOpen(true) }] : []),
+    ...(canPin ? [{ label: copy(post.isPinned ? "unpin" : "pin"), onPress: () => void handlePin() }] : []),
     ...(!isOwn
       ? [{ label: t("report"), onPress: () => setReportTarget({ targetType: ModerationTargetType.THREAD, targetId: post.id }) }]
       : []),
@@ -179,7 +201,7 @@ export function FeedPostCard({
         </Pressable>
 
         <View style={styles.headerRight}>
-          {post.isPinned ? <Chip label={t("pin_badge")} tone="coach" /> : null}
+          {post.isPinned ? <Chip label={copy("pinned")} tone="coach" /> : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("actions_label")}
@@ -330,6 +352,8 @@ export function FeedPostCard({
       </View>
 
       <ActionSheet title={menuOpen ? t("actions_label") : null} actions={menuActions} onClose={() => setMenuOpen(false)} />
+      {editOpen ? <CommunityEditSheet target={{ kind: "thread", id: post.id, title: post.title, body: post.body }}
+        onClose={() => setEditOpen(false)} /> : null}
       <ReportReasonSheet target={reportTarget} onClose={() => setReportTarget(null)} />
       <DeleteForumConfirmDialog visible={deleteOpen} onCancel={() => setDeleteOpen(false)} onConfirm={() => void handleDeleteConfirm()} />
     </PanelCard>
