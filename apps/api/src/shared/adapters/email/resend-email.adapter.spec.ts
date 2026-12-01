@@ -34,7 +34,7 @@ describe("Resend transactional delivery", () => {
     expect(body.html).toContain("&lt;img");
     expect(body.html).not.toContain("<img src=x");
     expect(body.html).toContain("token=synthetic&amp;lang=tr");
-    expect(body.html).toContain("https://puhukoc.com/img/email/logo.png");
+    expect(body.html).toContain("https://puhukoc.com/img/email/puhukoc-wordmark.png");
     expect(body.text).toContain(input.variables.link);
     expect(options?.signal).toBeInstanceOf(AbortSignal);
   });
