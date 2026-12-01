@@ -1,0 +1,18 @@
+export const puhuEn = {
+  "deleteAria": "Delete the chat \"{title}\"",
+  "deleteTitle": "Delete this chat?",
+  "deleteMessage": "The chat \"{title}\" and all of its messages will be permanently deleted.",
+  "deleteYes": "Delete",
+  "deleteNo": "Cancel",
+  "memoryEdit": "Edit",
+  "memorySave": "Save",
+  "memoryClearAll": "Clear all",
+  "memoryClearConfirm": "Yes, delete everything",
+  "memoryError": "Puhu's memory could not be updated right now.",
+  "regenerate": "Regenerate reply",
+  "typing": "A reply is coming",
+  "streamError": "No reply landed. Let's try again in a moment.",
+  "communitySource": "From community",
+  "returnToDiscussion": "Return to discussion",
+  "sourceUnavailable": "This discussion is no longer available",
+};

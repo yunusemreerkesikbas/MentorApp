@@ -36,6 +36,8 @@ const makeThreadRepo = () => ({
   findById: vi.fn().mockResolvedValue(question()),
   setQaAccepted: vi.fn().mockResolvedValue(true),
   searchQuestions: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+  reactionCountsByThread: vi.fn().mockResolvedValue(new Map()),
+  myReactionsByThread: vi.fn().mockResolvedValue(new Map()),
 });
 const makePostRepo = () => ({
   createAnswer: vi.fn().mockResolvedValue(answer()),
@@ -78,7 +80,7 @@ describe("ForumQaService", () => {
     storage.readObject.mockClear();
   });
 
-  const svc = (zoneRepo: ReturnType<typeof makeZoneRepo>) =>
+  const svc = (zoneRepo: ReturnType<typeof makeZoneRepo>, discovery?: object) =>
     new ForumQaService(
       threads as never,
       posts as never,
@@ -89,7 +91,31 @@ describe("ForumQaService", () => {
       events as never,
       storage as never,
       mentions as never,
+      discovery as never,
     );
+
+  it("exposes server edit eligibility for the question and its answer authors", async () => {
+    const createdAt = new Date();
+    threads.findById.mockResolvedValue(question({ authorId: "viewer", createdAt }));
+    posts.listByThread.mockResolvedValue([
+      answer({ id: "open", authorId: "viewer", createdAt }),
+      answer({ id: "accepted", authorId: "viewer", createdAt, isAccepted: true }),
+      answer({ id: "other", authorId: "other", createdAt }),
+    ]);
+    const discovery = {
+      tagsByThread: vi.fn().mockResolvedValue(new Map()),
+      helpfulCounts: vi.fn().mockResolvedValue(new Map()),
+      myHelpfulTargets: vi.fn().mockResolvedValue(new Set()),
+      interactionCount: vi.fn().mockResolvedValue(3),
+      postInteractionCounts: vi.fn().mockResolvedValue(new Map([["open", 0], ["accepted", 1], ["other", 0]])),
+    };
+    const zones = makeZoneRepo();
+    zones.findMembership.mockResolvedValue({ role: ZoneRole.MODERATOR, status: ZoneMemberStatus.ACTIVE });
+    const detail = await svc(zones, discovery).getQuestion("viewer", "q1");
+    expect(detail.question.capabilities).toMatchObject({ canEdit: false, canModerate: true });
+    expect(detail.answers.map((item) => item.capabilities?.canEdit)).toEqual([true, false, false]);
+    expect(discovery.postInteractionCounts).toHaveBeenCalledOnce();
+  });
 
   it("rejects a non-member answering", async () => {
     await expect(

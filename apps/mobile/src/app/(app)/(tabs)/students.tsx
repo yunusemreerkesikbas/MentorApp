@@ -1,33 +1,36 @@
-import { useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useRef, useState, type ComponentRef } from "react";
+import { RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
-import { CoachOverviewHeader } from "../../../components/mentorship/coach-overview-header.js";
-import { StudentReportPanel } from "../../../components/mentorship/student-report-panel.js";
+import { CoachCohortBriefCard } from "../../../components/mentorship/coach/coach-cohort-brief-card.js";
+import { CoachFollowupInboxCard } from "../../../components/mentorship/coach/coach-followup-inbox-card.js";
+import { CoachInviteSeatsCard } from "../../../components/mentorship/coach/coach-invite-seats-card.js";
+import { CoachRosterRail } from "../../../components/mentorship/coach/coach-roster-rail.js";
+import { CoachRoundCard } from "../../../components/mentorship/coach/coach-round-card.js";
 import {
-  AppText,
-  Card,
-  Chip,
-  Skeleton,
-  StateView,
-} from "../../../components/ui/index.js";
+  CoachRosterList,
+  type RosterFilterTab,
+} from "../../../components/mentorship/coach/coach-roster-list.js";
+import { Skeleton, StateView } from "../../../components/ui/index.js";
+import { tabBarClearance } from "../../../lib/layout.js";
 import {
   fetchCoachRegistrationState,
   fetchCohortBrief,
   fetchMentorshipOverview,
   fetchRoster,
 } from "../../../lib/mentorship-api.js";
-import { haptics } from "../../../lib/haptics.js";
+import { extractMentorshipError } from "../../../lib/mentorship-view.js";
 import { useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
 
 export default function CoachStudentsScreen() {
-  const t = useTranslations("students");
+  const tCommon = useTranslations("common");
   const insets = useSafeAreaInsets();
   const { palette, space } = useThemeTokens();
-  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(
-    null,
-  );
+  const [tab, setTab] = useState<RosterFilterTab>("ACTIVE");
+  const [inboxTick, setInboxTick] = useState(0);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const rosterOffset = useRef(0);
 
   const overviewQuery = useQuery({
     queryKey: ["mentorship-overview"],
@@ -39,9 +42,15 @@ export default function CoachStudentsScreen() {
     queryFn: fetchCoachRegistrationState,
   });
 
-  const rosterQuery = useQuery({
-    queryKey: ["mentorship-roster"],
+  const activeQuery = useQuery({
+    queryKey: ["mentorship-roster", "ACTIVE"],
     queryFn: () => fetchRoster("ACTIVE"),
+  });
+
+  const endedQuery = useQuery({
+    queryKey: ["mentorship-roster", "ENDED"],
+    queryFn: () => fetchRoster("ENDED"),
+    enabled: tab === "ENDED",
   });
 
   const cohortBriefQuery = useQuery({
@@ -49,31 +58,42 @@ export default function CoachStudentsScreen() {
     queryFn: fetchCohortBrief,
   });
 
-  const isLoading = overviewQuery.isLoading && rosterQuery.isLoading;
+  const isLoading = activeQuery.isLoading;
   const isRefreshing =
     overviewQuery.isRefetching ||
-    rosterQuery.isRefetching ||
+    activeQuery.isRefetching ||
     cohortBriefQuery.isRefetching;
 
   const handleRefresh = () => {
+    setInboxTick((n) => n + 1);
     void Promise.all([
       overviewQuery.refetch(),
       regStateQuery.refetch(),
-      rosterQuery.refetch(),
+      activeQuery.refetch(),
       cohortBriefQuery.refetch(),
+      ...(tab === "ENDED" ? [endedQuery.refetch()] : []),
     ]);
   };
 
-  const students = rosterQuery.data ?? [];
+  const activeRows = activeQuery.data ?? [];
+  const hasActiveStudents = activeRows.some((row) => row.metrics !== null);
+  const invitation = (
+    <CoachInviteSeatsCard
+      overview={overviewQuery.data ?? null}
+      registrationState={regStateQuery.data ?? null}
+      inline={!hasActiveStudents}
+    />
+  );
 
   return (
     <ScrollView
+      ref={scroll}
       style={{ flex: 1, backgroundColor: palette.bg }}
       contentContainerStyle={{
-        paddingTop: insets.top + space.lg,
+        paddingTop: space.lg,
         paddingHorizontal: space.lg,
-        paddingBottom: space.xl,
-        gap: space.md,
+        paddingBottom: tabBarClearance(insets.bottom),
+        gap: space.lg,
       }}
       refreshControl={
         <RefreshControl
@@ -83,117 +103,46 @@ export default function CoachStudentsScreen() {
         />
       }
     >
-      <View style={{ gap: 4 }}>
-        <AppText variant="caption" tone="coach">
-          {t("badge")}
-        </AppText>
-        <AppText variant="title">{t("title")}</AppText>
-        <AppText variant="body" tone="secondary">
-          {t("subtitle")}
-        </AppText>
-      </View>
-
       {isLoading ? (
         <View style={{ gap: space.sm }}>
-          <Skeleton height={110} />
-          <Skeleton height={160} />
+          <Skeleton height={260} />
+          <Skeleton height={180} />
         </View>
+      ) : activeQuery.isError ? (
+        <StateView
+          title={tCommon("error_title")}
+          body={extractMentorshipError(activeQuery.error, tCommon("error_body"))}
+          actionLabel={tCommon("retry")}
+          onAction={() => void activeQuery.refetch()}
+          tone="error"
+        />
       ) : (
         <>
-          <CoachOverviewHeader
-            overview={overviewQuery.data ?? null}
-            registrationState={regStateQuery.data ?? null}
-            cohortBrief={cohortBriefQuery.data ?? null}
+          <CoachRoundCard
+            activeRows={activeRows}
+            onAllStudents={() => scroll.current?.scrollTo({ y: rosterOffset.current, animated: false })}
+            invitation={invitation}
           />
-
-          {selectedStudentId ? (
-            <StudentReportPanel
-              studentId={selectedStudentId}
-              onClose={() => setSelectedStudentId(null)}
+          <CoachFollowupInboxCard reloadSignal={inboxTick} />
+          <View onLayout={(event) => { rosterOffset.current = event.nativeEvent.layout.y; }}>
+            <CoachRosterList
+              tab={tab}
+              onTabChange={setTab}
+              activeRows={activeRows}
+              endedRows={endedQuery.data ?? []}
+              endedLoading={endedQuery.isLoading}
+              endedError={endedQuery.isError}
+              onRetryEnded={() => void endedQuery.refetch()}
             />
-          ) : null}
-
-          {students.length === 0 ? (
-            <StateView
-              title={t("empty_title")}
-              body={t("empty_body")}
-              tone="empty"
-            />
-          ) : (
-            <View style={{ gap: space.sm }}>
-              {students.map((row) => (
-                <Card key={row.linkId} style={{ gap: space.xs }}>
-                  <View style={styles.rowBetween}>
-                    <View>
-                      <AppText variant="cardTitle">
-                        {row.studentDisplayName}
-                      </AppText>
-                      {row.studentUsername ? (
-                        <AppText variant="caption" tone="secondary">
-                          @{row.studentUsername}
-                        </AppText>
-                      ) : null}
-                    </View>
-                    <Chip
-                      label={t("open_report_cta")}
-                      selected={selectedStudentId === row.studentId}
-                      onPress={() => {
-                        void haptics.selection();
-                        setSelectedStudentId(
-                          selectedStudentId === row.studentId
-                            ? null
-                            : row.studentId,
-                        );
-                      }}
-                    />
-                  </View>
-
-                  {row.riskFlags.length > 0 ? (
-                    <View style={styles.flagRow}>
-                      {row.riskFlags.map((flag) => (
-                        <Chip
-                          key={flag}
-                          label={t(`flag_${flag}` as "flag_INACTIVE")}
-                          selected={row.needsAttention}
-                        />
-                      ))}
-                    </View>
-                  ) : null}
-
-                  {row.metrics ? (
-                    <AppText variant="caption" tone="secondary" tabularNums>
-                      {t("focus_7d", { minutes: row.metrics.focusMinutes7d })} ·{" "}
-                      {t("streak_days", { days: row.metrics.currentStreak })}
-                      {row.metrics.planCompletionRate7d !== null
-                        ? ` · ${t("plan_completion_7d", {
-                            percent: Math.round(
-                              row.metrics.planCompletionRate7d * 100,
-                            ),
-                          })}`
-                        : ""}
-                      {row.metrics.latestMockNet !== null
-                        ? ` · ${t("latest_mock_net", {
-                            net: row.metrics.latestMockNet,
-                          })}`
-                        : ""}
-                    </AppText>
-                  ) : null}
-                </Card>
-              ))}
-            </View>
-          )}
+          </View>
+          {hasActiveStudents ? invitation : null}
+          <CoachRosterRail />
+          <CoachCohortBriefCard
+            cohortBrief={cohortBriefQuery.data ?? null}
+            hasActiveStudents={hasActiveStudents}
+          />
         </>
       )}
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  rowBetween: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-  },
-  flagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-});

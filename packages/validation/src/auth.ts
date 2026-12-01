@@ -85,6 +85,27 @@ export const googleOAuthStartQuerySchema = z
   });
 export type GoogleOAuthStartQuery = z.infer<typeof googleOAuthStartQuerySchema>;
 
+const googleMobileLocale = z.enum(["tr", "en"]);
+
+export const googleMobileStartSchema = z.object({
+  mode: z.enum(["login", "signup"]),
+  locale: googleMobileLocale,
+  kvkkAccepted: z.boolean().optional(),
+  termsAccepted: z.boolean().optional(),
+  ageEligibilityConfirmed: z.boolean().optional(),
+}).superRefine((value, context) => {
+  if (value.mode !== "signup") return;
+  for (const field of ["kvkkAccepted", "termsAccepted", "ageEligibilityConfirmed"] as const) {
+    if (value[field] !== true) context.addIssue({ code: "custom", path: [field], message: "required" });
+  }
+});
+export type GoogleMobileStartInput = z.infer<typeof googleMobileStartSchema>;
+
+export const googleMobileBrowserSchema = z.object({ id: z.string().uuid() });
+export const googleMobileRedeemSchema = googleMobileBrowserSchema.extend({
+  verifier: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
+
 export const googleOAuthCallbackQuerySchema = z.object({
   code: z.string().min(1).optional(),
   state: z.string().min(16),

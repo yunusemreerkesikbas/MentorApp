@@ -9,7 +9,9 @@ import type {
   CoachPlanAdaptationBriefDto,
   CoachPlanAdaptationDto,
   CoachProfileDto,
+  GhostNarrationDto,
   Paginated,
+  PlanTaskDto,
 } from "@mentor/types";
 import type {
   ApplyPlanAdaptationInput,
@@ -50,6 +52,7 @@ export async function sendCoachMessage(input: {
   conversationId?: string;
   contextMockExamId?: string;
   contextArticleSlug?: string;
+  contextCommunityThreadId?: string;
 }): Promise<CoachChatReplyDto> {
   return (await http<CoachChatReplyDto>("/v1/coach/chat", {
     method: "POST",
@@ -61,6 +64,9 @@ export async function sendCoachMessage(input: {
         : {}),
       ...(input.contextArticleSlug
         ? { contextArticleSlug: input.contextArticleSlug }
+        : {}),
+      ...(input.contextCommunityThreadId
+        ? { contextCommunityThreadId: input.contextCommunityThreadId }
         : {}),
     }),
   })) as CoachChatReplyDto;
@@ -136,9 +142,11 @@ export async function updateCoachProfilePreferences(
 
 export async function listCoachMemories(): Promise<CoachMemoryFactDto[]> {
   try {
-    return (await http<CoachMemoryFactDto[]>(
+    // The endpoint is paginated; the card only needs the first page's rows.
+    const page = (await http<Paginated<CoachMemoryFactDto>>(
       "/v1/coach/memories",
-    )) as CoachMemoryFactDto[];
+    )) as Paginated<CoachMemoryFactDto>;
+    return page.items;
   } catch {
     return [];
   }
@@ -148,4 +156,38 @@ export async function deleteCoachMemory(id: string): Promise<void> {
   await http<void>(`/v1/coach/memories/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
+}
+
+/** Premium "geçmiş-ben" line on the latest mock exam; the server caches it per attempt. */
+export async function fetchGhostNarration(examId: string): Promise<GhostNarrationDto> {
+  return (await http<GhostNarrationDto>("/v1/coach/ghost-narration", {
+    method: "POST",
+    body: JSON.stringify({ examId }),
+  })) as GhostNarrationDto;
+}
+
+export async function deleteCoachConversation(id: string): Promise<void> {
+  await http(`/v1/coach/conversations/${id}`, { method: "DELETE" });
+}
+
+export async function updateCoachMemory(id: string, input: { value: string }): Promise<CoachMemoryFactDto> {
+  return (await http<CoachMemoryFactDto>(`/v1/coach/memories/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  })) as CoachMemoryFactDto;
+}
+
+export async function clearCoachMemories(): Promise<void> {
+  await http<void>("/v1/coach/memories", { method: "DELETE" });
+}
+
+/** Web `createCommunityCoachPlanTask`: a community-born thread's suggestion goes through the thread. */
+export async function createCommunityCoachPlanTask(
+  conversationId: string,
+  input: { title: string; subject?: string | null },
+): Promise<PlanTaskDto> {
+  return (await http<PlanTaskDto>(`/v1/coach/conversations/${conversationId}/plan-tasks`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  })) as PlanTaskDto;
 }

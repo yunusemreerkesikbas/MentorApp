@@ -1,42 +1,48 @@
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Linking, View } from "react-native";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  hasCompletedOnboarding,
-  isWaitlistOn,
-  opensWaitlist,
-  postAuthDestination,
-} from "@mentor/core";
+import { isWaitlistOn, opensWaitlist } from "@mentor/core";
 import { ApiClientError } from "@mentor/api-client";
 import { signupSchema } from "@mentor/validation";
-import { Button, Card, Chip, TextField, AppText } from "../../components/ui/index.js";
+import { AuthFormField } from "../../components/auth/auth-form-field.js";
+import { AuthFormLink, AuthFormScreen, type AuthFormPose } from "../../components/auth/auth-form-screen.js";
+import { GoogleAuthButton } from "../../components/auth/google-auth-button.js";
+import { SignupConsent } from "../../components/auth/signup-consent.js";
+import { Button, AppText } from "../../components/ui/index.js";
+import { authFormEn } from "../../i18n/auth-en.js";
+import { authFormTr } from "../../i18n/auth-tr.js";
 import { haptics } from "../../lib/haptics.js";
+import { STUDENT_CORE_ONLY } from "../../lib/release-scope.js";
+import { signupLegalUrl, type SignupLegalDocument } from "../../lib/signup-legal.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useAuth } from "../../providers/auth-provider.js";
-import { useTranslations } from "../../providers/i18n-provider.js";
+import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 
 export default function SignupScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ role?: string }>();
-  const insets = useSafeAreaInsets();
-  const { signup } = useAuth();
+  const { signup, acceptSession } = useAuth();
   const { availability } = useAppAvailability();
-  const { palette, space, radii } = useThemeTokens();
+  const { space, touchTargets } = useThemeTokens();
+  const { locale } = useLocale();
+  const copy = locale === "en" ? authFormEn : authFormTr;
   const t = useTranslations("auth");
   const tCommon = useTranslations("common");
 
-  const [intent, setIntent] = useState<"STUDENT" | "COACH">(
-    params.role === "coach" ? "COACH" : "STUDENT",
-  );
+  const routeIntent = !STUDENT_CORE_ONLY && params.role === "coach" ? "COACH" : "STUDENT";
+  const [intent, setIntent] = useState<"STUDENT" | "COACH">(routeIntent);
+  const [pose, setPose] = useState<AuthFormPose>("rest");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [kvkkAccepted, setKvkkAccepted] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => setIntent(routeIntent), [routeIntent]);
 
   if (isWaitlistOn(availability)) {
     const target =
@@ -46,7 +52,26 @@ export default function SignupScreen() {
 
   const isCoachIntent = intent === "COACH";
 
+  const showAuthError = (error: unknown) => {
+    haptics.error();
+    if (error instanceof ApiClientError && opensWaitlist(error.body.code)) {
+      router.replace(isCoachIntent ? "/(auth)/waitlist?role=coach" : "/(auth)/waitlist");
+      return;
+    }
+    setErrorMessage(error instanceof ApiClientError ? error.message : tCommon("error_body"));
+  };
+
+  const openLegalDocument = async (document: SignupLegalDocument) => {
+    setErrorMessage(null);
+    try {
+      await Linking.openURL(signupLegalUrl(document, locale));
+    } catch {
+      setErrorMessage(t("legal_open_error"));
+    }
+  };
+
   const handleSubmit = async () => {
+    if (submitting || googleSubmitting) return;
     setErrorMessage(null);
     if (!kvkkAccepted) {
       haptics.error();
@@ -65,6 +90,8 @@ export default function SignupScreen() {
       displayName: displayName.trim(),
       kvkkAccepted: true,
       termsAccepted: true,
+      // The terms checkbox carries the age statement ("... ve en az 13 yaşındayım").
+      ageEligibilityConfirmed: true,
       ...(isCoachIntent ? { intent: "COACH" as const } : {}),
     });
 
@@ -76,221 +103,111 @@ export default function SignupScreen() {
 
     setSubmitting(true);
     try {
-      const user = await signup(parsed.data);
+      await signup(parsed.data);
       haptics.success();
-      if (!hasCompletedOnboarding(user)) {
-        router.replace("/(onboarding)" as never);
-        return;
-      }
-      const destination = postAuthDestination(user, null, availability);
-      router.replace(destination as never);
     } catch (err) {
-      haptics.error();
-      if (err instanceof ApiClientError && opensWaitlist(err.body.code)) {
-        router.replace(
-          (isCoachIntent
-            ? "/(auth)/waitlist?role=coach"
-            : "/(auth)/waitlist") as never,
-        );
-        return;
-      }
-      setErrorMessage(
-        err instanceof ApiClientError ? err.message : tCommon("error_body"),
-      );
+      showAuthError(err);
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      style={{ flex: 1, backgroundColor: palette.bg }}
-      contentContainerStyle={[
-        styles.container,
-        {
-          paddingTop: insets.top + space.xl,
-          paddingBottom: insets.bottom + space.xl,
-          paddingHorizontal: space.lg,
-          gap: space.lg,
-        },
-      ]}
-    >
-      <View style={{ gap: space.xs }}>
-        <View style={styles.intentRow}>
-          <Chip
-            label={t("coach_switch_student")}
-            selected={!isCoachIntent}
-            onPress={() => setIntent("STUDENT")}
-          />
-          <Chip
-            label={t("signup_title_coach")}
-            selected={isCoachIntent}
-            onPress={() => setIntent("COACH")}
-          />
+    <AuthFormScreen title={t(isCoachIntent ? "signup_title_coach" : "signup_title")}
+      subtitle={isCoachIntent ? t("signup_coach_intro") : undefined} pose={pose}>
+      <AuthFormField
+        label={t("name_label")}
+        value={displayName}
+        onChangeText={setDisplayName}
+        autoCapitalize="words"
+        onFocus={() => setPose("lookDown")}
+        onBlur={() => setPose("rest")}
+        autoComplete="name"
+      />
+      <AuthFormField
+        label={t("email_label")}
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        onFocus={() => setPose("lookDown")}
+        onBlur={() => setPose("rest")}
+        autoComplete="email"
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+      <AuthFormField
+        label={copy.signupPassword}
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        revealPassword
+        onFocus={() => setPose("cover")}
+        onBlur={() => setPose("rest")}
+        autoComplete="new-password"
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+
+      <View>
+        <SignupConsent
+          checked={kvkkAccepted}
+          label={t("kvkk_label")}
+          linkLabel={t("kvkk_link")}
+          linkText={copy.kvkk}
+          statement={copy.kvkkStatement}
+          onToggle={() => setKvkkAccepted((prev) => !prev)}
+          onOpen={() => void openLegalDocument("kvkk")}
+        />
+        <SignupConsent
+          checked={termsAccepted}
+          label={t("terms_label")}
+          linkLabel={t("terms_link")}
+          linkText={copy.terms}
+          statement={copy.termsStatement}
+          onToggle={() => setTermsAccepted((prev) => !prev)}
+          onOpen={() => void openLegalDocument("terms")}
+        />
+      </View>
+
+      {errorMessage ? (
+        <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite">
+          {errorMessage}
+        </AppText>
+      ) : null}
+
+      <Button
+        label={t("signup_submit")}
+        loading={submitting}
+        disabled={googleSubmitting}
+        style={{ minHeight: touchTargets.comfortable + space.md }}
+        onPress={() => {
+          void handleSubmit();
+        }}
+        variant="primary"
+      />
+      {!isCoachIntent ? (
+        <GoogleAuthButton mode="signup" disabled={submitting}
+          kvkkAccepted={kvkkAccepted} termsAccepted={termsAccepted}
+          onPendingChange={(pending) => {
+            setGoogleSubmitting(pending);
+            if (pending) setErrorMessage(null);
+          }}
+          onSession={async (session) => {
+            await acceptSession(session);
+            haptics.success();
+          }}
+          onError={showAuthError} />
+      ) : null}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: space.xs }}>
+        <AppText tone="secondary">{t("login_prompt")}</AppText>
+        <AuthFormLink label={t("login_link")} onPress={() => router.push("/(auth)/login")} />
+      </View>
+      {STUDENT_CORE_ONLY ? null : (
+        <View style={{ alignItems: "center" }}>
+          <AuthFormLink label={t(isCoachIntent ? "coach_switch_student" : "coach_switch_coach")}
+            onPress={() => { if (!submitting && !googleSubmitting) setIntent(isCoachIntent ? "STUDENT" : "COACH"); }} />
         </View>
-        <AppText variant="title">
-          {isCoachIntent ? t("signup_title_coach") : t("signup_title")}
-        </AppText>
-        <AppText variant="body" tone="secondary">
-          {isCoachIntent ? t("signup_coach_intro") : t("login_subtitle")}
-        </AppText>
-      </View>
-
-      <Card style={{ gap: space.md }}>
-        <TextField
-          label={t("name_label")}
-          placeholder={t("name_placeholder")}
-          value={displayName}
-          onChangeText={setDisplayName}
-          autoCapitalize="words"
-        />
-        <TextField
-          label={t("email_label")}
-          placeholder={t("email_placeholder")}
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        <TextField
-          label={t("password_label")}
-          placeholder={t("password_placeholder")}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoCapitalize="none"
-        />
-
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: kvkkAccepted }}
-          onPress={() => {
-            haptics.selection();
-            setKvkkAccepted((prev) => !prev);
-          }}
-          style={styles.checkRow}
-        >
-          <View
-            style={[
-              styles.checkbox,
-              {
-                borderRadius: radii.inner,
-                borderColor: kvkkAccepted ? palette.ctaPlayBg : palette.border,
-                backgroundColor: kvkkAccepted
-                  ? palette.ctaPlayBg
-                  : palette.surface,
-              },
-            ]}
-          >
-            {kvkkAccepted ? (
-              <AppText variant="caption" tone="ctaInk">
-                ✓
-              </AppText>
-            ) : null}
-          </View>
-          <AppText variant="caption" style={{ flex: 1 }}>
-            {t("kvkk_label")}
-          </AppText>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: termsAccepted }}
-          onPress={() => {
-            haptics.selection();
-            setTermsAccepted((prev) => !prev);
-          }}
-          style={styles.checkRow}
-        >
-          <View
-            style={[
-              styles.checkbox,
-              {
-                borderRadius: radii.inner,
-                borderColor: termsAccepted
-                  ? palette.ctaPlayBg
-                  : palette.border,
-                backgroundColor: termsAccepted
-                  ? palette.ctaPlayBg
-                  : palette.surface,
-              },
-            ]}
-          >
-            {termsAccepted ? (
-              <AppText variant="caption" tone="ctaInk">
-                ✓
-              </AppText>
-            ) : null}
-          </View>
-          <AppText variant="caption" style={{ flex: 1 }}>
-            {t("terms_label")}
-          </AppText>
-        </Pressable>
-
-        {errorMessage ? (
-          <AppText variant="caption" tone="danger">
-            {errorMessage}
-          </AppText>
-        ) : null}
-
-        <Button
-          label={t("signup_submit")}
-          loading={submitting}
-          onPress={() => {
-            void handleSubmit();
-          }}
-          variant="primary"
-        />
-      </Card>
-
-      <View style={styles.footerRow}>
-        <AppText variant="caption" tone="secondary">
-          {t("login_prompt")}{" "}
-        </AppText>
-        <Pressable
-          accessibilityRole="link"
-          hitSlop={8}
-          onPress={() => router.push("/(auth)/login" as never)}
-        >
-          <AppText variant="caption" tone="accent">
-            {t("login_link")}
-          </AppText>
-        </Pressable>
-      </View>
-    </ScrollView>
+      )}
+    </AuthFormScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-  },
-  intentRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 4,
-  },
-  checkRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 36,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  footerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-  },
-});

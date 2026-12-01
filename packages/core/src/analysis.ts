@@ -9,6 +9,15 @@ export type AnalysisTab = "entry" | "progress" | "mistakes";
 /** The two views the tabs switch between; `entry` is the form, opened from "Deneme ekle". */
 export type AnalysisViewTab = Exclude<AnalysisTab, "entry">;
 
+/** Net values arrive as decimal strings or numbers. Keep the sign on server-formatted deltas. */
+export function formatNet(net: number | string, locale: string): string {
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    signDisplay: typeof net === "string" && net.startsWith("+") ? "always" : "auto",
+  }).format(Number(net));
+}
+
 export interface SubjectScores {
   correct: string;
   wrong: string;
@@ -126,6 +135,22 @@ export function subjectTotal(scores: SubjectScores): number {
     Number(scores.wrong || 0) +
     Number(scores.blank || 0)
   );
+}
+
+export function recordedMockExamRows(
+  sections: readonly ExamSubjectDto[],
+  scores: Readonly<Record<string, SubjectScores>>,
+) {
+  return sections.flatMap(({ slug }) => {
+    const row = scores[slug];
+    if (!row || subjectTotal(row) === 0) return [];
+    return [{
+      subjectRef: slug,
+      correct: Number(row.correct),
+      wrong: Number(row.wrong),
+      blank: Number(row.blank),
+    }];
+  });
 }
 
 export function validateSubjectCounts(

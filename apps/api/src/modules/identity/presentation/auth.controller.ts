@@ -23,6 +23,7 @@ import {
 import { AuthService, type AuthResult, type CoachSignupStatus } from "../application/auth.service";
 import { WaitlistService } from "../application/waitlist.service";
 import { GoogleAuthService, type GoogleOAuthState, type GoogleOAuthStatus } from "../application/google-auth.service";
+import { GoogleMobileAuthService } from "../application/google-mobile-auth.service";
 import {
   ForgotPasswordDto,
   GoogleOAuthCallbackQueryDto,
@@ -69,6 +70,7 @@ export class AuthController {
     private readonly config: ConfigService<Env, true>,
     private readonly i18n: I18nService,
     private readonly waitlist: WaitlistService,
+    private readonly mobileGoogle: GoogleMobileAuthService,
   ) {}
 
   @Post("signup")
@@ -156,9 +158,15 @@ export class AuthController {
   ): Promise<void> {
     const raw = (req.cookies as Record<string, string> | undefined)?.[GOOGLE_OAUTH_STATE_COOKIE];
     res.clearCookie(GOOGLE_OAUTH_STATE_COOKIE, { path: GOOGLE_OAUTH_COOKIE_PATH });
+    res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
     let state: GoogleOAuthState | undefined;
     try {
       state = this.googleAuth.verifyState(raw, query.state);
+      if (state.mode !== "link" && state.mobileAttemptId) {
+        await this.mobileGoogle.callback(state, query.code, query.error);
+        res.redirect(303, `/v1/auth/google/mobile/return?locale=${state.locale}`);
+        return;
+      }
       if (!query.code || query.error) {
         throw new DomainError(ErrorCode.AUTH_GOOGLE_STATE_INVALID, 400);
       }

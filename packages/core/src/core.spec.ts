@@ -33,11 +33,14 @@ import {
   weekDates,
   weekStart,
   formatTimerDisplay,
+  roundFocusMinutes,
   parseInitialMinutes,
   parseInitialPreset,
   emptyScores,
+  formatNet,
   groupTopicsBySubjectName,
   paperSubjects,
+  recordedMockExamRows,
   validateSubjectCounts,
   withScore,
   classifyStudyRoomJoinErrorCode,
@@ -202,6 +205,19 @@ describe("@mentor/core shared domain helpers", () => {
     assert.equal(parseInitialPreset(null, "45"), "custom");
   });
 
+  it("formats mock exam scores and signed deltas with two locale-specific decimals", () => {
+    assert.equal(formatNet("28.00", "tr"), "28,00");
+    assert.equal(formatNet(28, "en"), "28.00");
+    assert.equal(formatNet("+2.5", "tr"), "+2,50");
+    assert.equal(formatNet(-0.25, "tr"), "-0,25");
+  });
+
+  it("rounds focus seconds once after summing them", () => {
+    assert.equal(roundFocusMinutes(100), 2);
+    assert.equal(roundFocusMinutes(29), 0);
+    assert.equal(roundFocusMinutes(30), 1);
+  });
+
   it("auto-computes mock exam subject blanks, validates question counts, and groups topics", () => {
     const subjects = [
       { id: "1", slug: "turkce", name: "Türkçe", questionCount: 40, sortOrder: 1 },
@@ -235,6 +251,22 @@ describe("@mentor/core shared domain helpers", () => {
     ]);
     assert.deepEqual(grouped.subjects, ["Türkçe"]);
     assert.deepEqual(grouped.topicsBySubject.get("Türkçe"), ["Paragraf"]);
+  });
+
+  it("submits only recorded mock exam subjects, including a section left entirely blank", () => {
+    const sections = ["turkce", "tarih", "biyoloji", "matematik"].map((slug) => ({
+      id: slug, slug, name: slug, questionCount: 40, sortOrder: 1,
+    }));
+    const scores = emptyScores(sections);
+    scores.turkce = { correct: "20", wrong: "8", blank: "12", blankManual: false };
+    scores.tarih = { correct: "0", wrong: "0", blank: "40", blankManual: false };
+    scores.biyoloji = { correct: "0", wrong: "0", blank: "0", blankManual: true };
+
+    assert.deepEqual(recordedMockExamRows(sections, scores), [
+      { subjectRef: "turkce", correct: 20, wrong: 8, blank: 12 },
+      { subjectRef: "tarih", correct: 0, wrong: 0, blank: 40 },
+    ]);
+    assert.deepEqual(recordedMockExamRows(sections, emptyScores(sections)), []);
   });
 
   it("classifies study room join error codes and normalizes invite codes", () => {
