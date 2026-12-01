@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import type { QuestProgressView } from "@mentor/types";
 import { useTranslations } from "../../providers/i18n-provider.js";
@@ -57,35 +57,42 @@ export function QuestsSheet({
   ].filter((section) => section.quests.length > 0);
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} closeLabel={t("sheet_close")}>
-      <AppText accessibilityRole="header" style={styles.title}>
-        {t("quests_sheet_title")}
-      </AppText>
-      <ScrollView style={{ maxHeight: height * 0.62 }} contentContainerStyle={styles.list}>
-        {onRetry && sections.length === 0 ? (
-          <View style={styles.section}>
-            <AppText variant="caption" tone="danger" accessibilityRole="alert">{t("quests_load_error")}</AppText>
-            <Pressable accessibilityRole="button" onPress={onRetry} hitSlop={8} style={{ minHeight: 44, justifyContent: "center" }}>
-              <AppText style={{ fontWeight: "800" }}>{t("retry")}</AppText>
-            </Pressable>
-          </View>
-        ) : null}
-        {sections.map((section) => (
-          <View key={section.label} style={styles.section}>
-            <SectionLabel>{t(section.label)}</SectionLabel>
-            {section.quests.map((quest) => (
-              <QuestRow
-                key={quest.id}
-                quest={quest}
-                onGo={(destination) => {
-                  onClose();
-                  onGo(destination);
-                }}
-              />
-            ))}
-          </View>
-        ))}
-      </ScrollView>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      closeLabel={t("sheet_close")}
+      scrollable
+      sheetStyle={{ maxHeight: height * 0.78 }}
+      bodyContentStyle={styles.list}
+      header={
+        <AppText accessibilityRole="header" style={styles.title}>
+          {t("quests_sheet_title")}
+        </AppText>
+      }
+    >
+      {onRetry && sections.length === 0 ? (
+        <View style={styles.section}>
+          <AppText variant="caption" tone="danger" accessibilityRole="alert">{t("quests_load_error")}</AppText>
+          <Pressable accessibilityRole="button" onPress={onRetry} hitSlop={8} style={{ minHeight: 44, justifyContent: "center" }}>
+            <AppText style={{ fontWeight: "800" }}>{t("retry")}</AppText>
+          </Pressable>
+        </View>
+      ) : null}
+      {sections.map((section) => (
+        <View key={section.label} style={styles.section}>
+          <SectionLabel>{t(section.label)}</SectionLabel>
+          {section.quests.map((quest) => (
+            <QuestRow
+              key={quest.id}
+              quest={quest}
+              onGo={(destination) => {
+                onClose();
+                onGo(destination);
+              }}
+            />
+          ))}
+        </View>
+      ))}
     </BottomSheet>
   );
 }

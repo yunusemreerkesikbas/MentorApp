@@ -1,4 +1,5 @@
 import { Redirect, Stack, usePathname } from "expo-router";
+import { useReducedMotion } from "react-native-reanimated";
 import {
   COACH_HOME,
   hasCompletedOnboarding,
@@ -23,6 +24,7 @@ export default function AuthenticatedAppLayout() {
   const { status, user } = useAuth();
   const pathname = usePathname();
   const { palette } = useThemeTokens();
+  const reduced = useReducedMotion();
 
   // Cold deep links land here before the stored session is restored: a screen mounted now sends its
   // first request without a token, gets a 401 that is never retried, and sticks on its error state.
@@ -53,6 +55,7 @@ export default function AuthenticatedAppLayout() {
             screenOptions={{
               headerShown: false,
               contentStyle: { backgroundColor: palette.bg },
+              animation: reduced ? "fade" : "default",
             }}
           />
         </CelebrationProvider>

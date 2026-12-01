@@ -1,4 +1,14 @@
+import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { CheckIcon } from "@solar-icons/react-native/bold/check";
 import { MenuDotsIcon } from "@solar-icons/react-native/linear/menu-dots";
 import { UserRoundedIcon } from "@solar-icons/react-native/linear/user-rounded";
@@ -7,6 +17,7 @@ import type { PlanTaskDto } from "@mentor/types";
 import { colors, colorsDark } from "@mentor/ui/tokens";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { EASE_OUT } from "../ui/motion.js";
 import { AppText } from "../ui/text.js";
 
 /** The web's `PlanTaskRow`: checkbox, title, meta line, coach note, "⋯" menu. `dense` is Timeline's. */
@@ -30,9 +41,30 @@ export function PlanTaskRow({
 }) {
   const { palette } = useThemeTokens();
   const t = useTranslations("plan");
+  const reduced = useReducedMotion();
   const done = task.status === "DONE";
   const chipText = palette.mode === "dark" ? colorsDark.chipText : colors.chipText;
   const locked = busy || readOnly;
+  const checkScale = useSharedValue(1);
+  const prevDoneRef = useRef(done);
+
+  useEffect(() => {
+    const prev = prevDoneRef.current;
+    prevDoneRef.current = done;
+    if (!prev && done && !reduced) {
+      checkScale.set(0.86);
+      checkScale.set(
+        withSequence(
+          withTiming(1.08, { duration: 110, easing: EASE_OUT }),
+          withSpring(1, { duration: 220, dampingRatio: 0.72, reduceMotion: ReduceMotion.System }),
+        ),
+      );
+    }
+  }, [checkScale, done, reduced]);
+
+  const checkStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: checkScale.get() }],
+  }));
 
   return (
     <View style={[styles.row, dense && styles.rowDense]}>
@@ -44,18 +76,21 @@ export function PlanTaskRow({
         onPress={onToggle}
         style={[styles.checkHit, locked && styles.disabled]}
       >
-        <View
-          style={[
-            styles.checkBox,
-            dense && styles.checkBoxDense,
-            {
-              borderColor: done ? palette.progress : palette.secondary,
-              backgroundColor: done ? palette.progress : "transparent",
-            },
-          ]}
-        >
-          {done ? <CheckIcon size={dense ? 12 : 16} color="#FFFFFF" /> : null}
-        </View>
+        <Animated.View style={checkStyle}>
+          <View
+            key={done ? "done" : "todo"}
+            style={[
+              styles.checkBox,
+              dense && styles.checkBoxDense,
+              {
+                borderColor: done ? palette.progress : palette.secondary,
+                backgroundColor: done ? palette.progress : "transparent",
+              },
+            ]}
+          >
+            {done ? <CheckIcon size={dense ? 12 : 16} color="#FFFFFF" /> : null}
+          </View>
+        </Animated.View>
       </Pressable>
 
       <View style={styles.body}>

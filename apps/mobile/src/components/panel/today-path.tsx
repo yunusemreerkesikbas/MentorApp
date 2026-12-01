@@ -1,5 +1,13 @@
-import { type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { Image } from "expo-image";
 import { CheckCircleIcon } from "@solar-icons/react-native/bold/check-circle";
 import { NotebookIcon } from "@solar-icons/react-native/bold/notebook";
@@ -12,6 +20,7 @@ import { art } from "../../lib/art.js";
 import { mixHex } from "../../lib/layout.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { EASE_OUT, PressableScale } from "../ui/motion.js";
 import { AppText } from "../ui/text.js";
 
 type PanelT = ReturnType<typeof useTranslations<"panel">>;
@@ -201,13 +210,14 @@ function TaskNode({
   const reached = state !== "upcoming";
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={[node.task.title, state === "done" ? t("node_done") : meta]
         .filter(Boolean)
         .join(", ")}
       accessibilityState={{ busy }}
       disabled={busy}
+      scale={0.95}
       onPress={onPress}
       style={busy ? styles.busy : undefined}
     >
@@ -227,6 +237,7 @@ function TaskNode({
         fill={reached ? palette.ctaPlayBg : palette.playTrack}
         edge={reached ? palette.ctaPlayEdge : mixHex(palette.main, palette.playTrack, 0.12)}
         ring={current ? palette.playSelected : undefined}
+        pulseRing={current}
         edgeDepth={current ? 5 : 4}
       >
         {state === "done" ? (
@@ -247,7 +258,7 @@ function TaskNode({
           <SquareAcademicCapIcon size={12} color={palette.bg} />
         </View>
       ) : null}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -259,9 +270,10 @@ function ChestNode({ chest, onPress }: { chest: WeeklyChestView; onPress: () => 
   const gold = palette.streakCore;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`${chestTitle(chest, t)}, ${chestMeta(chest, t)}`}
+      scale={0.95}
       onPress={onPress}
     >
       {ready ? (
@@ -281,6 +293,7 @@ function ChestNode({ chest, onPress }: { chest: WeeklyChestView; onPress: () => 
         fill={ready ? gold : mixHex(gold, palette.surface, opened ? 0.55 : 0.3)}
         edge={mixHex(palette.star, palette.surface, ready ? 0.75 : 0.55)}
         ring={ready ? mixHex(gold, palette.surface, 0.32) : undefined}
+        pulseRing={ready}
       >
         <Image
           source={opened ? art.chestOpen : art.chestClosed}
@@ -288,7 +301,7 @@ function ChestNode({ chest, onPress }: { chest: WeeklyChestView; onPress: () => 
           contentFit="contain"
         />
       </Disc>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -301,6 +314,7 @@ function Disc({
   fill,
   edge,
   ring,
+  pulseRing = false,
   edgeDepth = 4,
   children,
 }: {
@@ -308,10 +322,29 @@ function Disc({
   fill: string;
   edge: string;
   ring?: string;
+  pulseRing?: boolean;
   edgeDepth?: number;
   children: ReactNode;
 }) {
   const radius = size / 2;
+  const reduced = useReducedMotion();
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    if (!pulseRing || !ring || reduced) {
+      cancelAnimation(pulse);
+      pulse.set(0);
+      return;
+    }
+    pulse.set(withRepeat(withTiming(1, { duration: 2200, easing: EASE_OUT }), -1, false));
+    return () => cancelAnimation(pulse);
+  }, [pulse, pulseRing, reduced, ring]);
+
+  const pulseStyle = useAnimatedStyle(() => ({
+    opacity: 0.45 * (1 - pulse.get()),
+    transform: [{ scale: 1 + pulse.get() * 0.14 }],
+  }));
+
   return (
     <View style={{ width: size, height: size }}>
       {ring ? (
@@ -324,6 +357,21 @@ function Disc({
               borderRadius: radius + 8,
               backgroundColor: ring,
             },
+          ]}
+        />
+      ) : null}
+      {ring && pulseRing && !reduced ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.ring,
+            {
+              width: size + 16,
+              height: size + 16,
+              borderRadius: radius + 8,
+              backgroundColor: ring,
+            },
+            pulseStyle,
           ]}
         />
       ) : null}

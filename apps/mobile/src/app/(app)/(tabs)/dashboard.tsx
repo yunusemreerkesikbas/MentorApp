@@ -15,7 +15,7 @@ import { QuestsSheet, type QuestDestination } from "../../../components/panel/qu
 import { StreakRescueSheet } from "../../../components/panel/streak-rescue-sheet.js";
 import { TodayPathCard } from "../../../components/panel/today-path-card.js";
 import { RecapTeaserCard } from "../../../components/recap/recap-teaser-card.js";
-import { StateView } from "../../../components/ui/index.js";
+import { StateView, StaggerReveal } from "../../../components/ui/index.js";
 import {
   fetchDailyQuests,
   fetchEconomyBalance,
@@ -154,52 +154,66 @@ export default function DashboardScreen() {
           />
         ) : (
           <>
-            <MoodRow
-              initial={panel.mood}
-              canLighten={panel.canLightenPlan}
-              onSaved={() => void refreshAll()}
-              onLighten={lightenToday}
-            />
-            <TodayPathCard
-              data={panel}
-              chest={chestQuery.data ?? null}
-              busyTaskId={busyTaskId}
-              onSetStatus={(task, status) => void setTaskStatus(task, status)}
-              onStartSession={startSession}
-              onChestPress={openChest}
-              onOpenPlan={openPlan}
-            />
-            <QuestsCard
-              quests={questsQuery.data ?? []}
-              chest={chestQuery.data ?? null}
-              onChestPress={openChest}
-              onOpenAll={() => setQuestsOpen(true)}
-            />
-            {panel.countdown ? (
-              <CountdownCard
-                countdown={panel.countdown}
-                onPress={() => router.push("/(app)/knowledge" as never)}
+            <StaggerReveal index={0}>
+              <MoodRow
+                initial={panel.mood}
+                canLighten={panel.canLightenPlan}
+                onSaved={() => void refreshAll()}
+                onLighten={lightenToday}
               />
+            </StaggerReveal>
+            <StaggerReveal index={1}>
+              <TodayPathCard
+                data={panel}
+                chest={chestQuery.data ?? null}
+                busyTaskId={busyTaskId}
+                onSetStatus={(task, status) => void setTaskStatus(task, status)}
+                onStartSession={startSession}
+                onChestPress={openChest}
+                onOpenPlan={openPlan}
+              />
+            </StaggerReveal>
+            <StaggerReveal index={2}>
+              <QuestsCard
+                quests={questsQuery.data ?? []}
+                chest={chestQuery.data ?? null}
+                onChestPress={openChest}
+                onOpenAll={() => setQuestsOpen(true)}
+              />
+            </StaggerReveal>
+            {panel.countdown ? (
+              <StaggerReveal index={3}>
+                <CountdownCard
+                  countdown={panel.countdown}
+                  onPress={() => router.push("/(app)/knowledge" as never)}
+                />
+              </StaggerReveal>
             ) : null}
             {/* Owner, 2026-11-13: only a READY week; the access policy refuses PARTIAL ones. */}
             {panel.weeklyRecapPeriod?.status === "READY" ? (
-              <RecapTeaserCard
-                period={panel.weeklyRecapPeriod}
-                onPress={() =>
-                  router.push({
-                    pathname: "/(app)/weekly-recap" as never,
-                    params: {
-                      examId: panel.weeklyRecapPeriod!.examId,
-                      weekStart: panel.weeklyRecapPeriod!.startDate,
-                    },
-                  })
-                }
-              />
+              <StaggerReveal index={4}>
+                <RecapTeaserCard
+                  period={panel.weeklyRecapPeriod}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/(app)/weekly-recap" as never,
+                      params: {
+                        examId: panel.weeklyRecapPeriod!.examId,
+                        weekStart: panel.weeklyRecapPeriod!.startDate,
+                      },
+                    })
+                  }
+                />
+              </StaggerReveal>
             ) : null}
-            <GoalCard vision={visionQuery.data ?? null} onOpenGoal={() => router.push("/(app)/vision-board")}
-              onOpenBoard={() => router.push("/(app)/vision-board/board")} onOpenDesk={() => router.push("/(app)/notebooks")} />
+            <StaggerReveal index={5}>
+              <GoalCard vision={visionQuery.data ?? null} onOpenGoal={() => router.push("/(app)/vision-board")}
+                onOpenBoard={() => router.push("/(app)/vision-board/board")} onOpenDesk={() => router.push("/(app)/notebooks")} />
+            </StaggerReveal>
             {balance ? (
-              <JourneyCard level={balance.level} freezeTokens={panel.streak.freezeTokens} />
+              <StaggerReveal index={6}>
+                <JourneyCard level={balance.level} freezeTokens={panel.streak.freezeTokens} />
+              </StaggerReveal>
             ) : null}
           </>
         )}

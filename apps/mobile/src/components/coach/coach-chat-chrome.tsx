@@ -74,7 +74,7 @@ export function CoachHistorySheet({ open, conversations, selectedId, onClose, on
     },
   });
   const [confirming, setConfirming] = useState<CoachConversationDto | null>(null);
-  return <BottomSheet visible={open} onClose={onClose} closeLabel={common("close")}>
+  return <BottomSheet visible={open} onClose={onClose} closeLabel={common("close")} dragHandleOnly>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, gap: space.md }}>
       <AppText variant="sectionHeading">{t("threads_title")}</AppText>
       <Button label={t("new_chat_cta")} onPress={() => { onSelect(null); onClose(); }} />

@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, View } from "react-native";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { isCoach } from "@mentor/core";
 import { CoachOnWebScreen } from "../components/coach-on-web-screen.js";
@@ -20,6 +21,7 @@ function RootNavigator() {
   const { user, status, retryRestore } = useAuth();
   const tCommon = useTranslations("common");
   const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
 
   return (
     <>
@@ -52,7 +54,7 @@ function RootNavigator() {
             screenOptions={{
               headerShown: false,
               contentStyle: { backgroundColor: palette.bg },
-              animation: "default",
+              animation: reduced ? "fade" : "default",
             }}
           />
         </KeyboardAvoidingView>
