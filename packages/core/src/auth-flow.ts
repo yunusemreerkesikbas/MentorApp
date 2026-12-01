@@ -60,6 +60,7 @@ export function isWaitlistOn(availability: AppAvailabilityDto | null): boolean {
 /** Signup refusals that mean "not invited yet": the answer is the waitlist, not an error line. */
 const WAITLIST_CODES: ReadonlySet<string> = new Set([
   "AUTH_GOOGLE_ACCOUNT_NOT_FOUND",
+  "AUTH_APPLE_ACCOUNT_NOT_FOUND",
   "AUTH_SIGNUP_CLOSED",
   "AUTH_PILOT_INVITATION_REQUIRED",
 ]);

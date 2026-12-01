@@ -6,11 +6,11 @@ import { I18nService } from "nestjs-i18n";
 import type { AuthSession, GoogleMobileStartResponse } from "@mentor/types";
 import { googleMobileBrowserSchema, googleMobileRedeemSchema, googleMobileStartSchema } from "@mentor/validation";
 import { Public } from "../../../common/auth/public.decorator";
-import { ForbiddenError } from "../../../common/errors/domain-error";
 import { createZodDto } from "../../../common/validation/zod-dto";
 import type { Env } from "../../../config/env.validation";
 import { GoogleMobileAuthService } from "../application/google-mobile-auth.service";
 import { GOOGLE_OAUTH_COOKIE_PATH, GOOGLE_OAUTH_STATE_COOKIE } from "../domain/identity.constants";
+import { requireNativeRequest } from "./native-request";
 
 class GoogleMobileStartDto extends createZodDto(googleMobileStartSchema) {}
 class GoogleMobileBrowserDto extends createZodDto(googleMobileBrowserSchema) {}
@@ -32,7 +32,7 @@ export class GoogleMobileController {
   @HttpCode(200)
   @Header("Cache-Control", "no-store")
   start(@Body() input: GoogleMobileStartDto, @Req() req: Request): Promise<GoogleMobileStartResponse> {
-    this.requireNativeRequest(req);
+    requireNativeRequest(req);
     return this.mobile.start(input);
   }
 
@@ -71,7 +71,7 @@ export class GoogleMobileController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthSession | undefined> {
-    this.requireNativeRequest(req);
+    requireNativeRequest(req);
     const result = await this.mobile.redeem(input.id, input.verifier);
     if (!result) {
       res.status(204);
@@ -83,11 +83,5 @@ export class GoogleMobileController {
       refreshToken: result.tokens.refreshToken,
       user: result.user,
     };
-  }
-
-  private requireNativeRequest(req: Request): void {
-    if (req.headers["x-client-platform"] !== "mobile" || req.headers.origin !== undefined || req.headers.cookie !== undefined) {
-      throw new ForbiddenError();
-    }
   }
 }

@@ -114,6 +114,11 @@ export async function registerDeviceForPushNotifications(options: {
   }
 }
 
+/** Account deleted: the server already dropped the token rows and the session, so only forget it here. */
+export async function forgetCachedPushToken(): Promise<void> {
+  await SecureStore.deleteItemAsync(EXPO_PUSH_TOKEN_STORAGE_KEY).catch(() => {});
+}
+
 export async function unregisterCachedPushToken(): Promise<void> {
   const token = await SecureStore.getItemAsync(EXPO_PUSH_TOKEN_STORAGE_KEY).catch(
     () => null,

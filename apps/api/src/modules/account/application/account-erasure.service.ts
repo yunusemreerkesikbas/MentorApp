@@ -5,6 +5,7 @@ import { AiErasureService } from "../../ai/application/ai-erasure.service";
 import { AdsErasureService } from "../../ads/application/ads-erasure.service";
 import { CoachingErasureService } from "../../coaching/application/coaching-erasure.service";
 import { ForumErasureService } from "../../forum/application/forum-erasure.service";
+import { AppleAuthService } from "../../identity/application/apple-auth.service";
 import { SocialErasureService } from "../../identity/application/social-erasure.service";
 import { MentorshipErasureService } from "../../mentorship/application/mentorship-erasure.service";
 import { TokenService } from "../../identity/application/token.service";
@@ -51,6 +52,7 @@ export class AccountErasureService {
     private readonly notificationsErasure: NotificationsErasureService,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
     private readonly phoneTrials: PhoneTrialService,
+    private readonly apple: AppleAuthService,
   ) {}
 
   async eraseAccount(userId: string, status: string, sessionId?: string): Promise<AccountErasureResult> {
@@ -69,6 +71,13 @@ export class AccountErasureService {
     if (change.avatarStorageKey) {
       await this.storage.deleteObject(change.avatarStorageKey).catch((err: unknown) => {
         this.logger.warn(`Avatar object not deleted for user ${userId}: ${String(err)}`);
+      });
+    }
+    if (change.appleGrant) {
+      // ponytail: one try, logged; a retry queue if Apple's revoke endpoint proves flaky
+      const { refreshToken, clientId } = change.appleGrant;
+      await this.apple.revoke(refreshToken, clientId).catch((err: unknown) => {
+        this.logger.warn(`Apple sign-in not revoked for user ${userId}: ${String(err)}`);
       });
     }
     this.logger.log(`Account erased for user ${userId} (status=${status})`);

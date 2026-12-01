@@ -53,6 +53,7 @@ Production boot **forbids** `fake` or `console` adapters (`PAYMENTS_PROVIDER=fak
 | Payments | `PAYMENTS_PROVIDER` | `iyzico` \| `disabled` | `PAYMENTS_PROVIDER=disabled` + `payments.web.enabled=false` |
 | Email | `EMAIL_PROVIDER` | `resend` \| `disabled` | `EMAIL_PROVIDER=resend` (free tier) or `disabled` |
 | SMS OTP | `SMS_PROVIDER` | `netgsm` \| `disabled` | `SMS_PROVIDER=disabled` (while `payments.trial.phone_verification_required=false` and `mentorship.seats.sponsorship_enabled=false`) |
+| Sign in with Apple (iOS) | `APPLE_SIGN_IN_CLIENT_IDS`, `APPLE_TEAM_ID`, `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY` | bundle ids + the .p8 key trio (all four, or none) | leave all unset: the Apple button stays hidden. With ids set, the key trio is required; without it account deletion cannot revoke the Apple grant |
 | Storage | `STORAGE_PROVIDER` | `r2` \| `disabled` | `STORAGE_PROVIDER=r2` with bounded trial caps (`storage.r2.*` config keys) |
 
 ---
@@ -87,6 +88,7 @@ Key runtime flags managed in `/config` (`config_overrides` table, no redeploy re
 
 ## 6. Operational Milestones (Condensed Timeline)
 
+- **2026-12-01 — Sign in with Apple (`APP-142`, migration `0145`):** iOS Apple login next to Google; set the four `APPLE_*` vars on Render (`APPLE_TEAM_ID=QPS4C2DR25`, ids `com.puhukoc.app,com.puhukoc.app.development,com.puhukoc.app.staging`, Key ID + .p8 from the Apple Developer key) before the iOS release, or account deletion will not revoke Apple grants.
 - **2026-11-05 — Invite-only registration & waitlist gate (`APP-138`):** Added `identity.registration.invite_only` runtime flag, `/bekleme-listesi` public queue, and admin batch approval in `/waitlist`.
 - **2026-10-31 — Bounded trial R2 storage:** Added runtime storage quotas (`storage.r2.monthly_upload_cap_bytes`, per-user upload limits) and `STORAGE_PROVIDER=disabled` fallback so closed pilots never exceed Cloudflare R2 free-tier limits.
 - **2026-10-30 — Disabled-AI startup & core-trial social boundary:** Allowed `AI_PROVIDER=disabled` in production without dummy API keys (`GET /v1/content/availability` reports `aiCoach: false` so web hides AI entry points cleanly).

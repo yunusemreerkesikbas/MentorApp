@@ -56,4 +56,10 @@ export class AuthAccountRepository {
       return rows[0]!;
     });
   }
+
+  async saveRefreshToken(id: string, refreshToken: string, clientId: string): Promise<void> {
+    await withServiceContext(this.db, async (tx) => {
+      await tx.update(userAuthAccounts).set({ refreshToken, clientId }).where(eq(userAuthAccounts.id, id));
+    });
+  }
 }

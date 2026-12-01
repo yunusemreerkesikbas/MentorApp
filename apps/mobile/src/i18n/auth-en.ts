@@ -24,7 +24,7 @@ export const authFormEn = {
   kvkk: "KVKK privacy notice",
   kvkkStatement: "I have read the {link}.",
   terms: "terms of use",
-  termsStatement: "I accept the {link} and confirm that I am at least 13 years old.",
+  termsStatement: "I accept the {link} and I am 13 or older.",
   waitlistLoginPrompt: "Already have an account?",
   waitlistEditPrompt: "Need to fix the address?",
 } satisfies typeof authFormTr;

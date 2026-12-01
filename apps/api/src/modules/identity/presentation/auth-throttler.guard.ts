@@ -27,6 +27,6 @@ export function authRateBucket(path: string): AuthRateBucket {
   if (route === "reset-password") return "reset";
   if (route === "verify-email") return "verify";
   if (route === "waitlist") return "waitlist";
-  if (route === "google/start" || route === "google/callback" || route.startsWith("google/mobile/")) return "oauth";
+  if (route === "google/start" || route === "google/callback" || route.startsWith("google/mobile/") || route.startsWith("apple/")) return "oauth";
   return "other";
 }

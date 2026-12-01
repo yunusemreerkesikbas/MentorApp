@@ -22,7 +22,7 @@ export const authFormTr = {
   kvkk: "KVKK aydınlatma metnini",
   kvkkStatement: "{link} okudum.",
   terms: "Kullanım koşullarını",
-  termsStatement: "{link} kabul ediyorum. En az 13 yaşındayım.",
+  termsStatement: "{link} kabul ediyorum, 13 yaşını doldurdum.",
   waitlistLoginPrompt: "Hesabın var mı?",
   waitlistEditPrompt: "Adresinde hata mı var?",
 };
