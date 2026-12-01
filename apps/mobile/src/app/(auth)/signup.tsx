@@ -6,7 +6,7 @@ import { ApiClientError } from "@mentor/api-client";
 import { signupSchema } from "@mentor/validation";
 import { AuthFormField } from "../../components/auth/auth-form-field.js";
 import { AuthFormLink, AuthFormScreen, type AuthFormPose } from "../../components/auth/auth-form-screen.js";
-import { GoogleAuthButton } from "../../components/auth/google-auth-button.js";
+import { SocialAuthButtons } from "../../components/auth/social-auth-buttons.js";
 import { SignupConsent } from "../../components/auth/signup-consent.js";
 import { Button, AppText } from "../../components/ui/index.js";
 import { authFormEn } from "../../i18n/auth-en.js";
@@ -39,8 +39,9 @@ export default function SignupScreen() {
   const [kvkkAccepted, setKvkkAccepted] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const [socialSubmitting, setSocialSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [consentTried, setConsentTried] = useState(false);
 
   useEffect(() => setIntent(routeIntent), [routeIntent]);
 
@@ -70,19 +71,18 @@ export default function SignupScreen() {
     }
   };
 
+  /** Both boxes ticked? Otherwise each unticked box shows its own error. */
+  const askConsent = () => {
+    if (kvkkAccepted && termsAccepted) return true;
+    haptics.error();
+    setConsentTried(true);
+    return false;
+  };
+
   const handleSubmit = async () => {
-    if (submitting || googleSubmitting) return;
+    if (submitting || socialSubmitting) return;
     setErrorMessage(null);
-    if (!kvkkAccepted) {
-      haptics.error();
-      setErrorMessage(t("kvkk_error"));
-      return;
-    }
-    if (!termsAccepted) {
-      haptics.error();
-      setErrorMessage(t("terms_error"));
-      return;
-    }
+    if (!askConsent()) return;
 
     const parsed = signupSchema.safeParse({
       email: email.trim(),
@@ -148,13 +148,14 @@ export default function SignupScreen() {
         autoCorrect={false}
       />
 
-      <View>
+      <View style={{ gap: space.xs }}>
         <SignupConsent
           checked={kvkkAccepted}
           label={t("kvkk_label")}
           linkLabel={t("kvkk_link")}
           linkText={copy.kvkk}
           statement={copy.kvkkStatement}
+          error={consentTried && !kvkkAccepted ? t("kvkk_error") : undefined}
           onToggle={() => setKvkkAccepted((prev) => !prev)}
           onOpen={() => void openLegalDocument("kvkk")}
         />
@@ -164,6 +165,7 @@ export default function SignupScreen() {
           linkLabel={t("terms_link")}
           linkText={copy.terms}
           statement={copy.termsStatement}
+          error={consentTried && !termsAccepted ? t("terms_error") : undefined}
           onToggle={() => setTermsAccepted((prev) => !prev)}
           onOpen={() => void openLegalDocument("terms")}
         />
@@ -178,7 +180,7 @@ export default function SignupScreen() {
       <Button
         label={t("signup_submit")}
         loading={submitting}
-        disabled={googleSubmitting}
+        disabled={socialSubmitting}
         style={{ minHeight: touchTargets.comfortable + space.md }}
         onPress={() => {
           void handleSubmit();
@@ -186,10 +188,10 @@ export default function SignupScreen() {
         variant="primary"
       />
       {!isCoachIntent ? (
-        <GoogleAuthButton mode="signup" disabled={submitting}
-          kvkkAccepted={kvkkAccepted} termsAccepted={termsAccepted}
+        <SocialAuthButtons mode="signup" disabled={submitting}
+          kvkkAccepted={kvkkAccepted} termsAccepted={termsAccepted} onNeedConsent={askConsent}
           onPendingChange={(pending) => {
-            setGoogleSubmitting(pending);
+            setSocialSubmitting(pending);
             if (pending) setErrorMessage(null);
           }}
           onSession={async (session) => {
@@ -205,7 +207,7 @@ export default function SignupScreen() {
       {STUDENT_CORE_ONLY ? null : (
         <View style={{ alignItems: "center" }}>
           <AuthFormLink label={t(isCoachIntent ? "coach_switch_student" : "coach_switch_coach")}
-            onPress={() => { if (!submitting && !googleSubmitting) setIntent(isCoachIntent ? "STUDENT" : "COACH"); }} />
+            onPress={() => { if (!submitting && !socialSubmitting) setIntent(isCoachIntent ? "STUDENT" : "COACH"); }} />
         </View>
       )}
     </AuthFormScreen>

@@ -625,6 +625,12 @@ export const userAuthAccounts = pgTable(
     provider: text("provider").notNull(),
     providerSubject: text("provider_subject").notNull(),
     providerEmail: text("provider_email").notNull(),
+    /**
+     * Apple only: refresh token + the bundle id it was issued to, kept so account deletion can
+     * revoke the Apple sign-in (App Store rule). Unusable without our .p8 client secret.
+     */
+    refreshToken: text("refresh_token"),
+    clientId: text("client_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

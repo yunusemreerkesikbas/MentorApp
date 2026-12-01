@@ -6,7 +6,7 @@ import { ApiClientError } from "@mentor/api-client";
 import { loginSchema } from "@mentor/validation";
 import { AuthFormField } from "../../components/auth/auth-form-field.js";
 import { AuthFormLink, AuthFormScreen, type AuthFormPose } from "../../components/auth/auth-form-screen.js";
-import { GoogleAuthButton } from "../../components/auth/google-auth-button.js";
+import { SocialAuthButtons } from "../../components/auth/social-auth-buttons.js";
 import { Button, AppText } from "../../components/ui/index.js";
 import { haptics } from "../../lib/haptics.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
@@ -26,20 +26,21 @@ export default function LoginScreen() {
   const emailRef = useRef("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const [socialSubmitting, setSocialSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const showAuthError = (error: unknown) => {
     haptics.error();
     if (error instanceof ApiClientError && opensWaitlist(error.body.code)) {
-      router.replace("/(auth)/waitlist" as never);
+      // No account yet: invite-only config → waitlist; open signup → the signup form (consents first).
+      router.replace((isWaitlistOn(availability) ? "/(auth)/waitlist" : "/(auth)/signup") as never);
       return;
     }
     setErrorMessage(error instanceof ApiClientError ? error.message : tCommon("error_body"));
   };
 
   const handleSubmit = async () => {
-    if (submitting || googleSubmitting) return;
+    if (submitting || socialSubmitting) return;
     setErrorMessage(null);
     const parsed = loginSchema.safeParse({
       email: emailRef.current.trim(),
@@ -96,11 +97,11 @@ export default function LoginScreen() {
       <View style={{ alignSelf: "flex-end" }}>
         <AuthFormLink label={t("forgot_link")} onPress={() => router.push("/(auth)/forgot-password")} />
       </View>
-      <Button label={t("login_submit")} loading={submitting} disabled={googleSubmitting}
+      <Button label={t("login_submit")} loading={submitting} disabled={socialSubmitting}
         style={{ minHeight: touchTargets.comfortable + space.md }} onPress={() => void handleSubmit()} />
-      <GoogleAuthButton mode="login" disabled={submitting}
+      <SocialAuthButtons mode="login" disabled={submitting}
         onPendingChange={(pending) => {
-          setGoogleSubmitting(pending);
+          setSocialSubmitting(pending);
           if (pending) setErrorMessage(null);
         }}
         onSession={async (session) => {
