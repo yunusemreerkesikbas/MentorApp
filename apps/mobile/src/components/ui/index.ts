@@ -7,3 +7,6 @@ export * from "./skeleton.js";
 export * from "./sliding-tabs.js";
 export * from "./state-view.js";
 export * from "./confirm-dialog.js";
+export * from "./motion.js";
+export * from "./draggable-sheet.js";
+export * from "./draggable-lightbox.js";

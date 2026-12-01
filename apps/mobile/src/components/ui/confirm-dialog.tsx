@@ -1,6 +1,20 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import {
+  DIALOG_ENTER_MS,
+  DIALOG_ENTER_SCALE,
+  DIALOG_EXIT_MS,
+} from "../../lib/sheet-motion.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { Button } from "./button.js";
+import { EASE_OUT } from "./motion.js";
 import { AppText } from "./text.js";
 
 /**
@@ -27,25 +41,74 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   const { palette, radii } = useThemeTokens();
+  const reduced = useReducedMotion();
+  const [rendered, setRendered] = useState(visible);
+  const progress = useSharedValue(visible ? 1 : 0);
+  const genRef = useRef(0);
+
+  const hideIfCurrent = useCallback((gen: number) => {
+    if (gen === genRef.current) setRendered(false);
+  }, []);
+
+  useEffect(() => {
+    if (visible) {
+      genRef.current += 1;
+      setRendered(true);
+      progress.set(0);
+      progress.set(withTiming(1, { duration: DIALOG_ENTER_MS, easing: EASE_OUT }));
+    } else if (rendered) {
+      const gen = genRef.current;
+      progress.set(
+        withTiming(0, { duration: DIALOG_EXIT_MS, easing: EASE_OUT }, (finished) => {
+          if (finished) scheduleOnRN(hideIfCurrent, gen);
+        }),
+      );
+    }
+  }, [hideIfCurrent, progress, rendered, visible]);
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: progress.get(),
+  }));
+
+  const cardStyle = useAnimatedStyle(() => ({
+    opacity: progress.get(),
+    transform: [
+      {
+        scale: reduced
+          ? 1
+          : DIALOG_ENTER_SCALE + (1 - DIALOG_ENTER_SCALE) * progress.get(),
+      },
+    ],
+  }));
+
+  if (!rendered) return null;
 
   return (
     <Modal
-      visible={visible}
+      visible={rendered}
       transparent
-      animationType="fade"
+      animationType="none"
       statusBarTranslucent
       onRequestClose={onCancel}
     >
       <View style={styles.root}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={cancelLabel}
-          onPress={onCancel}
-          style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }]}
-        />
-        <View
+        <Animated.View
+          style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }, backdropStyle]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={cancelLabel}
+            onPress={onCancel}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+        <Animated.View
           accessibilityViewIsModal
-          style={[styles.card, { backgroundColor: palette.surface, borderRadius: radii.card }]}
+          style={[
+            styles.card,
+            { backgroundColor: palette.surface, borderRadius: radii.card },
+            cardStyle,
+          ]}
         >
           <AppText accessibilityRole="header" style={styles.title}>
             {title}
@@ -65,7 +128,7 @@ export function ConfirmDialog({
               style={styles.action}
             />
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

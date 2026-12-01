@@ -7,13 +7,26 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  FadeOutDown,
+  useReducedMotion,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { EASE_OUT } from "../components/ui/motion.js";
 import { AppText } from "../components/ui/text.js";
 import { cardShadow, tabBarClearance } from "../lib/layout.js";
+import { TOAST_ENTER_MS, TOAST_EXIT_MS } from "../lib/sheet-motion.js";
 import { useThemeTokens } from "./theme-provider.js";
 
 const TOAST_MS = 2600;
+const TOAST_ENTER = FadeInDown.duration(TOAST_ENTER_MS).easing(EASE_OUT);
+const TOAST_EXIT = FadeOutDown.duration(TOAST_EXIT_MS).easing(EASE_OUT);
+const TOAST_REDUCED_ENTER = FadeIn.duration(140);
+const TOAST_REDUCED_EXIT = FadeOut.duration(120);
 
 interface ToastContextValue {
   show: (message: string) => void;
@@ -28,6 +41,7 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { palette } = useThemeTokens();
+  const reduced = useReducedMotion();
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -43,7 +57,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       {message ? (
-        <View
+        <Animated.View
+          key={message}
+          entering={reduced ? TOAST_REDUCED_ENTER : TOAST_ENTER}
+          exiting={reduced ? TOAST_REDUCED_EXIT : TOAST_EXIT}
           accessibilityLiveRegion="polite"
           pointerEvents="none"
           style={[
@@ -57,7 +74,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           ]}
         >
           <AppText style={styles.text}>{message}</AppText>
-        </View>
+        </Animated.View>
       ) : null}
     </ToastContext.Provider>
   );
