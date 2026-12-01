@@ -71,6 +71,7 @@ export interface AuthContextValue {
   /** Re-run session restore after `unreachable`. */
   retryRestore: () => void;
   refreshSession: () => Promise<AuthUser | null>;
+  acceptSession: (session: AuthSession) => Promise<AuthUser>;
   login: (input: LoginInput) => Promise<AuthUser>;
   signup: (input: SignupInput) => Promise<AuthUser>;
   logout: () => Promise<void>;
@@ -194,6 +195,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("authenticated");
   }, [queryClient]);
 
+  const acceptSession = useCallback(async (session: AuthSession) => {
+    queryClient.clear();
+    await applySession(session);
+    return session.user;
+  }, [applySession, queryClient]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -207,17 +214,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const session = await silentRefreshRef.current();
         return session?.user ?? null;
       },
+      acceptSession,
       login: async (input) => {
         const session = (await authControllerLogin(input)) as unknown as AuthSession;
-        queryClient.clear();
-        await applySession(session);
-        return session.user;
+        return acceptSession(session);
       },
       signup: async (input) => {
         const session = (await authControllerSignup(input)) as unknown as AuthSession;
-        queryClient.clear();
-        await applySession(session);
-        return session.user;
+        return acceptSession(session);
       },
       logout: async () => {
         try {
@@ -229,7 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       setUserFromServer,
     }),
-    [status, user, applySession, clearSession, queryClient, setUserFromServer],
+    [status, user, acceptSession, clearSession, setUserFromServer],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

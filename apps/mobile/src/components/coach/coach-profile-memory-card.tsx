@@ -4,19 +4,23 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiClientError } from "@mentor/api-client";
 import type {
   CoachDirectnessPreference,
+  CoachMemoryFactDto,
   CoachSupportPreference,
 } from "@mentor/types";
 import type { CoachProfilePatchInput } from "@mentor/validation";
 import {
+  clearCoachMemories,
   deleteCoachMemory,
   fetchCoachProfile,
   listCoachMemories,
+  updateCoachMemory,
   updateCoachProfilePreferences,
 } from "../../lib/coach-api.js";
+import { MEMORY_OPTIONS, memoryEditValid } from "../../lib/coach-chat-state.js";
 import { haptics } from "../../lib/haptics.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
-import { AppText, Button, Card, Chip } from "../ui/index.js";
+import { AppText, Button, Card, Chip, TextField } from "../ui/index.js";
 import { CoachCalibrationCard, type PreferenceChoices } from "./coach-calibration-card.js";
 
 const SUPPORT_MODES: CoachSupportPreference[] = [
@@ -38,20 +42,7 @@ const KNOWN_MEMORY_KEYS = new Set([
   "PRIORITY_SUBJECT",
 ]);
 
-const KNOWN_MEMORY_VALUES = new Set([
-  "MORNING",
-  "AFTERNOON",
-  "EVENING",
-  "LATE_NIGHT",
-  "SHORT",
-  "BALANCED",
-  "DETAILED",
-  "FOCUS",
-  "PROCRASTINATION",
-  "ANXIETY",
-  "CONSISTENCY",
-  "PLANNING",
-]);
+const KNOWN_MEMORY_VALUES = new Set(Object.values(MEMORY_OPTIONS).flat());
 
 export function CoachProfileMemoryCard({ calibrationOnly = false, children }: {
   calibrationOnly?: boolean;
@@ -60,7 +51,11 @@ export function CoachProfileMemoryCard({ calibrationOnly = false, children }: {
   const queryClient = useQueryClient();
   const { palette, radii, space } = useThemeTokens();
   const t = useTranslations("coach");
+  const tPuhu = useTranslations("puhu");
+  const tCommon = useTranslations("common");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; value: string } | null>(null);
+  const [confirmingClear, setConfirmingClear] = useState(false);
   const [draft, setDraft] = useState<PreferenceChoices>({});
 
   const profileQuery = useQuery({
@@ -90,6 +85,25 @@ export function CoachProfileMemoryCard({ calibrationOnly = false, children }: {
       await queryClient.invalidateQueries({ queryKey: ["coach", "memories"] });
     },
   });
+
+  const updateMemoryMutation = useMutation({
+    mutationFn: (edit: { id: string; value: string }) => updateCoachMemory(edit.id, { value: edit.value.trim() }),
+    onSuccess: async () => {
+      haptics.selection();
+      setEditing(null);
+      await queryClient.invalidateQueries({ queryKey: ["coach", "memories"] });
+    },
+  });
+
+  const clearMemoriesMutation = useMutation({
+    mutationFn: clearCoachMemories,
+    onSuccess: async () => {
+      haptics.lightImpact();
+      setConfirmingClear(false);
+      await queryClient.invalidateQueries({ queryKey: ["coach", "memories"] });
+    },
+  });
+  const memoryError = updateMemoryMutation.error || clearMemoriesMutation.error;
 
   const profile = profileQuery.data;
   const memories = memoriesQuery.data ?? [];
@@ -248,7 +262,14 @@ export function CoachProfileMemoryCard({ calibrationOnly = false, children }: {
                 {t("memories_empty")}
               </AppText>
             ) : (
-              memories.map((fact) => (
+              memories.map((fact) => editing?.id === fact.id ? (
+                <MemoryEditRow key={fact.id} fact={fact} value={editing.value} busy={updateMemoryMutation.isPending}
+                  label={KNOWN_MEMORY_KEYS.has(fact.key) ? t(`memory_key_${fact.key}` as never) : fact.key}
+                  optionLabel={(value) => t(`memory_val_${value}` as never)}
+                  saveLabel={tPuhu("memorySave")} cancelLabel={tCommon("cancel")}
+                  onChange={(value) => setEditing({ id: fact.id, value })}
+                  onSave={() => updateMemoryMutation.mutate(editing)} onCancel={() => setEditing(null)} />
+              ) : (
                 <View
                   key={fact.id}
                   style={{
@@ -274,16 +295,73 @@ export function CoachProfileMemoryCard({ calibrationOnly = false, children }: {
                     </AppText>
                   </View>
                   <Chip
+                    label={tPuhu("memoryEdit")}
+                    onPress={() => setEditing({ id: fact.id, value: fact.value })}
+                  />
+                  <Chip
                     label={t("memory_delete_cta")}
                     onPress={() => deleteMemoryMutation.mutate(fact.id)}
                   />
                 </View>
               ))
             )}
+            {memoryError ? (
+              <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite">{tPuhu("memoryError")}</AppText>
+            ) : null}
+            {memories.length > 0 ? (
+              confirmingClear ? (
+                <View style={styles.chipRow}>
+                  <Button label={tPuhu("memoryClearConfirm")} variant="danger" loading={clearMemoriesMutation.isPending}
+                    onPress={() => clearMemoriesMutation.mutate()} />
+                  <Button label={tCommon("cancel")} variant="secondary" disabled={clearMemoriesMutation.isPending}
+                    onPress={() => setConfirmingClear(false)} />
+                </View>
+              ) : (
+                <Button label={tPuhu("memoryClearAll")} variant="secondary" onPress={() => setConfirmingClear(true)} />
+              )
+            ) : null}
           </View>
         </View>
       ) : null}
     </Card>
+  );
+}
+
+/** Web "Düzelt": the key's options as chips, or free text up to 80 characters. */
+function MemoryEditRow({ fact, value, label, busy, saveLabel, cancelLabel, optionLabel, onChange, onSave, onCancel }: {
+  fact: CoachMemoryFactDto;
+  value: string;
+  label: string;
+  busy: boolean;
+  saveLabel: string;
+  cancelLabel: string;
+  optionLabel: (value: string) => string;
+  onChange: (value: string) => void;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  const { palette, radii, space } = useThemeTokens();
+  const options = MEMORY_OPTIONS[fact.key];
+  return (
+    <View style={{ padding: space.sm, borderRadius: radii.inner, backgroundColor: palette.surfaceAlt, gap: space.sm }}>
+      {options ? (
+        <>
+          <AppText variant="micro" tone="muted">{label}</AppText>
+          <View style={styles.chipRow}>
+            {options.map((option) => (
+              <Chip key={option} label={optionLabel(option)} selected={value === option} onPress={() => onChange(option)} />
+            ))}
+          </View>
+        </>
+      ) : (
+        <TextField label={label} value={value} onChangeText={onChange} maxLength={80} />
+      )}
+      <View style={styles.chipRow}>
+        <Button label={saveLabel} loading={busy} disabled={!memoryEditValid(fact.key, value) || value === fact.value}
+          onPress={onSave} />
+        <Button label={cancelLabel} variant="secondary" disabled={busy} onPress={onCancel} />
+      </View>
+    </View>
   );
 }
 

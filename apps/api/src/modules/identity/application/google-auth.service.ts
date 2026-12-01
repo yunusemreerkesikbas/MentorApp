@@ -19,24 +19,20 @@ import {
   GOOGLE_OAUTH_STATE_TTL_MS,
   UserStatus,
 } from "../domain/identity.constants";
+import type { GoogleOAuthProfile } from "../domain/google-oauth";
 import { AuthAccountRepository } from "../infrastructure/auth-account.repository";
 import { UsersRepository, type UserRow } from "../infrastructure/users.repository";
 import { TokenService } from "./token.service";
 import { GoogleLinkingService } from "./google-linking.service";
 import { assertSignupAdmission } from "./signup-admission";
 import { SignupInvitationRepository } from "../infrastructure/signup-invitation.repository";
-import { signGoogleOAuthState, verifyGoogleOAuthState, type GoogleOAuthState, type GoogleLinkState } from "./google-oauth-state";
+import { signGoogleOAuthState, verifyGoogleOAuthState, type GoogleOAuthState, type GoogleLinkState, type GoogleSignInState } from "./google-oauth-state";
 export { signGoogleOAuthState, verifyGoogleOAuthState, type GoogleOAuthState } from "./google-oauth-state";
-
-export interface GoogleOAuthProfile {
-  sub: string;
-  email: string;
-  emailVerified: boolean;
-  displayName: string;
-}
+export type { GoogleOAuthProfile } from "../domain/google-oauth";
 
 export interface GoogleOAuthStatus {
   enabled: boolean;
+  mobileEnabled: boolean;
   flagEnabled: boolean;
   configured: boolean;
 }
@@ -63,9 +59,10 @@ export class GoogleAuthService {
     kvkkAccepted: boolean;
     termsAccepted: boolean;
     ageEligibilityConfirmed: boolean;
-  }): Promise<{ state: GoogleOAuthState; cookieValue: string; url: string }> {
+    mobileAttemptId?: string;
+  }): Promise<{ state: GoogleSignInState; cookieValue: string; url: string }> {
     await this.assertEnabled();
-    const state: GoogleOAuthState = {
+    const state: GoogleSignInState = {
       nonce: randomBytes(32).toString("base64url"),
       mode: input.mode,
       locale: input.locale,
@@ -73,12 +70,13 @@ export class GoogleAuthService {
       kvkkAccepted: input.kvkkAccepted,
       termsAccepted: input.termsAccepted,
       ageEligibilityConfirmed: input.ageEligibilityConfirmed,
+      mobileAttemptId: input.mobileAttemptId,
       expiresAt: Date.now() + GOOGLE_OAUTH_STATE_TTL_MS,
     };
     return this.createLinkStartFor(state);
   }
 
-  async createLinkStartFor(state: GoogleOAuthState): Promise<{ state: GoogleOAuthState; cookieValue: string; url: string }> {
+  async createLinkStartFor<T extends GoogleOAuthState>(state: T): Promise<{ state: T; cookieValue: string; url: string }> {
     await this.assertEnabled();
     const client = this.client();
     return {
@@ -96,7 +94,8 @@ export class GoogleAuthService {
   async status(): Promise<GoogleOAuthStatus> {
     const flagEnabled = await this.configRegistry.get(FeatureFlag.GOOGLE_OAUTH_ENABLED);
     const configured = this.hasCredentials();
-    return { enabled: flagEnabled && configured, flagEnabled, configured };
+    const enabled = flagEnabled && configured;
+    return { enabled, mobileEnabled: enabled, flagEnabled, configured };
   }
 
   verifyState(cookieValue: string | undefined, stateNonce: string): GoogleOAuthState {
@@ -108,15 +107,23 @@ export class GoogleAuthService {
   }
 
   async callback(code: string, state: GoogleOAuthState): Promise<AuthResult> {
-    await this.assertEnabled();
-    if (state.mode === "link") {
+    if (state.mode === "link" || state.mobileAttemptId) {
       throw new DomainError(ErrorCode.AUTH_GOOGLE_STATE_INVALID, HttpStatus.BAD_REQUEST);
     }
+    return this.authenticate(await this.verifiedProfile(code), state);
+  }
+
+  async verifiedProfile(code: string): Promise<GoogleOAuthProfile> {
+    await this.assertEnabled();
     const profile = await this.exchangeCode(code);
     if (!profile.emailVerified) {
       throw new DomainError(ErrorCode.AUTH_GOOGLE_EMAIL_UNVERIFIED, HttpStatus.FORBIDDEN);
     }
+    return profile;
+  }
 
+  async authenticate(profile: GoogleOAuthProfile, state: GoogleSignInState): Promise<AuthResult> {
+    await this.assertEnabled();
     const linked = await this.authAccounts.findByProviderSubject(
       AuthProvider.GOOGLE,
       profile.sub,
@@ -250,7 +257,7 @@ export class GoogleAuthService {
     );
   }
 
-  private async assertEnabled(): Promise<void> {
+  async assertEnabled(): Promise<void> {
     if (!(await this.configRegistry.get(FeatureFlag.GOOGLE_OAUTH_ENABLED))) {
       throw new DomainError(
         ErrorCode.AUTH_GOOGLE_UNAVAILABLE,

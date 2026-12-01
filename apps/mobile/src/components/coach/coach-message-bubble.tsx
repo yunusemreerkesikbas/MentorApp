@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { LikeIcon } from "@solar-icons/react-native/linear/like";
 import { DislikeIcon } from "@solar-icons/react-native/linear/dislike";
+import { RestartIcon } from "@solar-icons/react-native/linear/restart";
 import { ApiClientError } from "@mentor/api-client";
 import type { CoachActionStatus, CoachMessageDto } from "@mentor/types";
-import { decideCoachAction, setCoachMessageFeedback } from "../../lib/coach-api.js";
+import { createCommunityCoachPlanTask, decideCoachAction, setCoachMessageFeedback } from "../../lib/coach-api.js";
 import { createPlanTask } from "../../lib/coaching-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
@@ -15,12 +16,19 @@ import { AppText, Button, Chip } from "../ui/index.js";
 export interface CoachMessageBubbleProps {
   message: CoachMessageDto;
   onActionMutated: () => void;
+  /** Only on the newest Puhu reply while nothing is being sent (web `lastCoachId`). */
+  onRegenerate?: () => void;
+  /** Set when the thread came from a community question: its tasks go through the thread. */
+  communityConversationId?: string | null;
 }
 
 export function CoachMessageBubble({
   message,
   onActionMutated,
+  onRegenerate,
+  communityConversationId,
 }: CoachMessageBubbleProps) {
+  const tPuhu = useTranslations("puhu");
   const router = useRouter();
   const t = useTranslations("coach");
   const tDash = useTranslations("dashboard");
@@ -58,10 +66,8 @@ export function CoachMessageBubble({
     setActionBusy(true);
     setActionError(null);
     try {
-      await createPlanTask({
-        title: message.suggestedTask.title,
-        subject: message.suggestedTask.subject,
-      });
+      const task = { title: message.suggestedTask.title, subject: message.suggestedTask.subject };
+      await (communityConversationId ? createCommunityCoachPlanTask(communityConversationId, task) : createPlanTask(task));
       setSuggestedAdded(true);
       haptics.success();
       onActionMutated();
@@ -277,6 +283,16 @@ export function CoachMessageBubble({
             {t("helpful_no")}
           </AppText>
         </Pressable>
+        {onRegenerate ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tPuhu("regenerate")}
+            style={{ minWidth: touchTargets.min, minHeight: touchTargets.min, alignItems: "center", justifyContent: "center" }}
+            onPress={onRegenerate}
+          >
+            <RestartIcon size={18} color={palette.muted} />
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );

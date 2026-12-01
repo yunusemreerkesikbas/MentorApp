@@ -29,6 +29,7 @@ function setup(authResult = result, nodeEnv = "test") {
     { get: vi.fn(() => nodeEnv) } as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   return { auth, controller, response };
 }
@@ -144,8 +145,9 @@ describe("Google callback error redirects", () => {
       { get: vi.fn(() => "https://app.test/") } as never,
       { translate: vi.fn(() => "Davet gerekli") } as never,
       {} as never,
+      {} as never,
     );
-    const res = { clearCookie: vi.fn(), redirect: vi.fn() };
+    const res = { clearCookie: vi.fn(), redirect: vi.fn(), set: vi.fn() };
     await controller.googleCallback(
       { state: "s", code: "c" } as never,
       { cookies: { mentor_google_oauth: "x" } } as never,

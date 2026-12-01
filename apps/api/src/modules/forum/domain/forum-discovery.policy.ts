@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type ForumCoachIntent } from "@mentor/types";
+import type { ForumCapabilities, ForumCoachIntent } from "@mentor/types";
 
 export const FORUM_MAX_TAGS = 3;
 
@@ -51,6 +51,20 @@ export function evaluateForumEditPolicy(input: {
   if (input.now.getTime() > deadline.getTime()) return { allowed: false, reason: "EXPIRED", deadline };
   if (input.interactionCount > 0) return { allowed: false, reason: "LOCKED", deadline };
   return { allowed: true, reason: null, deadline };
+}
+
+export function forumContentCapabilities(
+  input: Omit<Parameters<typeof evaluateForumEditPolicy>[0], "interactionCount"> & { interactionCount?: number },
+  canModerate: boolean,
+): ForumCapabilities {
+  const own = input.viewerId === input.authorId;
+  const edit = evaluateForumEditPolicy({ ...input, interactionCount: input.interactionCount ?? 0 });
+  return {
+    canEdit: input.interactionCount !== undefined && edit.allowed,
+    canDelete: own || canModerate,
+    canModerate,
+    editDeadline: own ? edit.deadline.toISOString() : null,
+  };
 }
 
 const feedCursorSchema = z.object({

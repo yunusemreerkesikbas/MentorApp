@@ -10,8 +10,10 @@ import { buildCoachRoundBuckets, extractMentorshipError } from "../../../lib/men
 import { useLocale, useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
 import { useToast } from "../../../providers/toast-provider.js";
-import { AppText, Button, Card, Chip, Skeleton, SlidingTabs, StateView } from "../../ui/index.js";
+import { PanelCard, PanelCardTitle } from "../../panel/primitives.js";
+import { AppText, Card, Chip, Skeleton, SlidingTabs, StateView } from "../../ui/index.js";
 import { CoachAvatar } from "../coach-identity-badges.js";
+import { MentorshipAction } from "../mentorship-action.js";
 
 export type RosterFilterTab = "ACTIVE" | "ENDED";
 
@@ -80,7 +82,7 @@ export function CoachRosterList({
           }}
           style={styles.rowHeader}
         >
-          <CoachAvatar name={row.studentDisplayName} size={42} />
+          <CoachAvatar name={row.studentDisplayName} size={42} muted />
           <View style={{ flex: 1, gap: 2 }}>
             <AppText variant="cardTitle">{row.studentDisplayName}</AppText>
             {row.studentUsername ? (
@@ -151,14 +153,13 @@ export function CoachRosterList({
 
             <View style={styles.rowActions}>
               {row.needsAttention || row.attendedAt ? (
-                <Button
+                <MentorshipAction
                   label={
                     row.needsAttention
                       ? t("mark_attended_cta")
                       : t("unmark_attended_cta")
                   }
-                  variant="secondary"
-                  loading={
+                  busy={
                     attentionMutation.isPending &&
                     attentionMutation.variables?.studentId === row.studentId
                   }
@@ -168,10 +169,9 @@ export function CoachRosterList({
                       attended: row.needsAttention,
                     })
                   }
-                  style={{ flex: 1 }}
                 />
               ) : null}
-              <Button
+              <MentorshipAction
                 label={t("open_report_cta")}
                 onPress={() => {
                   void haptics.selection();
@@ -180,7 +180,6 @@ export function CoachRosterList({
                     params: { studentId: row.studentId },
                   });
                 }}
-                style={{ flex: 1 }}
               />
             </View>
           </>
@@ -190,7 +189,8 @@ export function CoachRosterList({
   };
 
   return (
-    <View style={{ gap: space.md }}>
+    <PanelCard style={{ gap: space.md }}>
+      <PanelCardTitle>{t("title")}</PanelCardTitle>
       <SlidingTabs
         items={[
           { id: "ACTIVE", label: t("tab_active") },
@@ -237,7 +237,7 @@ export function CoachRosterList({
           ))}
         </View>
       )}
-    </View>
+    </PanelCard>
   );
 }
 
@@ -246,6 +246,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+    minHeight: 44,
   },
   flagRow: {
     flexDirection: "row",

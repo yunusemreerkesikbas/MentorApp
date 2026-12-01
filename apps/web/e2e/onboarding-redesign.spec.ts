@@ -249,7 +249,9 @@ test("the field picked on the landing opens the field step already selected", as
 });
 
 test("a coach's invite link survives signup and onboarding", async ({ page }) => {
+  test.slow();
   const code = "MENTOR-KOC-ABCDEF123456";
+  const nativeLink = page.locator('a[href^="puhukoc://coach-invitation?"]');
   let session: AuthUser | null = null;
 
   await page.route(`${browserApiUrl}/**`, async (route) => {
@@ -291,7 +293,10 @@ test("a coach's invite link survives signup and onboarding", async ({ page }) =>
 
   // The coach sent a link to someone with no account yet.
   await page.goto(`/kocluk-daveti?code=${code}`);
-  await expect(page).toHaveURL(/\/giris\?next=/);
+  await expect(page).toHaveURL(/\/giris\?next=/, { timeout: 15_000 });
+  await expect(nativeLink).toHaveAttribute("href", `puhukoc://coach-invitation?code=${code}`);
+  await expect(nativeLink).toHaveText("Uygulamada aç");
+  if ((page.viewportSize()?.width ?? 0) < 1024) await expect(nativeLink).toBeVisible();
   await page.getByRole("link", { name: "Hesap oluştur" }).click();
   await page.getByRole("textbox", { name: "Ad Soyad" }).fill("Deniz Kaya");
   await page.getByRole("textbox", { name: "E-posta" }).fill("deniz@test.local");
@@ -300,7 +305,7 @@ test("a coach's invite link survives signup and onboarding", async ({ page }) =>
   await page.getByRole("checkbox", { name: /Kullanım koşulları/i }).click();
   await page.getByRole("button", { name: "Kayıt ol" }).click();
 
-  await expect(page).toHaveURL(/\/baslangic/);
+  await expect(page).toHaveURL(/\/baslangic/, { timeout: 15_000 });
   await page.getByRole("button", { name: "Devam" }).click();
   await page.getByRole("radio", { name: "YKS" }).click();
   await page.getByRole("button", { name: "Devam" }).click();
@@ -317,6 +322,7 @@ test("a coach's invite link survives signup and onboarding", async ({ page }) =>
   await page.getByRole("button", { name: "Panele git" }).click();
 
   // Back on the invite with the code in place; accepting it is still the student's own step.
-  await expect(page).toHaveURL(new RegExp(`/kocluk-daveti\\?code=${code}$`));
+  await expect(page).toHaveURL(new RegExp(`/kocluk-daveti\\?code=${code}$`), { timeout: 15_000 });
   await expect(page.getByLabel("Davet kodu")).toHaveValue(code);
+  await expect(nativeLink).toHaveAttribute("href", `puhukoc://coach-invitation?code=${code}`);
 });

@@ -17,7 +17,7 @@ export class ForumQuestionPageService {
     private readonly config: ConfigRegistryService) {}
 
   async getQuestion(actor: ThreadActor, questionId: string): Promise<QuestionDetail> {
-    if (!(await this.config.get("ads.placement.community_question_end.enabled"))) return this.qa.getQuestion(actor.id, questionId);
+    if (!(await this.config.get("ads.placement.community_question_end.enabled"))) return this.qa.getQuestion(actor.id, questionId, actor.roles);
     return (await this.read(actor, questionId)).detail;
   }
 
@@ -31,7 +31,7 @@ export class ForumQuestionPageService {
 
   private async read(actor: ThreadActor, questionId: string) {
     const [detail, published, feed] = await Promise.all([
-      this.qa.getQuestion(actor.id, questionId),
+      this.qa.getQuestion(actor.id, questionId, actor.roles),
       this.published.getQuestion(questionId).catch(() => null),
       this.discovery.getFeed(actor, forumFeedQuerySchema.parse({ scope: "relevant", sort: "recent", unanswered: "true", limit: 4 }))
         .catch(() => null),

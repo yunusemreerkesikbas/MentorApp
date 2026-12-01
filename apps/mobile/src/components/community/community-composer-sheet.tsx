@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ApiClientError } from "@mentor/api-client";
-import type { ForumTagView, ZoneView } from "@mentor/types";
+import type { ZoneView } from "@mentor/types";
 import { forumPollInputSchema } from "@mentor/validation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { listForumTags, postZoneThread } from "../../lib/forum-api.js";
+import { useQueryClient } from "@tanstack/react-query";
+import { postZoneThread } from "../../lib/forum-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { FormSheet } from "../panel/primitives.js";
 import { AppText, Button, Chip, TextField } from "../ui/index.js";
 import { AttachButton, AttachmentStrip, useForumAttachments } from "./attachment-picker.js";
+import { CommunityComposerTags } from "./community-composer-tags.js";
+import { useCommunityCopy } from "./community-copy.js";
 
 export type ComposerMode = "CHAT" | "QA";
 
@@ -39,6 +41,7 @@ export function CommunityComposerSheet({
   const queryClient = useQueryClient();
   const { palette, radii } = useThemeTokens();
   const t = useTranslations("community");
+  const copy = useCommunityCopy();
   const tCommon = useTranslations("common");
 
   const [mode, setMode] = useState<ComposerMode>(initialMode);
@@ -52,12 +55,6 @@ export function CommunityComposerSheet({
   const [submitting, setSubmitting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const picker = useForumAttachments();
-
-  const tagsQuery = useQuery({
-    queryKey: ["forum", "tags"],
-    queryFn: listForumTags,
-    enabled: visible,
-  });
 
   const eligibleZones = useMemo(
     () => zones.filter((z) => z.myStatus === "ACTIVE" && z.type === mode),
@@ -88,11 +85,11 @@ export function CommunityComposerSheet({
     );
   }, [eligibleZones, initialZoneId, visible]);
 
-  function toggleTag(tag: ForumTagView) {
+  function toggleTag(tagId: string) {
     setSelectedTagIds((prev) => {
-      if (prev.includes(tag.id)) return prev.filter((id) => id !== tag.id);
+      if (prev.includes(tagId)) return prev.filter((id) => id !== tagId);
       if (prev.length >= 3) return prev;
-      return [...prev, tag.id];
+      return [...prev, tagId];
     });
   }
 
@@ -166,7 +163,7 @@ export function CommunityComposerSheet({
   return (
     <FormSheet
       visible={visible}
-      title={mode === "QA" ? t("new_question_title") : t("new_thread_title")}
+      title={mode === "QA" ? t("hub_ask") : t("new_thread_title")}
       closeLabel={tCommon("close")}
       closeDisabled={submitting}
       onClose={onClose}
@@ -178,7 +175,7 @@ export function CommunityComposerSheet({
             </AppText>
           ) : null}
           <Button
-            label={submitting ? t("composer_posting") : t("post_thread_cta")}
+            label={submitting ? t("composer_posting") : mode === "QA" ? copy("question_submit") : t("post_thread_cta")}
             onPress={() => void handleSubmit()}
             disabled={!canSubmit}
             loading={submitting}
@@ -201,8 +198,8 @@ export function CommunityComposerSheet({
       </View>
 
       <View style={styles.section}>
-        <AppText variant="caption" tone="secondary">
-          {t("composer_zone_label")}
+        <AppText variant="cardTitle" accessibilityRole="header">
+          {mode === "QA" ? copy("question_audience") : t("composer_zone_label")}
         </AppText>
         {eligibleZones.length === 0 ? (
           <AppText variant="caption" tone="muted">
@@ -233,8 +230,8 @@ export function CommunityComposerSheet({
       ) : null}
 
       <TextField
-        label={t("thread_body_label")}
-        placeholder={t("thread_body_placeholder")}
+        label={mode === "QA" ? copy("question_content_label") : t("thread_body_label")}
+        placeholder={mode === "QA" ? undefined : copy("composer_prompt")}
         value={body}
         onChangeText={setBody}
         multiline
@@ -242,6 +239,9 @@ export function CommunityComposerSheet({
         style={styles.bodyInput}
         maxLength={4000}
       />
+      {mode === "QA" ? <AppText variant="caption" tone="secondary" tabularNums style={{ alignSelf: "flex-end" }}>
+        {`${body.length}/4000`}
+      </AppText> : null}
 
       {pollOpen ? null : (
         <View style={styles.attachRow}>
@@ -250,23 +250,8 @@ export function CommunityComposerSheet({
         </View>
       )}
 
-      {tagsQuery.data && tagsQuery.data.length > 0 ? (
-        <View style={styles.section}>
-          <AppText variant="caption" tone="secondary">
-            {t("composer_tags_label")}
-          </AppText>
-          <View style={styles.rowWrap}>
-            {tagsQuery.data.slice(0, 12).map((tag) => (
-              <Chip
-                key={tag.id}
-                label={`#${tag.name}`}
-                selected={selectedTagIds.includes(tag.id)}
-                onPress={() => toggleTag(tag)}
-              />
-            ))}
-          </View>
-        </View>
-      ) : null}
+      {visible ? <CommunityComposerTags key={mode} selected={selectedTagIds} onToggle={toggleTag}
+        allowSuggestion={mode === "QA"} disabled={submitting} /> : null}
 
       <View style={styles.section}>
         <View style={styles.pollHeader}>

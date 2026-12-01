@@ -61,6 +61,11 @@
 
 ## 4. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-11-30 — APP-142 Android Community visual parity.** Discovery starts with the phone web's blue Puhu note,
+  full-width share action, question link and compact discussion card. Use the Community tabs to reach rooms, study tables and league.
+  The league heading follows the selected period. Member identity puts exam information and follow counts together before the follow action.
+  See the mobile Community tab, member route and `apps/mobile/src/components/community/`.
+
 - **2026-11-21 — Phase 1 Mobile Community Web-Parity & Android QA (`apps/mobile`):** Upgraded the 5-tab `Topluluk` hub (`(tabs)/community.tsx`: `Keşfet`, `Akış`, `Odalar`, `Masalar`, `Lig`) and added public member profiles (`(app)/community-member.tsx`: follow/unfollow, streak, XP/level medallion, effort badges, achievements/posts tabs, zero exam nets). Polished `study-rooms-view.tsx` (`ConfirmDialog` leave/close, `Share.share` invite code, `study-session.tsx` `roomId` passthrough) and `leaderboard-view.tsx` (`formatLeagueResetParts` Istanbul reset countdown, positive behavior badges, `Bugün` / `Bu Hafta` / `Tüm Zamanlar` windows). Verified live on `Puhu_Pixel` (`411 dp TR Light` and `360 dp EN Dark`). Gotcha: `/v1/coaching/public/pulse` only exposes `studiedLast24h`; Hub live presence (`focusingNow`) reads `/v1/coaching/today` (`fetchFocusingNow`).
 - **2026-11-09 — Phase 2.4 Mobile Study Tables, Forum & Effort League (`apps/mobile` & `@mentor/core`):** Extracted `classifyStudyRoomJoinErrorCode`, `normalizeStudyRoomCode`, `STUDY_ROOM_THEMES`, and `STUDY_ROOM_CAPACITIES` into `@mentor/core` (`packages/core/src/community.ts`). Built `apps/mobile/src/lib/community-api.ts` and the 3-tab mobile Community experience (`apps/mobile/src/app/(app)/(tabs)/community.tsx` + `src/components/community/{study-rooms-view,forum-zones-view,leaderboard-view}.tsx`) supporting `MASA-XXXXXX` study table join/create/seat status + session launch, Forum zone threads/comments/positive-only reactions, and the effort-only XP Weekly League (`weekly`/`today`/`all_time`).
 - **2026-11-04 — Energetic Puhu Voice for Levels & Achievements (`APP-136`):** Updated all 12 level names (`Civciv` → `Efsane`), 12 achievement titles/celebrations (`İlk Seans Tamam!`, etc.), and 4 community badges to the energetic Duolingo-like Puhu register.

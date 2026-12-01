@@ -18,30 +18,36 @@ function initialsOf(name: string): string {
 export function CoachAvatar({
   name,
   size = 48,
+  muted = false,
 }: {
   name: string;
   size?: number;
+  muted?: boolean;
 }) {
   const { palette } = useThemeTokens();
   return (
     <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
       style={[
         styles.avatar,
         {
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: palette.coachAccent,
+          backgroundColor: muted ? palette.coachAccentSoft : palette.coachAccent,
           borderColor: palette.coachAccentSoft,
         },
       ]}
     >
       <AppText
         style={{
-          color: palette.bg,
+          color: muted ? palette.playSelectedInk : palette.bg,
+          includeFontPadding: false,
           fontSize: Math.max(13, Math.round(size * 0.36)),
           fontWeight: "900",
         }}
+        maxFontSizeMultiplier={1}
       >
         {initialsOf(name)}
       </AppText>

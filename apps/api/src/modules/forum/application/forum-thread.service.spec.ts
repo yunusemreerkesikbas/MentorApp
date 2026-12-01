@@ -141,6 +141,7 @@ describe("ForumThreadService", () => {
   const svc = (
     zoneRepo: ReturnType<typeof makeZoneRepo>,
     pollService = makePollService(),
+    discovery?: object,
   ) => {
     postRepo = makePostRepo();
     mentions = makeMentionService();
@@ -158,7 +159,7 @@ describe("ForumThreadService", () => {
       mentions as never,
       usersService as never,
       follow as never,
-      undefined,
+      discovery as never,
       undefined,
       pollService as never,
     );
@@ -545,6 +546,20 @@ describe("ForumThreadService", () => {
     expect(detail.comment.id).toBe("p1");
     expect(detail.replies).toHaveLength(1);
     expect(detail.replies[0]!.id).toBe("r1");
+  });
+
+  it("computes focused comment edit permissions against one batched interaction lookup", async () => {
+    const createdAt = new Date();
+    const discovery = { postInteractionCounts: vi.fn().mockResolvedValue(new Map([["p1", 1], ["r1", 0]])) };
+    const service = svc(makeZoneRepo(), makePollService(), discovery);
+    const parent = { id: "p1", threadId: "t1", parentPostId: null, authorId: "u1", authorName: "u1", body: "yorum", isAccepted: false, createdAt };
+    postRepo.findById.mockResolvedValue(parent);
+    postRepo.listReplies.mockResolvedValue([{ ...parent, id: "r1", parentPostId: "p1" }]);
+    const detail = await service.getCommentDetail("u1", "p1");
+    expect(detail.comment.capabilities).toMatchObject({ canEdit: false, canDelete: true, canModerate: false });
+    expect(detail.replies[0]?.capabilities?.canEdit).toBe(true);
+    expect(discovery.postInteractionCounts).toHaveBeenCalledOnce();
+    expect(discovery.postInteractionCounts).toHaveBeenCalledWith(["p1", "r1"]);
   });
 
   it("createAttachmentUploadUrl mints a key and records it pending (orphan-cleanup)", async () => {

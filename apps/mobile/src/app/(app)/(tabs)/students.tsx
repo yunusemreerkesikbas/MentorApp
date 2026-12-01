@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { CoachCohortBriefCard } from "../../../components/mentorship/coach/coach-cohort-brief-card.js";
 import { CoachFollowupInboxCard } from "../../../components/mentorship/coach/coach-followup-inbox-card.js";
 import { CoachInviteSeatsCard } from "../../../components/mentorship/coach/coach-invite-seats-card.js";
+import { CoachRosterRail } from "../../../components/mentorship/coach/coach-roster-rail.js";
+import { CoachRoundCard } from "../../../components/mentorship/coach/coach-round-card.js";
 import {
   CoachRosterList,
   type RosterFilterTab,
 } from "../../../components/mentorship/coach/coach-roster-list.js";
-import { AppText, Skeleton, StateView } from "../../../components/ui/index.js";
+import { Skeleton, StateView } from "../../../components/ui/index.js";
 import { tabBarClearance } from "../../../lib/layout.js";
 import {
   fetchCoachRegistrationState,
@@ -22,12 +24,13 @@ import { useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
 
 export default function CoachStudentsScreen() {
-  const t = useTranslations("students");
   const tCommon = useTranslations("common");
   const insets = useSafeAreaInsets();
   const { palette, space } = useThemeTokens();
   const [tab, setTab] = useState<RosterFilterTab>("ACTIVE");
   const [inboxTick, setInboxTick] = useState(0);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const rosterOffset = useRef(0);
 
   const overviewQuery = useQuery({
     queryKey: ["mentorship-overview"],
@@ -55,7 +58,7 @@ export default function CoachStudentsScreen() {
     queryFn: fetchCohortBrief,
   });
 
-  const isLoading = overviewQuery.isLoading && activeQuery.isLoading;
+  const isLoading = activeQuery.isLoading;
   const isRefreshing =
     overviewQuery.isRefetching ||
     activeQuery.isRefetching ||
@@ -73,15 +76,24 @@ export default function CoachStudentsScreen() {
   };
 
   const activeRows = activeQuery.data ?? [];
+  const hasActiveStudents = activeRows.some((row) => row.metrics !== null);
+  const invitation = (
+    <CoachInviteSeatsCard
+      overview={overviewQuery.data ?? null}
+      registrationState={regStateQuery.data ?? null}
+      inline={!hasActiveStudents}
+    />
+  );
 
   return (
     <ScrollView
+      ref={scroll}
       style={{ flex: 1, backgroundColor: palette.bg }}
       contentContainerStyle={{
         paddingTop: space.lg,
         paddingHorizontal: space.lg,
         paddingBottom: tabBarClearance(insets.bottom),
-        gap: space.md,
+        gap: space.lg,
       }}
       refreshControl={
         <RefreshControl
@@ -91,19 +103,9 @@ export default function CoachStudentsScreen() {
         />
       }
     >
-      <View style={{ gap: 4 }}>
-        <AppText variant="caption" tone="coach">
-          {t("badge")}
-        </AppText>
-        <AppText variant="title">{t("title")}</AppText>
-        <AppText variant="body" tone="secondary">
-          {t("subtitle")}
-        </AppText>
-      </View>
-
       {isLoading ? (
         <View style={{ gap: space.sm }}>
-          <Skeleton height={120} />
+          <Skeleton height={260} />
           <Skeleton height={180} />
         </View>
       ) : activeQuery.isError ? (
@@ -116,23 +118,28 @@ export default function CoachStudentsScreen() {
         />
       ) : (
         <>
-          <CoachInviteSeatsCard
-            overview={overviewQuery.data ?? null}
-            registrationState={regStateQuery.data ?? null}
+          <CoachRoundCard
+            activeRows={activeRows}
+            onAllStudents={() => scroll.current?.scrollTo({ y: rosterOffset.current, animated: false })}
+            invitation={invitation}
           />
           <CoachFollowupInboxCard reloadSignal={inboxTick} />
+          <View onLayout={(event) => { rosterOffset.current = event.nativeEvent.layout.y; }}>
+            <CoachRosterList
+              tab={tab}
+              onTabChange={setTab}
+              activeRows={activeRows}
+              endedRows={endedQuery.data ?? []}
+              endedLoading={endedQuery.isLoading}
+              endedError={endedQuery.isError}
+              onRetryEnded={() => void endedQuery.refetch()}
+            />
+          </View>
+          {hasActiveStudents ? invitation : null}
+          <CoachRosterRail />
           <CoachCohortBriefCard
             cohortBrief={cohortBriefQuery.data ?? null}
-            hasActiveStudents={activeRows.length > 0}
-          />
-          <CoachRosterList
-            tab={tab}
-            onTabChange={setTab}
-            activeRows={activeRows}
-            endedRows={endedQuery.data ?? []}
-            endedLoading={endedQuery.isLoading}
-            endedError={endedQuery.isError}
-            onRetryEnded={() => void endedQuery.refetch()}
+            hasActiveStudents={hasActiveStudents}
           />
         </>
       )}

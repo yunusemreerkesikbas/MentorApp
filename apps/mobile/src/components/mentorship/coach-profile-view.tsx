@@ -3,14 +3,13 @@ import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MENTORSHIP_DATA_SCOPE, type MentorshipClaimId } from "@mentor/types";
+import type { MentorshipClaimId } from "@mentor/types";
 import { MENTORSHIP_BIO_MAX, MENTORSHIP_HEADLINE_MAX } from "@mentor/validation";
 import { formatDisplayDate } from "../../lib/display-date.js";
 import { haptics } from "../../lib/haptics.js";
 import { tabBarClearance } from "../../lib/layout.js";
 import {
   fetchCoachRegistrationState,
-  fetchMentorshipOverview,
   updateCoachProfile,
 } from "../../lib/mentorship-api.js";
 import { extractMentorshipError } from "../../lib/mentorship-view.js";
@@ -19,10 +18,13 @@ import { useThemeTokens } from "../../providers/theme-provider.js";
 import { PanelCard, PanelCardTitle } from "../panel/primitives.js";
 import { AppText, Button, Chip, Skeleton, StateView, TextField } from "../ui/index.js";
 import { CoachClaimsView } from "./coach-identity-badges.js";
+import { MentorshipAction, MentorshipActions } from "./mentorship-action.js";
+import { useMentorshipParityTranslations } from "./mentorship-parity-copy.js";
 
 export function CoachProfileView() {
   const t = useTranslations("students");
   const tCommon = useTranslations("common");
+  const copy = useMentorshipParityTranslations();
   const { locale } = useLocale();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -32,12 +34,6 @@ export function CoachProfileView() {
   const regQuery = useQuery({
     queryKey: ["mentorship-registration-state"],
     queryFn: fetchCoachRegistrationState,
-  });
-
-  const overviewQuery = useQuery({
-    queryKey: ["mentorship-overview"],
-    queryFn: fetchMentorshipOverview,
-    retry: false,
   });
 
   const [editing, setEditing] = useState(false);
@@ -104,8 +100,6 @@ export function CoachProfileView() {
       )
     : [];
 
-  const dataScope = overviewQuery.data?.dataScope ?? MENTORSHIP_DATA_SCOPE;
-
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: palette.bg }}
@@ -118,22 +112,16 @@ export function CoachProfileView() {
       }}
       refreshControl={
         <RefreshControl
-          refreshing={regQuery.isRefetching || overviewQuery.isRefetching}
-          onRefresh={() => {
-            void regQuery.refetch();
-            void overviewQuery.refetch();
-          }}
+          refreshing={regQuery.isRefetching}
+          onRefresh={() => void regQuery.refetch()}
           tintColor={palette.coachAccent}
         />
       }
     >
       <View style={{ gap: 4 }}>
-        <AppText variant="caption" tone="coach">
-          {t("badge")}
-        </AppText>
-        <AppText variant="title">{t("profile_title")}</AppText>
+        <AppText accessibilityRole="header" variant="title">{copy("application_title")}</AppText>
         <AppText variant="body" tone="secondary">
-          {t("profile_subtitle")}
+          {copy("profile_subtitle")}
         </AppText>
       </View>
 
@@ -154,7 +142,7 @@ export function CoachProfileView() {
             {t("coach_profile_missing")}
           </AppText>
           <Button
-            label={t("become_coach_cta")}
+            label={copy("registration_submit")}
             onPress={() => router.push("/(app)/coach-application" as never)}
           />
         </PanelCard>
@@ -188,37 +176,30 @@ export function CoachProfileView() {
               {errorMsg}
             </AppText>
           ) : null}
-          <View style={styles.editActions}>
+          <MentorshipActions>
             <Button
-              label={t("cancel_preview_cta")}
-              variant="secondary"
-              disabled={updateMutation.isPending}
-              onPress={() => setEditing(false)}
-              style={styles.editActionBtn}
-            />
-            <Button
-              label={t("profile_save_cta")}
+              label={copy("profile_edit_save")}
               disabled={!headlineDraft.trim() || !bioDraft.trim()}
               loading={updateMutation.isPending}
               onPress={() => updateMutation.mutate()}
-              style={styles.editActionBtn}
             />
-          </View>
+            <MentorshipAction label={copy("confirm_cancel")} tone="quiet" disabled={updateMutation.isPending} onPress={() => setEditing(false)} />
+          </MentorshipActions>
         </PanelCard>
       ) : (
         <PanelCard style={{ gap: space.sm }}>
           <View style={styles.statusRow}>
             <View style={{ flex: 1 }}>
-              <AppText variant="sectionHeading">{registration.headline}</AppText>
+              <AppText variant="cardTitle">{registration.headline}</AppText>
             </View>
             <Chip
-              label={t(`coach_status_${registration.status}` as "coach_status_ACTIVE")}
-              tone={registration.status === "ACTIVE" ? "coach" : "warning"}
+              label={copy(`coach_status_${registration.status}`)}
+              tone={registration.status === "ACTIVE" ? "default" : "warning"}
             />
           </View>
 
           <AppText variant="body" tone="secondary">
-            {t(`coach_status_${registration.status}_body` as "coach_status_ACTIVE_body")}
+            {copy(`coach_status_${registration.status}_body`)}
           </AppText>
 
           {registration.status === "ACTIVE" ? (
@@ -249,26 +230,13 @@ export function CoachProfileView() {
           ) : null}
 
           {registration.status === "ACTIVE" ? (
-            <Button
-              label={t("profile_edit_cta")}
-              variant="secondary"
-              onPress={startEdit}
-            />
+            <MentorshipActions>
+              <Button label={copy("application_open_panel")} onPress={() => router.navigate("/(app)/(tabs)/students")} />
+              <Button label={copy("profile_edit")} variant="secondary" onPress={startEdit} />
+            </MentorshipActions>
           ) : null}
         </PanelCard>
       )}
-
-      <PanelCard style={{ gap: space.sm }}>
-        <PanelCardTitle>{t("data_scope_title")}</PanelCardTitle>
-        {dataScope.map((scopeKey) => (
-          <AppText key={scopeKey} variant="body" tone="secondary">
-            • {t(`coach_scope_${scopeKey}` as "coach_scope_ACTIVITY")}
-          </AppText>
-        ))}
-        <AppText variant="caption" tone="coach">
-          {t("coach_scope_never_body")}
-        </AppText>
-      </PanelCard>
     </ScrollView>
   );
 }
@@ -279,15 +247,5 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     justifyContent: "space-between",
     gap: 10,
-  },
-  editActions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginTop: 4,
-  },
-  editActionBtn: {
-    flexGrow: 1,
-    minWidth: 190,
   },
 });

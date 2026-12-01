@@ -36,6 +36,7 @@ context helpers (`withUserContext` / `withServiceContext`).
 | `POST /v1/auth/{signup,login,refresh,logout,verify-email,forgot-password,reset-password}` | Student/coach auth lifecycle (Turnstile + enumeration-safe; supports `X-Client-Platform: mobile`) |
 | `POST /v1/auth/admin/{login,refresh,logout}` | Separate admin session & `mentor_admin_refresh` cookie |
 | `GET /v1/auth/google/{status,start,callback}` | Google OAuth sign-in / sign-up |
+| `POST /v1/auth/google/mobile/{start,redeem}`, `GET /v1/auth/google/mobile/{browser,return}` | App-initiated Google OAuth and one-time browser handoff |
 | `GET\|POST /v1/users/me/auth-accounts/google{,/start}` | Inspect or initiate password-confirmed Google linking |
 | `POST /v1/auth/waitlist` | Join public invite-only pilot waitlist |
 | `GET\|PATCH /v1/users/me` | Profile & onboarding (`displayName`, `username`, `examType` across `KPSS · YKS · LGS · ALES · DGS`, `avatarStorageKey`) |
@@ -48,6 +49,14 @@ context helpers (`withUserContext` / `withServiceContext`).
 ---
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
+
+- **2026-11-28 — Google sign-in on Android (QA-04).** In an installed PuhuKoç build, select **Continue with Google** on sign-in or student sign-up after accepting the required terms. Complete Google in the system browser and tap **Return to PuhuKoç**. The flow uses the existing Google OAuth flag, callback, account linking and admission rules. The browser hands off without a token and the app exchanges its verifier once against a temporary RLS-protected attempt. Install migration `0144_google_mobile_attempts` before serving the new API. Expo Go lacks the registered callback scheme. See `google-mobile-auth.service.ts`, `google-mobile.controller.ts`, and the mobile `google-auth-button.tsx`.
+
+- **2026-11-27 — Android username validation.** Enter an invalid username in the onboarding profile or profile editor to see the rule beside the field, in Turkish or English. Both forms use the existing shared username schema. See `profile-step.tsx` and `profile-edit-sheet.tsx`.
+
+- **2026-11-27 — Revoked Android sessions.** After an account is deleted on web, the next rejected Android request checks the refresh token. If it has been revoked, Android clears the local session and returns to Welcome. The original rejected operation is sent once. See `packages/api-client/src/http.ts` and the mobile auth provider.
+
+- **2026-11-27 — Android keyboard login.** Press the keyboard action in the password field to submit the same validated form as the sign-in button. See `apps/mobile/src/app/(auth)/login.tsx`.
 
 - **2026-11-20. Mobile Settings and auth layout.** Settings presents the student identity, email verification state, and grouped account actions. Open Theme or Language to choose a preference in a native sheet. Login, signup, and password recovery share the phone-sized auth panel and use the existing auth handlers. Puhu looks toward text fields and covers his eyes when the password field has focus. Signup’s consent checkboxes and legal links are still separate touch targets. See `apps/mobile/src/components/{auth,settings}/` and `apps/mobile/src/app/(auth)/`.
 
@@ -76,3 +85,22 @@ context helpers (`withUserContext` / `withServiceContext`).
 - **2026-10-02..15 — Turkey Mobile SMS OTP (`Netgsm`) & Phone-Optional Rollout Switches (`APP-114`):** Shipped `/v1/users/me/phone/*` OTP challenges, HMAC phone fingerprints, and independent requirement switches.
 - **2026-09-05..23 — Session-Bound JWT (`sid`), Separate Admin Refresh Cookie & Google Account Linking (`0102`):** Hardened server-side sessions, isolated `/v1/auth/admin/*` cookies, and shipped password-confirmed Google OAuth linking.
 - **2026-07-15..25 — W1 Foundation, Follow Graph & Full KVKK Erasure (`0006–0008`, `APP-022`, `WP-K`):** Built JWT + argon2 auth, RLS helpers, one-way follow graph, and cross-module KVKK anonymization.
+
+- **2026-11-29 — APP-142 native auth email links.** Open `/sifre-sifirla` from the reset email to enter a new password, or open
+  `/eposta-dogrula` to verify the email and refresh the verification badge in Settings. Both mobile screens accept signed-in
+  and signed-out entry. The API enforces expiry, single use, and session revocation. Email handoff from the operating system
+  depends on the release App Links and AASA registrations for the two Turkish paths. See `apps/mobile/src/app/+native-intent.tsx`,
+  `apps/mobile/src/app/(auth)/{reset-password,verify-email,_layout}.tsx`, and `apps/mobile/src/lib/auth-link.ts`.
+
+- **2026-11-30 — APP-142 Android auth sheets.** Sign-in and registration use the web-style field spacing, Puhu rim art,
+  and a circular Google action where native Google is enabled. Use the eye button to reveal or hide the password.
+  On signup, select the required KVKK and terms checkboxes beside the legal links and use the footer to switch roles.
+  Recovery and email-link screens share the compact sheet with a back button. With `signupWaitlist` on, registration
+  opens an illustrated sheet and sends the selected role and current locale with the email. Waitlist submission in an
+  environment with Turnstile still requires a challenge token. See `apps/mobile/src/app/(auth)/*` and
+  `apps/mobile/src/components/auth/*`.
+
+- **2026-11-30 — APP-142 Android settings and profile parity.** Student and coach Settings use the phone web's identity hierarchy,
+  framed avatar, email status and grouped cards. The Premium student mark and coach data-scope notice follow their role.
+  Use the pencil to edit a profile, Appearance to choose a theme, and the account exam row to choose the exam and KPSS level.
+  Account deletion uses a separate confirmation sheet. See the mobile Settings route and `apps/mobile/src/components/settings/`.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { VisionDto, ZoneView } from "@mentor/types";
-import { changeBoardItem, goalFields, openBoard, shareRooms } from "./vision-board-view.ts";
+import { changeBoardItem, goalFields, openBoard, shareRooms, visionNoteRequest } from "./vision-board-view.ts";
 import { applyTemplate } from "@mentor/core/board-templates";
 
 const goal: VisionDto = { goalTitle: "My goal", targetCityCode: "42", targetCity: null,
@@ -32,5 +32,15 @@ describe("mobile goal and collage", () => {
       { type: "ANNOUNCEMENT", myStatus: "ACTIVE", canModerate: true },
       { type: "ANNOUNCEMENT", myStatus: "ACTIVE" }, { type: "CHAT", myStatus: "NONE" }] as ZoneView[];
     assert.deepEqual(shareRooms(zones), [zones[0], zones[2]]);
+  });
+});
+
+describe("Puhu goal note", () => {
+  it("asks Puhu once, only for an entitled goal without a note", () => {
+    assert.equal(visionNoteRequest(null, true, false), false);
+    assert.equal(visionNoteRequest(goal, false, false), false);
+    assert.equal(visionNoteRequest({ ...goal, aiNote: "Hazır" }, true, false), false);
+    assert.equal(visionNoteRequest(goal, true, true), false);
+    assert.equal(visionNoteRequest(goal, true, false), true);
   });
 });

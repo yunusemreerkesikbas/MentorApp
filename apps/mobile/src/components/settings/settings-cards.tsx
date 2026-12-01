@@ -3,6 +3,11 @@ import { Linking, Pressable, Share, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useQuery } from "@tanstack/react-query";
+import { CheckCircleIcon } from "@solar-icons/react-native/bold/check-circle";
+import { EyeClosedIcon } from "@solar-icons/react-native/bold/eye-closed";
+import { IPhoneIcon } from "@solar-icons/react-native/linear/i-phone";
+import { MoonIcon } from "@solar-icons/react-native/linear/moon";
+import { SunIcon } from "@solar-icons/react-native/linear/sun";
 import Svg, { Path } from "react-native-svg";
 import { ApiClientError, http } from "@mentor/api-client";
 import type { GoogleLinkStatus, MentorshipDataScopeKey } from "@mentor/types";
@@ -13,6 +18,7 @@ import { useThemeTokens } from "../../providers/theme-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
 import { FormSheet } from "../panel/primitives.js";
 import { AppText, SlidingTabs } from "../ui/index.js";
+import { SettingsOptionsSheet } from "./settings-options-sheet.js";
 import { SettingsCard, SettingsRow } from "./settings-row.js";
 
 const SITE_URL = "https://puhukoc.com";
@@ -26,7 +32,7 @@ export function CoachScopeCard() {
   const tStudents = useTranslations("students");
   const tCommon = useTranslations("common");
   const toast = useToast();
-  const { space } = useThemeTokens();
+  const { palette, radii, space } = useThemeTokens();
   const [scope, setScope] = useState<readonly MentorshipDataScopeKey[] | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -54,13 +60,23 @@ export function CoachScopeCard() {
             <AppText variant="body" tone="secondary">{t("coach_scope_subtitle")}</AppText>
             <View style={{ gap: space.xs }}>
               {scope.map((key) => (
-                <AppText key={key} variant="body">• {tStudents(`coach_scope_${key}` as "coach_scope_ACTIVITY")}</AppText>
+                <View key={key} style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
+                  <CheckCircleIcon size={16} color={palette.success} />
+                  <AppText variant="body" style={{ flex: 1 }}>{tStudents(`coach_scope_${key}` as "coach_scope_ACTIVITY")}</AppText>
+                </View>
               ))}
             </View>
-            <AppText variant="sectionHeading">{t("coach_scope_writes_title")}</AppText>
-            <AppText variant="body" tone="secondary">{t("coach_scope_writes")}</AppText>
-            <AppText variant="sectionHeading">{t("coach_scope_never_title")}</AppText>
-            <AppText variant="body" tone="secondary">{tStudents("coach_scope_never_body")}</AppText>
+            <View style={{ backgroundColor: palette.surfaceAlt, borderRadius: radii.inner, padding: space.lg, gap: space.xs }}>
+              <AppText accessibilityRole="header" variant="cardTitle">{t("coach_scope_writes_title")}</AppText>
+              <AppText variant="body" tone="secondary">{t("coach_scope_writes")}</AppText>
+            </View>
+            <View style={{ gap: space.sm, borderTopWidth: 1, borderTopColor: palette.playLine, paddingTop: space.md }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                <EyeClosedIcon size={16} color={palette.secondary} />
+                <AppText accessibilityRole="header" variant="cardTitle" style={{ flex: 1 }}>{t("coach_scope_never_title")}</AppText>
+              </View>
+              <AppText variant="body" tone="secondary">{tStudents("coach_scope_never_body")}</AppText>
+            </View>
           </View>
         </FormSheet>
       ) : null}
@@ -103,13 +119,19 @@ export function GoogleAccountCard() {
 }
 
 const FEEDBACK_URL = process.env.EXPO_PUBLIC_PROFILE_FEEDBACK_URL?.trim() || null;
+const APPEARANCE_OPTIONS = [
+  { id: "light", Icon: SunIcon },
+  { id: "dark", Icon: MoonIcon },
+  { id: "system", Icon: IPhoneIcon },
+] as const;
 
-/** The web's "Uygulama" card: language and theme in-row, recommend, help, feedback. Cookie preferences are web-only. */
+/** Language, appearance, recommend, help and feedback in the web's order. */
 export function AppSupportCard() {
   const t = useTranslations("settings");
   const router = useRouter();
   const { locale, setLocale } = useLocale();
-  const { preference, setThemePreference } = useThemeTokens();
+  const { palette, preference, setThemePreference } = useThemeTokens();
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
 
   return (
     <SettingsCard title={t("support_title")}>
@@ -117,20 +139,20 @@ export function AppSupportCard() {
         <SlidingTabs compact accessibilityLabel={t("support_language")} value={locale} onChange={setLocale}
           items={[{ id: "tr", label: "TR" }, { id: "en", label: "EN" }]} style={{ width: 112 }} />
       )} />
-      <SettingsRow label={t("support_theme")} chevron={false} trailing={(
-        <SlidingTabs compact accessibilityLabel={t("support_theme")} value={preference} onChange={setThemePreference}
-          items={[
-            { id: "light", label: t("support_theme_light") },
-            { id: "dark", label: t("support_theme_dark") },
-            // Mobile keeps "follow the phone" (the web has two); it is the app's default.
-            { id: "system", label: t("support_theme_system") },
-          ]}
-          style={{ width: 192 }} />
-      )} />
+      <SettingsRow label={t("support_theme")} detail={t(`support_theme_${preference}`)} onPress={() => setAppearanceOpen(true)} />
       <SettingsRow label={t("support_recommend")} chevron={false}
         onPress={() => void Share.share({ message: `${t("support_share_text")} ${SITE_URL}` }).catch(() => undefined)} />
       <SettingsRow label={t("support_help")} onPress={() => router.push("/(app)/knowledge" as never)} />
       {FEEDBACK_URL ? <SettingsRow label={t("support_feedback")} onPress={() => openInApp(FEEDBACK_URL)} /> : null}
+      {appearanceOpen ? (
+        <SettingsOptionsSheet title={t("support_theme")} onClose={() => setAppearanceOpen(false)}
+          options={APPEARANCE_OPTIONS.map(({ id: theme, Icon }) => ({
+            label: t(`support_theme_${theme}`),
+            selected: preference === theme,
+            icon: <Icon size={18} color={palette.secondary} />,
+            onPress: () => { setThemePreference(theme); setAppearanceOpen(false); },
+          }))} />
+      ) : null}
     </SettingsCard>
   );
 }
@@ -164,15 +186,15 @@ export function SocialFollowCard() {
 export function LegalLinks() {
   const t = useTranslations("settings");
   const { locale } = useLocale();
-  const { space } = useThemeTokens();
+  const { space, touchTargets } = useThemeTokens();
   return (
-    <View accessibilityRole="summary" accessibilityLabel={t("legal_heading")}
+    <View
       style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: space.md }}>
       {LEGAL_DOCUMENTS.map((doc, index) => (
         <View key={doc} style={{ flexDirection: "row", alignItems: "center" }}>
           {/* 44dp tall touch target per link; the row stays one caption line visually. */}
           <Pressable accessibilityRole="link" onPress={() => openInApp(signupLegalUrl(doc, locale))}
-            style={{ minHeight: 44, justifyContent: "center" }}>
+            style={{ minHeight: touchTargets.min, minWidth: touchTargets.min, alignItems: "center", justifyContent: "center" }}>
             <AppText variant="caption" tone="secondary">{t(`legal_${doc}`)}</AppText>
           </Pressable>
           {index < LEGAL_DOCUMENTS.length - 1 ? (

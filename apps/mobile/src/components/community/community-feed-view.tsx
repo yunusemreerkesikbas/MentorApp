@@ -1,19 +1,23 @@
 import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { ApiClientError } from "@mentor/api-client";
-import type { ForumFeedScope, ForumFeedSort } from "@mentor/types";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { communityFeedQuery, type CommunityFeedContent, type CommunityFeedRank } from "../../lib/community-discovery.js";
 import { feedItemToPostModel, type CommunityPostModel } from "../../lib/community-view.js";
 import { getForumFeed, isForumDisabled } from "../../lib/forum-api.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
+import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
-import { LedgeButton } from "../panel/primitives.js";
-import { AppText, Button, Chip, ScreenLoadingSkeleton, SlidingTabs, StateView } from "../ui/index.js";
+import { useThemeTokens } from "../../providers/theme-provider.js";
+import { PanelCard } from "../panel/primitives.js";
+import { AppText, Button, ScreenLoadingSkeleton, StateView } from "../ui/index.js";
 import type { ComposerMode } from "./community-composer-sheet.js";
+import { CommunityAvatar } from "./community-avatar.js";
+import { useCommunityCopy } from "./community-copy.js";
+import { CommunityFeedFilters } from "./community-feed-filters.js";
+import { CommunityTextLink } from "./community-surface.js";
+import { CommunityTrendRail } from "./community-trends.js";
 import { FeedPostCard } from "./feed-post-card.js";
-
-type FeedSortTab = "featured" | "recent" | "following";
-type ContentFilter = "all" | "posts" | "questions" | "waiting";
 
 export function CommunityFeedView({
   selectedTag,
@@ -33,28 +37,13 @@ export function CommunityFeedView({
   onOpenMember: (username: string) => void;
 }) {
   const { availability } = useAppAvailability();
+  const { user } = useAuth();
+  const { space, touchTargets } = useThemeTokens();
   const t = useTranslations("community");
-  const [sortTab, setSortTab] = useState<FeedSortTab>("featured");
-  const [contentFilter, setContentFilter] = useState<ContentFilter>("all");
-
-  const queryParams = useMemo(() => {
-    const scope: ForumFeedScope = sortTab === "following" ? "following" : "relevant";
-    const sort: ForumFeedSort = sortTab === "featured" ? "trending" : "recent";
-    const contentType: "posts" | "questions" | undefined =
-      contentFilter === "posts"
-        ? "posts"
-        : contentFilter === "questions" || contentFilter === "waiting"
-          ? "questions"
-          : undefined;
-    const unanswered = contentFilter === "waiting" ? true : undefined;
-    return {
-      scope,
-      sort,
-      ...(selectedTag ? { tag: selectedTag } : {}),
-      ...(contentType ? { contentType } : {}),
-      ...(unanswered ? { unanswered: true } : {}),
-    };
-  }, [contentFilter, selectedTag, sortTab]);
+  const copy = useCommunityCopy();
+  const [sortTab, setSortTab] = useState<CommunityFeedRank>("featured");
+  const [contentFilter, setContentFilter] = useState<CommunityFeedContent>("all");
+  const queryParams = communityFeedQuery(sortTab, contentFilter, selectedTag);
 
   const feedQuery = useInfiniteQuery({
     queryKey: ["forum", "feed", queryParams],
@@ -69,67 +58,29 @@ export function CommunityFeedView({
     [feedQuery.data],
   );
 
-  const hasFilters = contentFilter !== "all" || Boolean(selectedTag);
-
   if (!availability.forum || isForumDisabled(feedQuery.error)) {
     return <StateView title={t("soon_title")} body={t("soon_desc")} />;
   }
 
   return (
     <View style={styles.root}>
-      <View style={styles.composeRow}>
-        <View style={styles.composeMain}>
-          <LedgeButton accessibilityLabel={t("hub_share")} onPress={() => onCompose("CHAT")}>
-            {(ink) => (
-              <AppText style={[styles.ledgeText, { color: ink }]} numberOfLines={1}>
-                {t("hub_share")}
-              </AppText>
-            )}
-          </LedgeButton>
+      <CommunityFeedFilters rank={sortTab} tag={selectedTag} content={contentFilter} onContent={setContentFilter}
+        onApply={(rank, tag) => {
+          setSortTab(rank);
+          if (tag) onSelectTag(tag);
+          else onClearTag();
+        }} />
+
+      <PanelCard style={{ gap: space.xs }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t("hub_share")} onPress={() => onCompose("CHAT")}
+          style={[styles.composeRow, { minHeight: touchTargets.min, gap: space.md }]}>
+          <CommunityAvatar name={user?.displayName ?? t("unknown_author")} avatarUrl={user?.avatarUrl ?? null} size={40} />
+          <AppText tone="secondary" style={{ flex: 1 }}>{copy("composer_prompt")}</AppText>
+        </Pressable>
+        <View style={{ alignItems: "flex-end" }}>
+          <CommunityTextLink label={t("hub_ask")} onPress={() => onCompose("QA")} />
         </View>
-        <Button label={t("hub_ask")} onPress={() => onCompose("QA")} variant="secondary" />
-      </View>
-
-      <SlidingTabs
-        variant="pill"
-        compact
-        accessibilityLabel={t("tab_feed")}
-        value={sortTab}
-        onChange={setSortTab}
-        items={[
-          { id: "featured", label: t("feed_sort_trending") },
-          { id: "recent", label: t("feed_sort_recent") },
-          { id: "following", label: t("feed_scope_following") },
-        ]}
-      />
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipsScroll}
-      >
-        {(["all", "posts", "questions", "waiting"] as const).map((key) => {
-          const labelKey =
-            key === "all"
-              ? "feed_content_all"
-              : key === "posts"
-                ? "feed_content_posts"
-                : key === "questions"
-                  ? "feed_content_questions"
-                  : "feed_content_waiting";
-          return (
-            <Chip
-              key={key}
-              label={t(labelKey)}
-              selected={contentFilter === key}
-              onPress={() => setContentFilter(key)}
-            />
-          );
-        })}
-        {selectedTag ? (
-          <Chip label={`#${selectedTag} ×`} selected onPress={onClearTag} />
-        ) : null}
-      </ScrollView>
+      </PanelCard>
 
       {feedQuery.isLoading ? (
         <ScreenLoadingSkeleton />
@@ -143,22 +94,13 @@ export function CommunityFeedView({
         />
       ) : items.length === 0 ? (
         <StateView
-          title={t("feed_empty_title")}
+          title={contentFilter === "waiting" ? copy("feed_waiting_empty_title") : t("feed_empty_title")}
           body={
-            sortTab === "following"
+            contentFilter === "waiting"
+              ? copy("feed_waiting_empty")
+              : sortTab === "following"
               ? t("following_feed_empty")
-              : hasFilters
-                ? t("feed_empty_filtered")
-                : t("feed_empty_filtered")
-          }
-          actionLabel={hasFilters ? t("feed_clear_filters") : t("hub_share")}
-          onAction={
-            hasFilters
-              ? () => {
-                  setContentFilter("all");
-                  onClearTag();
-                }
-              : () => onCompose("CHAT")
+              : t("feed_empty_filtered")
           }
         />
       ) : (
@@ -183,15 +125,13 @@ export function CommunityFeedView({
           ) : null}
         </View>
       )}
+      <CommunityTrendRail onSelectTag={onSelectTag} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { gap: 12 },
-  composeRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  composeMain: { flex: 1 },
-  ledgeText: { fontSize: 15, fontWeight: "800" },
-  chipsScroll: { gap: 8, paddingVertical: 2 },
+  composeRow: { flexDirection: "row", alignItems: "center" },
   list: { gap: 12 },
 });
