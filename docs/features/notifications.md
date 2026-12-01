@@ -41,6 +41,10 @@
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-01 — Mobile Notification Center cleanup.** Open Settings → Notification settings to manage email, push, and campaign preferences. The bell opens the inbox with a plain unread count next to the title and a load-more button when another page exists. See `apps/mobile/src/app/(app)/notifications.tsx`, `apps/mobile/src/components/notifications/notifications-chrome.tsx`, and `apps/mobile/src/app/(app)/(tabs)/settings.tsx`.
+
+- **2026-12-01 — Landing wordmark in transactional emails.** The shared renderer uses `apps/web/public/img/email/puhukoc-wordmark.png` in every HTML template. Regenerate this transparent PNG from `packages/ui/src/components/logo.tsx` when the landing wordmark changes. Publish the web asset before the API renderer change and keep the original `logo.png` URL available for previously delivered messages. See `apps/api/src/shared/adapters/email/email-render.ts`.
+
 - **2026-11-27 — Local dates in plan notifications.** Plan changes and reminders display a localized calendar date, such as “10 Eylül 2026”, and retain the scheduled local time. The inbox also refreshes existing entries that have stored template arguments. See `notifications-copy.service.ts`.
 
 - **2026-11-21 — Native Expo Push backend pipeline & mobile integration (`0143`, `apps/api`, `apps/mobile`, `@mentor/*`):**
