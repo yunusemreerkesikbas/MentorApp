@@ -16,7 +16,7 @@ import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText, Button } from "../ui/index.js";
-import { PlayIconWell, type PlayWell } from "../onboarding-play/index.js";
+import { PlayIconWell } from "../onboarding-play/index.js";
 import { ReadyWindow } from "./ready-window.js";
 
 export interface ReadySummary {
@@ -52,21 +52,21 @@ export function CompleteStep({
     reminder: summary.reminder,
   });
 
-  const look = (row: ReadyRow): { Icon: typeof BellIcon; well: PlayWell; title: string; sub?: string } => {
+  const look = (row: ReadyRow): { Icon: typeof BellIcon; title: string; sub?: string } => {
     switch (row.kind) {
       case "exam": {
         const level = row.examType === "KPSS" && row.examVariant ? ` · ${tOnboarding(`kpss_variant_${row.examVariant}`)}` : "";
         const Icon = row.examType === "KPSS" ? Buildings2Icon : row.examType === "LGS" ? BackpackIcon : SquareAcademicCapIcon;
-        return { Icon, well: "blue", title: `${row.examType}${level}` };
+        return { Icon, title: `${row.examType}${level}` };
       }
       case "goal":
-        return { Icon: StopwatchIcon, well: "peri", title: t("complete_summary_goal", { minutes: row.minutes }) };
+        return { Icon: StopwatchIcon, title: t("complete_summary_goal", { minutes: row.minutes }) };
       case "field":
-        return { Icon: TargetIcon, well: "coral", title: t("complete_summary_field", { field: tOnboarding(`field_group_${row.careerGroup}`) }) };
+        return { Icon: TargetIcon, title: t("complete_summary_field", { field: tOnboarding(`field_group_${row.careerGroup}`) }) };
       case "reminder":
-        return { Icon: BellIcon, well: "violet", title: t("complete_summary_reminder") };
+        return { Icon: BellIcon, title: t("complete_summary_reminder") };
       case "countdown":
-        return { Icon: CalendarIcon, well: "blue", title: t("complete_countdown_title"), sub: t("complete_countdown_source") };
+        return { Icon: CalendarIcon, title: t("complete_countdown_title"), sub: t("complete_countdown_source") };
     }
   };
 
@@ -96,10 +96,10 @@ export function CompleteStep({
             style={[styles.list, { borderRadius: radii.button, borderColor: palette.playLine, backgroundColor: palette.surface }]}
           >
             {rows.map((row, index) => {
-              const { Icon, well, title, sub } = look(row);
+              const { Icon, title, sub } = look(row);
               return (
                 <View key={row.kind} style={[styles.row, index > 0 && { borderTopWidth: 2, borderTopColor: palette.playLine }]}>
-                  <PlayIconWell well={well} size={36}><Icon size={18} color={palette.main} /></PlayIconWell>
+                  <PlayIconWell size={36}><Icon size={18} color={palette.main} /></PlayIconWell>
                   <View style={styles.rowText}>
                     <AppText style={styles.rowTitle}>{title}</AppText>
                     {sub ? <AppText tone="secondary" style={styles.rowSub}>{sub}</AppText> : null}

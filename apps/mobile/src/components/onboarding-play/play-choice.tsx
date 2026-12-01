@@ -5,8 +5,6 @@ import { haptics } from "../../lib/haptics.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "../ui/index.js";
 
-export type PlayWell = "blue" | "peri" | "violet" | "coral" | "pink";
-
 /** The web's play choices: 2dp border with a 4dp bottom edge that presses down to 2dp. */
 function useCardLook(selected: boolean) {
   const { palette, radii } = useThemeTokens();
@@ -22,14 +20,9 @@ function useCardLook(selected: boolean) {
 
 const pressedEdge = (pressed: boolean) => ({ borderBottomWidth: pressed ? 2 : 4, transform: [{ translateY: pressed ? 2 : 0 }] });
 
-export function PlayIconWell({ well, size = 44, children }: { well: PlayWell; size?: number; children: ReactNode }) {
-  const { palette } = useThemeTokens();
-  const bg = {
-    blue: palette.playWellBlue, peri: palette.playWellPeri, violet: palette.playWellViolet,
-    coral: palette.playWellCoral, pink: palette.playWellPink,
-  }[well];
+export function PlayIconWell({ size = 44, children }: { size?: number; children: ReactNode }) {
   return (
-    <View accessible={false} style={[styles.well, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg }]}>
+    <View accessible={false} style={[styles.well, { width: size, height: size }]}>
       {children}
     </View>
   );
