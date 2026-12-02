@@ -339,8 +339,8 @@ export class ForumDiscoveryService {
     await this.assertEnabled();
     const lang = this.locale(locale);
     const [threads, questions, zones, tags, people] = await Promise.all([
-      this.repo.searchThreadSummaries(q, 5),
-      this.repo.searchThreadSummaries(q, 5, ZoneType.QA),
+      this.repo.searchThreadSummaries(viewerId, q, 5),
+      this.repo.searchThreadSummaries(viewerId, q, 5, ZoneType.QA),
       this.repo.searchZones(q, 5),
       this.repo.searchTags(q, 5),
       this.users.searchPublicUsers(q, 5),
@@ -376,7 +376,7 @@ export class ForumDiscoveryService {
     const [feed, contributors, pinned] = await Promise.all([
       this.threadService.listFeed(actor.id, zone.id, query, actor.roles),
       this.repo.zoneContributors(zone.id, 6),
-      this.repo.pinnedThreadSummaries(zone.id, 4),
+      this.repo.pinnedThreadSummaries(actor.id, zone.id, 4),
     ]);
     return {
       zone,

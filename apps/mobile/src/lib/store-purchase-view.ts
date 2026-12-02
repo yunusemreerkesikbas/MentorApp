@@ -23,7 +23,10 @@ export function storeScreenMode(
   storeConfigured: boolean,
 ): StoreScreenMode {
   const sub = view.subscription;
-  if (sub && sub.status !== "EXPIRED") {
+  // A store subscription whose period ran out (no renewal reached us yet) sells again: the backend
+  // already closed Premium, and a still-live store subscription answers "owned" → restore.
+  const ranOut = sub?.store && !view.entitlement.isPremium;
+  if (sub && sub.status !== "EXPIRED" && !ranOut) {
     if (sub.store) return "store";
     if (sub.sponsored) return "sponsored";
     return "web";

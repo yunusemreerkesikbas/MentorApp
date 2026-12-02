@@ -109,6 +109,22 @@ describe("listSubscriptionFacts", () => {
     expect(facts.find((fact) => fact.id === "renewal")?.renewal).toBe("auto");
   });
 
+  it("leaves out our price for a store subscription: the store charged its own", () => {
+    const facts = listSubscriptionFacts({
+      entitlement: entitlement("ACTIVE", active.currentPeriodEnd),
+      subscription: { ...active, store: "APP_STORE" },
+      plan,
+    });
+
+    expect(facts.map((fact) => fact.id)).toEqual([
+      "billing",
+      "started",
+      "period_start",
+      "next_renewal",
+      "renewal",
+    ]);
+  });
+
   it("switches to access-end copy when cancel is scheduled", () => {
     const facts = listSubscriptionFacts({
       entitlement: entitlement("ACTIVE", active.currentPeriodEnd),

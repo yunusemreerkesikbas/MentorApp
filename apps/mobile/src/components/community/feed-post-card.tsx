@@ -22,7 +22,14 @@ import { AppText, Chip } from "../ui/index.js";
 import { AttachmentGallery } from "./attachment-gallery.js";
 import { CommunityAvatar } from "./community-avatar.js";
 import { ForumPollCard } from "./forum-poll-card.js";
-import { DeleteForumConfirmDialog, ReportReasonSheet, type ReportTarget } from "./moderation-sheets.js";
+import {
+  BlockUserDialog,
+  DeleteForumConfirmDialog,
+  ReportReasonSheet,
+  useBlocksCopy,
+  type BlockTarget,
+  type ReportTarget,
+} from "./moderation-sheets.js";
 
 export function FeedPostCard({
   post,
@@ -150,12 +157,17 @@ export function FeedPostCard({
     }
   }
 
+  const tBlocks = useBlocksCopy();
+  const [blockTarget, setBlockTarget] = useState<BlockTarget | null>(null);
   const isOwn = Boolean(user && post.author.id === user.id);
   const allowDelete = post.canDelete || isOwn;
   const menuActions: SheetAction[] = [
     { label: bookmarked ? t("bookmark_remove") : t("bookmark_add"), onPress: () => void handleBookmark() },
     ...(!isOwn
       ? [{ label: t("report"), onPress: () => setReportTarget({ targetType: ModerationTargetType.THREAD, targetId: post.id }) }]
+      : []),
+    ...(!isOwn && post.author.id
+      ? [{ label: tBlocks("block_action"), onPress: () => setBlockTarget({ userId: post.author.id, name: post.author.displayName }) }]
       : []),
     ...(allowDelete ? [{ label: t("delete"), tone: "danger" as const, onPress: () => setDeleteOpen(true) }] : []),
   ];
@@ -331,6 +343,7 @@ export function FeedPostCard({
 
       <ActionSheet title={menuOpen ? t("actions_label") : null} actions={menuActions} onClose={() => setMenuOpen(false)} />
       <ReportReasonSheet target={reportTarget} onClose={() => setReportTarget(null)} />
+      <BlockUserDialog target={blockTarget} onClose={() => setBlockTarget(null)} />
       <DeleteForumConfirmDialog visible={deleteOpen} onCancel={() => setDeleteOpen(false)} onConfirm={() => void handleDeleteConfirm()} />
     </PanelCard>
   );

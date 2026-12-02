@@ -72,6 +72,10 @@ describe("store screen mode", () => {
     assert.equal(storeScreenMode(view(sub({ status: "EXPIRED", store: "PLAY_STORE" })), [plan()], true), "buy");
   });
 
+  it("sells again once a store period ran out and the backend closed Premium", () => {
+    assert.equal(storeScreenMode(view(sub({ status: "ACTIVE", store: "APP_STORE" })), [plan()], true), "buy");
+  });
+
   it("leaves staff Premium alone", () => {
     assert.equal(storeScreenMode(view(null, true), [plan()], true), "premium");
   });

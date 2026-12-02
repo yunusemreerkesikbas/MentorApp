@@ -35,6 +35,9 @@ import { CommunityAvatar } from "./community-avatar.js";
 import {
   DeleteForumConfirmDialog,
   ReportReasonSheet,
+  BlockUserDialog,
+  useBlocksCopy,
+  type BlockTarget,
   type ReportTarget,
 } from "./moderation-sheets.js";
 
@@ -176,12 +179,17 @@ export function CommunityReplyCard({
     }
   }
 
+  const tBlocks = useBlocksCopy();
+  const [blockTarget, setBlockTarget] = useState<BlockTarget | null>(null);
   const isOwn = Boolean(user && item.authorId === user.id);
   const allowDelete = Boolean(item.capabilities?.canDelete) || isOwn;
   const menuActions: SheetAction[] = [
     { label: bookmarked ? t("bookmark_remove") : t("bookmark_add"), onPress: () => void handleBookmark() },
     ...(!isOwn
       ? [{ label: t("report"), onPress: () => setReportTarget({ targetType: ModerationTargetType.POST, targetId: item.id }) }]
+      : []),
+    ...(!isOwn && item.authorId
+      ? [{ label: tBlocks("block_action"), onPress: () => setBlockTarget({ userId: item.authorId, name: item.authorName }) }]
       : []),
     ...(allowDelete
       ? [{ label: t("delete"), tone: "danger" as const, onPress: () => setDeleteOpen(true) }]
@@ -297,6 +305,7 @@ export function CommunityReplyCard({
 
       <ActionSheet title={menuOpen ? t("actions_label") : null} actions={menuActions} onClose={() => setMenuOpen(false)} />
       <ReportReasonSheet target={reportTarget} onClose={() => setReportTarget(null)} />
+      <BlockUserDialog target={blockTarget} onClose={() => setBlockTarget(null)} />
       <DeleteForumConfirmDialog visible={deleteOpen} onCancel={() => setDeleteOpen(false)} onConfirm={() => void handleDeleteConfirm()} />
     </PanelCard>
   );

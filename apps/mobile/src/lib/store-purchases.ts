@@ -66,6 +66,21 @@ const MANAGE_URL = {
   android: "https://play.google.com/store/account/subscriptions",
 } as const;
 
-export function openStoreSubscriptions(store: "APP_STORE" | "PLAY_STORE"): void {
-  void Linking.openURL(store === "APP_STORE" ? MANAGE_URL.ios : MANAGE_URL.android);
+/**
+ * Cancelling happens in the store; the app only opens it. On this phone's own store RevenueCat
+ * shows the store's subscription sheet over the app (iOS) or the Play subscriptions page, so the
+ * user never leaves for a browser. The link covers the other store and a build without a key.
+ */
+export async function openStoreSubscriptions(store: "APP_STORE" | "PLAY_STORE", userId: string): Promise<void> {
+  const thisStore = Platform.OS === "ios" ? "APP_STORE" : "PLAY_STORE";
+  if (storePurchasesConfigured && store === thisStore) {
+    try {
+      await identify(userId);
+      await Purchases.showManageSubscriptions();
+      return;
+    } catch {
+      // Fall through to the store's web page.
+    }
+  }
+  await Linking.openURL(store === "APP_STORE" ? MANAGE_URL.ios : MANAGE_URL.android);
 }

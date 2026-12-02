@@ -64,10 +64,18 @@ export function keepsCoinQuote(error: unknown): boolean {
   return code === null || code === "AI_PLAN_REQUEST_PROCESSING";
 }
 
-/** What one tap on "Puhu'yla planla" opens. The phone never sells Premium: purchases are off. */
-export function planOpenStep(offer: PlanPreviewAccessDto): "saved" | "wizard" | "sheet" {
+/**
+ * What one tap on "Puhu'yla planla" opens. With the store channel open (`purchases`), a Premium-only
+ * offer goes straight to the paywall; a Coin path still opens the sheet with Coin first (A-015).
+ */
+export function planOpenStep(
+  offer: PlanPreviewAccessDto,
+  purchases = false,
+): "saved" | "wizard" | "sheet" | "paywall" {
   if (offer.mode !== "COIN" && !offer.canGenerate && offer.latestRequestId) return "saved";
-  return planAccessView(offer, false).kind === "wizard" ? "wizard" : "sheet";
+  const kind = planAccessView(offer, purchases).kind;
+  if (kind === "paywall" && purchases) return "paywall";
+  return kind === "wizard" ? "wizard" : "sheet";
 }
 
 /** The sheet's notice: the server's message, except its Premium line, which the phone never shows. */

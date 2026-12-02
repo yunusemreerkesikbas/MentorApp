@@ -10,6 +10,7 @@ import { useAuth } from "../../providers/auth-provider.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
+import { useBlocksCopy } from "../community/moderation-sheets.js";
 import { ActionSheet } from "../panel/primitives.js";
 import { ConfirmDialog } from "../ui/confirm-dialog.js";
 import { SettingsCard, SettingsRow } from "./settings-row.js";
@@ -21,6 +22,7 @@ import { SettingsCard, SettingsRow } from "./settings-row.js";
 export function AccountCard({ user }: { user: AuthUser }) {
   const t = useTranslations("settings");
   const tOnboarding = useTranslations("onboarding");
+  const tBlocks = useBlocksCopy();
   const router = useRouter();
   const toast = useToast();
   const { locale } = useLocale();
@@ -83,6 +85,9 @@ export function AccountCard({ user }: { user: AuthUser }) {
       {availability.coachRegistration && signupOpen && !coach ? (
         <SettingsRow label={t("become_coach")} description={t("become_coach_hint")}
           onPress={() => router.push("/(app)/coach-application" as never)} />
+      ) : null}
+      {availability.forum ? (
+        <SettingsRow label={tBlocks("list_title")} onPress={() => router.push("/(app)/blocked-users" as never)} />
       ) : null}
       <SettingsRow label={t("logout_cta")} chevron={false}
         onPress={() => void logout().then(() => router.replace("/(auth)/welcome" as never))} />

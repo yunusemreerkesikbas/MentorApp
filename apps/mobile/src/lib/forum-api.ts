@@ -2,6 +2,7 @@ import { ApiClientError, http } from "@mentor/api-client";
 import type { AttachmentInput } from "@mentor/validation";
 import type {
   AnswerView,
+  BlockedUser,
   CommentDetail,
   CommentView,
   ForumActivityFeed,
@@ -244,6 +245,19 @@ export async function createForumReport(input: {
       ...(input.note?.trim() ? { note: input.note.trim() } : {}),
     }),
   });
+}
+
+/** Community blocks (App Store 1.2): the blocked member's threads and replies drop out of every feed. */
+export async function blockForumUser(userId: string): Promise<void> {
+  await http(`/v1/forum/blocks/${encodeURIComponent(userId)}`, { method: "PUT" });
+}
+
+export async function unblockForumUser(userId: string): Promise<void> {
+  await http(`/v1/forum/blocks/${encodeURIComponent(userId)}`, { method: "DELETE" });
+}
+
+export async function listBlockedUsers(): Promise<BlockedUser[]> {
+  return (await http<BlockedUser[]>("/v1/forum/blocks")) as BlockedUser[];
 }
 
 export async function deleteForumThread(threadId: string): Promise<void> {

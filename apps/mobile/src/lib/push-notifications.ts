@@ -48,7 +48,8 @@ export async function ensureAndroidNotificationChannel(): Promise<void> {
   await Notifications.setNotificationChannelAsync("default", {
     name: "PuhuKoç",
     importance: Notifications.AndroidImportance.HIGH,
-    sound: "default",
+    // No `sound`: the channel then plays the system sound. A value names a bundled sound file,
+    // and "default" is none (expo-notifications reports "Custom sound 'default' not found").
   }).catch(() => {});
 }
 

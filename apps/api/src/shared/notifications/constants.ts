@@ -12,6 +12,8 @@ export type JobStatus = (typeof JobStatus)[keyof typeof JobStatus];
 export const JobName = {
   SEND_EMAIL: "notifications.send-email",
   SEND_PUSH: "notifications.send-push",
+  /** Reads Expo receipts for native pushes and drops tokens of uninstalled apps. */
+  CHECK_PUSH_RECEIPTS: "notifications.check-push-receipts",
   DISPATCH_DAILY_REMINDERS: "notifications.dispatch-daily-reminders",
   SESSION_RETURN_REMINDER: "notifications.session-return-reminder",
   PLAN_EVENT_REMINDER: "notifications.plan-event-reminder",

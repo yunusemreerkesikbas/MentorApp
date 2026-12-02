@@ -27,6 +27,7 @@ import { useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
 import { useToast } from "../../../providers/toast-provider.js";
 import { AppText } from "../../ui/text.js";
+import { usePaywall } from "../../premium/use-paywall.js";
 import { PlanPuhuCoinSheet } from "./plan-puhu-coin-sheet.js";
 import { PlanPuhuPreview } from "./plan-puhu-preview.js";
 import { PlanPuhuStage } from "./plan-puhu-stage.js";
@@ -53,6 +54,7 @@ export const PlanPuhuAction = forwardRef<
 >(function PlanPuhuAction({ knownWeek, onApplied, onPlanChanged }, ref) {
   const t = useTranslations("plan");
   const tCoin = useTranslations("planCoin");
+  const paywall = usePaywall();
   const tCommon = useTranslations("common");
   const { palette, radii } = useThemeTokens();
   const toast = useToast();
@@ -118,7 +120,8 @@ export const PlanPuhuAction = forwardRef<
     onStart: () => setWizardError(null),
     onPremium: () => {
       closeWizard();
-      toast.show(tCoin("phone_closed"));
+      if (paywall.canSell) afterSheet(() => paywall.open("plan.ai"));
+      else toast.show(tCoin("phone_closed"));
     },
     onReady: (preview, input) => {
       lastQuote.current = null;
@@ -206,9 +209,10 @@ export const PlanPuhuAction = forwardRef<
         return;
       }
       const view = await refreshOffer();
-      const step = planOpenStep(view);
+      const step = planOpenStep(view, paywall.canSell);
       if (step === "saved" && view.latestRequestId) await readSaved(view.latestRequestId);
       else if (step === "wizard") afterSheet(() => openWizard(null));
+      else if (step === "paywall") afterSheet(() => paywall.open("plan.ai"));
       else showSheet();
     } catch (error) {
       fail(error);
@@ -313,6 +317,8 @@ export const PlanPuhuAction = forwardRef<
         offer={sheet ? offer : null}
         sheet={sheet}
         busy={busy}
+        premium={paywall.canSell}
+        onPremium={() => afterSheet(() => paywall.open("plan.ai"))}
         onArm={() => setSheet((current) => current && { ...current, armed: true, error: null })}
         onCancel={() => setSheet((current) => (current && !current.resume ? { ...current, armed: false } : null))}
         onConfirm={confirmSheet}

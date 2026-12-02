@@ -9,6 +9,7 @@ import { NotificationChannelsCard } from "../../../components/notifications/noti
 import { PanelCard } from "../../../components/panel/primitives.js";
 import { AccountCard } from "../../../components/settings/account-card.js";
 import { EconomyCard } from "../../../components/settings/economy-card.js";
+import { PremiumCard } from "../../../components/settings/premium-card.js";
 import { PhoneVerificationCard } from "../../../components/settings/phone-verification-card.js";
 import { ProfileEditSheet } from "../../../components/settings/profile-edit-sheet.js";
 import {
@@ -61,7 +62,7 @@ export default function SettingsScreen() {
       ) : (
         <>
           <SettingsIdentity user={user} onEdit={() => setEditing(true)} />
-          {coach ? <CoachScopeCard /> : null}
+          {coach ? <CoachScopeCard /> : <PremiumCard />}
           <NotificationChannelsCard />
           <GoogleAccountCard />
           <PhoneVerificationCard />

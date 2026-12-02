@@ -28,7 +28,8 @@ describe("ExpoPushAdapter", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const adapter = createAdapter("expo-secret-token");
-    await adapter.send({ token: VALID_TOKEN, title: "Merhaba", body: "Plan hazır" });
+    await expect(adapter.send({ token: VALID_TOKEN, title: "Merhaba", body: "Plan hazır" }))
+      .resolves.toEqual({ ticketId: "ticket-1" });
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -113,5 +114,26 @@ describe("ExpoPushAdapter", () => {
 
     const second = adapter.send({ token: VALID_TOKEN, title: "T", body: "B" });
     await expect(second).rejects.toThrow("MessageRateExceeded");
+  });
+
+  it("reads receipts by ticket id", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: {
+          "ticket-1": { status: "ok" },
+          "ticket-2": { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } },
+        },
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const receipts = await createAdapter().getReceipts(["ticket-1", "ticket-2"]);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://exp.host/--/api/v2/push/getReceipts");
+    expect(JSON.parse(String(init.body))).toEqual({ ids: ["ticket-1", "ticket-2"] });
+    expect(receipts.get("ticket-1")).toEqual({ status: "ok", error: undefined, message: undefined });
+    expect(receipts.get("ticket-2")).toEqual({ status: "error", error: "DeviceNotRegistered", message: "gone" });
   });
 });

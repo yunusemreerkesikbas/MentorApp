@@ -102,12 +102,15 @@ export class SubscriptionsController {
   /**
    * The app calls this right after a store purchase or a restore: the server re-reads the buyer from
    * RevenueCat and answers with the updated view, without waiting for the webhook.
+   *
+   * 30 a minute: back from the store's own sheet the app asks every 3 s for up to 90 s (the store
+   * tells RevenueCat 5–15 s late), beside its 15 s poll and the sync on resume.
    */
   @ApiBearerAuth()
   @Post("subscription/store/sync")
   @ApiOkResponse({ type: SubscriptionViewResponseDto })
   @HttpCode(200)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async syncStore(@CurrentUser() user: RequestUser): Promise<SubscriptionView> {
     await this.store.syncUser(user.id);
     return this.subscriptions.getView(user.id, user.roles);

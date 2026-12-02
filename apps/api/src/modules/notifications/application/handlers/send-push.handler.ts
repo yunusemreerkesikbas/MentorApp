@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { ConfigRegistryService } from "../../../../common/config/config-registry.service";
@@ -11,6 +11,8 @@ import {
   type MobilePushPort,
 } from "../../../../shared/ports/mobile-push.port";
 import { PUSH_PORT, type PushPort } from "../../../../shared/ports/push.port";
+import { JOB_QUEUE_PORT, type JobQueuePort } from "../../../../shared/ports/job-queue.port";
+import { JobName } from "../../domain/notifications.constants";
 import { UnsafePushEndpointError } from "../../../../shared/adapters/push/push-endpoint-policy";
 import { MobilePushTokenRepository } from "../../infrastructure/mobile-push-token.repository";
 import { NotificationDeliveryRepository } from "../../infrastructure/notification-delivery.repository";
@@ -28,9 +30,14 @@ const sendPushPayloadSchema = z.object({
 
 type SendPushPayload = z.infer<typeof sendPushPayloadSchema>;
 
+/** Expo's receipts are ready after ~15 minutes and kept for about a day. */
+const RECEIPT_DELAY_MS = 15 * 60_000;
+
 /** Handles `notifications.send-push` jobs across web and native mobile devices. */
 @Injectable()
 export class SendPushHandler {
+  private readonly logger = new Logger(SendPushHandler.name);
+
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
     @Inject(PUSH_PORT) private readonly push: PushPort,
@@ -40,6 +47,7 @@ export class SendPushHandler {
     private readonly registry: ConfigRegistryService,
     @Inject(MOBILE_PUSH_PORT) private readonly mobilePush: MobilePushPort,
     private readonly mobileTokens: MobilePushTokenRepository,
+    @Inject(JOB_QUEUE_PORT) private readonly jobs: JobQueuePort,
   ) {}
 
   async handle(payload: unknown): Promise<void> {
@@ -68,14 +76,37 @@ export class SendPushHandler {
         () => withServiceContext(this.db, (tx) => this.subscriptions.deleteByEndpoint(tx, data.userId, sub.endpoint)),
       );
     }
+    const tickets: { token: string; ticketId: string }[] = [];
     for (const device of targets.expoTokens) {
       await this.deliverWithClaim(data, `expo:${device.token}`, timeoutMs,
-        () => this.mobilePush.send({ token: device.token, title: data.title, body: data.body, url: data.url }),
+        async () => {
+          const { ticketId } = await this.mobilePush.send({
+            token: device.token, title: data.title, body: data.body, url: data.url,
+          });
+          if (ticketId) tickets.push({ token: device.token, ticketId });
+        },
         (err) => err instanceof InvalidMobilePushTokenError,
         () => withServiceContext(this.db, (tx) => this.mobileTokens.deleteByToken(tx, data.userId, device.token)),
       );
     }
     await withServiceContext(this.db, (tx) => this.deliveries.tryRecord(tx, delivery));
+    await this.scheduleReceiptCheck(data.userId, tickets);
+  }
+
+  /**
+   * An uninstalled app is usually reported only in the receipt, not the ticket. Best effort: the push
+   * already went out, so a queue hiccup here must not retry (and resend) it.
+   */
+  private async scheduleReceiptCheck(userId: string, tickets: { token: string; ticketId: string }[]): Promise<void> {
+    if (tickets.length === 0) return;
+    try {
+      await this.jobs.enqueue(JobName.CHECK_PUSH_RECEIPTS, { userId, tickets }, {
+        runAt: new Date(Date.now() + RECEIPT_DELAY_MS),
+        maxAttempts: 3,
+      });
+    } catch (err) {
+      this.logger.warn(`Push receipt check not scheduled: ${(err as Error).message}`);
+    }
   }
 
   private async deliverWithClaim(

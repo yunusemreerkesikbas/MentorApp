@@ -1,4 +1,5 @@
-import { Redirect, Stack, usePathname } from "expo-router";
+import { useEffect } from "react";
+import { Redirect, Stack, usePathname, useRouter } from "expo-router";
 import {
   COACH_HOME,
   hasCompletedOnboarding,
@@ -6,6 +7,8 @@ import {
   isNavActive,
   isStudentOnlyPath,
 } from "@mentor/core";
+import { PremiumMomentsHost } from "../../components/premium/premium-moments-host.js";
+import { consumePendingReferral } from "../../lib/pending-referral.js";
 import { STUDENT_CORE_ONLY } from "../../lib/release-scope.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { CelebrationProvider } from "../../providers/celebration-provider.js";
@@ -23,6 +26,16 @@ export default function AuthenticatedAppLayout() {
   const { status, user } = useAuth();
   const pathname = usePathname();
   const { palette } = useThemeTokens();
+  const router = useRouter();
+
+  // A friend's code remembered on an invite link (sign up, sign in or onboarding came between):
+  // the student lands back on that link's accept card once in. A coach's code is dropped.
+  const ready = Boolean(user && hasCompletedOnboarding(user));
+  useEffect(() => {
+    if (!ready) return;
+    const code = consumePendingReferral();
+    if (code && !isCoach(user)) router.push(`/davet/${code}` as never);
+  }, [ready, user?.id]);
 
   if (status === "anonymous") {
     return <Redirect href="/(auth)/welcome" />;
@@ -50,7 +63,11 @@ export default function AuthenticatedAppLayout() {
               headerShown: false,
               contentStyle: { backgroundColor: palette.bg },
             }}
-          />
+          >
+            {/* The paywall slides up over the screen that asked for it, like the web's sheet. */}
+            <Stack.Screen name="premium" options={{ presentation: "modal" }} />
+          </Stack>
+          <PremiumMomentsHost />
         </CelebrationProvider>
       </PushNotificationsProvider>
     </ToastProvider>
