@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HistoryIcon } from "@solar-icons/react-native/linear/history";
 import { useThemeTokens } from "../../providers/theme-provider.js";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExamType, NOTEBOOK_ENTRY_STATUSES, NOTEBOOK_ERROR_TYPES } from "@mentor/types";
 import { listNotebookEntriesQuerySchema, NOTEBOOK_MAX_PAGES } from "@mentor/validation";
@@ -17,7 +17,9 @@ import { MentorshipStackBar } from "../../components/mentorship/coach-identity-b
 import { NotebookPageEditor } from "../../components/notebooks/notebook-page-editor.js";
 import { AppText, Button, Skeleton } from "../../components/ui/index.js";
 import { fetchExamTaxonomy } from "../../lib/analysis-api.js";
+import { usePaywall } from "../../components/premium/use-paywall.js";
 import { getBook, getContents } from "../../lib/notebook-api.js";
+import { notebookLimit } from "../../lib/paywall.js";
 import { dueChipCount, nextPageIndex, placeLabel, readPageParam, turnTarget, type Place } from "../../lib/notebooks-view.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
@@ -59,6 +61,16 @@ function OpenBook({ params }: { params: Params }) {
   const next = nextPageIndex(pages);
   const due = dueChipCount(book.data);
   const maxPages = book.data?.limits?.maxPages ?? NOTEBOOK_MAX_PAGES;
+  // A free notebook at its page cap: the web opens the page-limit paywall from "add".
+  const pageLimit = notebookLimit(book.data?.limits, "page", next);
+  const paywall = usePaywall();
+  // The mistake sheet parked while Premium is up; it comes back, draft and all, on return.
+  const parked = useRef<NotebookSheetState | null>(null);
+  useFocusEffect(useCallback(() => {
+    if (!parked.current) return;
+    setSheet(parked.current);
+    parked.current = null;
+  }, []));
   const go = (to: Place, way: 1 | -1) => { setDir(way); setPlace(to); };
   // Web pager: past the written pages the next blank one turns up, ready for its first line.
   const turn = (way: 1 | -1) => { const to = turnTarget(place, way, maxPages); return to === null ? null : () => go(to, way); };
@@ -100,7 +112,8 @@ function OpenBook({ params }: { params: Params }) {
                 {(p.noteTitle || p.topicName || p.subjectName) && <AppText style={{ color: room.paperInkSoft }}>{p.noteTitle ?? p.topicName ?? p.subjectName}</AppText>}
               </Pressable>)}
             </View>
-            <Button label={t("add")} disabled={next >= maxPages} onPress={() => go(next, 1)} />
+            <Button label={t("add")} disabled={next >= maxPages && !(pageLimit && paywall.canSell)}
+              onPress={() => pageLimit ? paywall.open(undefined, pageLimit) : go(next, 1)} />
             {book.data!.kind === "MISTAKE" && <>
               <Button variant="secondary" label={t("index")} onPress={() => setSheet({ reviewing: false, scope })} />
               <Button variant="secondary" label={t("review")} onPress={() => setSheet({ reviewing: true, scope })} />
@@ -111,7 +124,8 @@ function OpenBook({ params }: { params: Params }) {
     {ready ? <View style={{ paddingBottom: insets.bottom }}><NotebookPager {...pager} /></View> : null}
     {sheet && book.data?.kind === "MISTAKE" && (taxonomy.data || params.examId || sheet.entryId || sheet.reviewing) ?
       <MistakeNotebookView examId={params.examId} addExamId={params.examId ?? taxonomy.data?.exam.id} subjects={params.examId && params.examId !== taxonomy.data?.exam.id ? [] : taxonomy.data?.subjects ?? []}
-        initial={sheet} onClose={() => params.review === "focus" ? back() : setSheet(null)} onRefresh={refresh} /> : null}
+        initial={sheet} onClose={() => params.review === "focus" ? back() : setSheet(null)} onRefresh={refresh}
+        onPaywall={(limit, resume) => { parked.current = resume; setSheet(null); paywall.open(undefined, limit); }} /> : null}
     {sheet && taxonomy.isError && !params.examId && !sheet.reviewing && !sheet.entryId && <NotebookError retry={() => void taxonomy.refetch()} />}
   </View>;
 }

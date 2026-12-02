@@ -108,13 +108,15 @@ export function CoachHistorySheet({ open, conversations, selectedId, onClose, on
   </BottomSheet>;
 }
 
-export function CoachComposer({ value, busy, canChat, error, remaining, keyboardOpen, onChange, onSend, children }: {
+export function CoachComposer({ value, busy, canChat, error, remaining, keyboardOpen, upgrade, onChange, onSend, children }: {
   value: string;
   busy: boolean;
   canChat: boolean;
   error: string | null;
   remaining?: number;
   keyboardOpen: boolean;
+  /** Set while chat needs Premium and the store sells it (the web gate's upgrade button). */
+  upgrade?: { label: string; onPress: () => void };
   onChange: (text: string) => void;
   onSend: () => void;
   children?: ReactNode;
@@ -129,6 +131,7 @@ export function CoachComposer({ value, busy, canChat, error, remaining, keyboard
     {!keyboardOpen ? children : null}
     {remaining !== undefined ? <AppText variant="micro" tone="muted" style={{ textAlign: "center" }}>{t("remaining_messages", { count: remaining })}</AppText> : null}
     {!canChat ? <AppText variant="caption" tone="secondary" style={{ textAlign: "center" }}>{t("access_unavailable")}</AppText> : null}
+    {!canChat && upgrade ? <Button label={upgrade.label} onPress={upgrade.onPress} /> : null}
     {error ? <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{error}</AppText> : null}
     <View style={[cardShadow, { backgroundColor: palette.surface, borderRadius: radii.card, padding: space.sm, gap: space.xs }]}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>

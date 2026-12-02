@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, Ellipse, RadialGradient, Rect, Stop } from "react-native-svg";
 import { Chart2Icon } from "@solar-icons/react-native/bold/chart-2";
 import { ChatRoundDotsIcon } from "@solar-icons/react-native/bold/chat-round-dots";
 import { ClipboardCheckIcon } from "@solar-icons/react-native/bold/clipboard-check";
@@ -14,10 +14,11 @@ import { blobs } from "@mentor/ui/tokens";
 import type { PlanDto, PremiumFeatureId } from "@mentor/types";
 import type { PurchasesPackage } from "react-native-purchases";
 import premiumMark from "../../../../web/public/img/upgrade-premium-2.svg";
-import { paywallHeadlineKey, paywallRows, type PaywallBenefit } from "../../lib/paywall.js";
+import { paywallHeadlineKey, paywallLimitCopy, paywallRows, type PaywallBenefit, type PaywallLimit } from "../../lib/paywall.js";
 import { signupLegalUrl } from "../../lib/signup-legal.js";
 import { Button, ScreenLoadingSkeleton, StateView } from "../ui/index.js";
 import { AppText } from "../ui/text.js";
+import { PremiumBadge } from "./premium-badge.js";
 
 /**
  * The web's `.premium-paywall-theme` (packages/ui theme.css): a scoped charcoal moment that does not
@@ -64,6 +65,7 @@ function freeTrialDays(pkg: PurchasesPackage | undefined): number | null {
  */
 export function PaywallView({
   feature,
+  limit,
   matches,
   loading,
   failed,
@@ -77,6 +79,8 @@ export function PaywallView({
   onClose,
 }: {
   feature: PremiumFeatureId | undefined;
+  /** A notebook limit the student hit: its own headline and subtitle, the notebook row first. */
+  limit?: PaywallLimit;
   matches: Array<{ plan: PlanDto; pkg: PurchasesPackage }>;
   loading: boolean;
   failed: boolean;
@@ -93,7 +97,8 @@ export function PaywallView({
   const [picked, setPicked] = useState(0);
   const chosen = matches[picked] ?? matches[0];
   const trialDays = freeTrialDays(chosen?.pkg);
-  const { rows, highlighted } = paywallRows(feature);
+  const { rows, highlighted } = paywallRows(feature, limit);
+  const limitCopy = limit ? paywallLimitCopy(limit) : null;
 
   return (
     <View style={styles.screen}>
@@ -114,7 +119,7 @@ export function PaywallView({
       <ScrollView style={styles.flex} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <AppText accessibilityRole="header" style={styles.headline}>
-            {t(paywallHeadlineKey(feature))}
+            {t(limitCopy?.headline ?? paywallHeadlineKey(feature))}
           </AppText>
           {trialDays ? (
             <View style={styles.trial}>
@@ -124,7 +129,7 @@ export function PaywallView({
               <AppText style={styles.trialToday}>{t("trialToday")}</AppText>
             </View>
           ) : null}
-          <AppText style={styles.subtitle}>{t("subtitle")}</AppText>
+          <AppText style={styles.subtitle}>{t(limitCopy?.subtitle ?? "subtitle", { max: limit?.max ?? 0 })}</AppText>
         </View>
 
         <View style={styles.benefits}>
@@ -229,25 +234,6 @@ export function PaywallView({
   );
 }
 
-/** The web's PremiumBadge: the aurora pill (`#7eb6e8 → #c4b8e0 → #f3a6c8`) with dark ink. */
-function PremiumBadge({ label }: { label: string }) {
-  return (
-    <View style={styles.badge}>
-      <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 22">
-        <Defs>
-          <LinearGradient id="aurora" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor="#7eb6e8" />
-            <Stop offset="0.52" stopColor="#c4b8e0" />
-            <Stop offset="1" stopColor="#f3a6c8" />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100" height="22" fill="url(#aurora)" />
-      </Svg>
-      <AppText style={styles.badgeText}>{label}</AppText>
-    </View>
-  );
-}
-
 /** The web panel's radial washes on charcoal (blue crown, pink and cyan corners, faint blue floor). */
 function Backdrop() {
   return (
@@ -286,8 +272,6 @@ const styles = StyleSheet.create({
   brand: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   mark: { width: 28, height: 28 },
   brandText: { color: DARK.main, fontSize: 16, lineHeight: 22, fontWeight: "700" },
-  badge: { height: 22, paddingHorizontal: 10, borderRadius: 11, overflow: "hidden", justifyContent: "center" },
-  badgeText: { color: "#12141a", fontSize: 11, lineHeight: 14, fontWeight: "900", letterSpacing: 0.66 },
   body: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 },
   hero: { alignItems: "center", gap: 10 },
   headline: { color: DARK.main, fontSize: 30, lineHeight: 35, fontWeight: "700", textAlign: "center", maxWidth: 330 },

@@ -9,6 +9,7 @@ import { createAnalysisFocusPlanTask, type MistakeScope } from "../../lib/analys
 import { haptics } from "../../lib/haptics.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { PremiumLockNudge } from "../premium/premium-lock-nudge.js";
 import { CompanionBubble } from "../panel/companion-bubble.js";
 import { LedgeButton, PanelCard } from "../panel/primitives.js";
 import { AppText, Button } from "../ui/index.js";
@@ -48,7 +49,9 @@ export function AnalysisFocusCard({
       mood={ghost?.beatPrevious ? "winking" : ghost || view.kind === "empty" ? "encouraging" : "default"}
       text={narration || ghost?.headline || t(view.kind === "empty" ? "bubble_empty" : "bubble_first")}
       aiLabel={narration ? t("ai_label") : null}
-    />
+    >
+      {ghost && !narration ? <PremiumLockNudge feature="ghost.narration" label="nudge_ghost" /> : null}
+    </CompanionBubble>
   );
 
   if (view.kind === "empty") {

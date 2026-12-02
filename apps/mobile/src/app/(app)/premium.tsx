@@ -14,7 +14,7 @@ import { premiumEn } from "../../i18n/premium-en.js";
 import { premiumTr } from "../../i18n/premium-tr.js";
 import { PaywallView } from "../../components/premium/paywall-view.js";
 import { SubscriptionCard } from "../../components/premium/subscription-card.js";
-import { readPaywallFeature } from "../../lib/paywall.js";
+import { readPaywallFeature, readPaywallLimit } from "../../lib/paywall.js";
 import { useSubscriptionView } from "../../lib/premium.js";
 import { awaitStoreConfirmation, isAwaitingStore, subscribeStoreAwait } from "../../lib/store-confirmation.js";
 import { classifyPurchaseError, matchStorePackages, storeScreenMode } from "../../lib/store-purchase-view.js";
@@ -51,7 +51,9 @@ export default function PremiumScreen() {
   const { palette, space } = useThemeTokens();
   const { user } = useAuth();
   const { locale } = useLocale();
-  const feature = readPaywallFeature(useLocalSearchParams<{ feature?: string }>().feature);
+  const params = useLocalSearchParams<{ feature?: string; limit?: string; max?: string }>();
+  const feature = readPaywallFeature(params.feature);
+  const limit = readPaywallLimit(params.limit, params.max);
   const copy = locale === "en" ? premiumEn : premiumTr;
   const t = (key: CopyKey, params?: Record<string, string | number>) => formatMessage(copy[key], params);
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
@@ -158,6 +160,7 @@ export default function PremiumScreen() {
     return (
       <PaywallView
         feature={feature}
+        limit={limit}
         matches={matches}
         loading={packagesQuery.isLoading}
         failed={packagesQuery.isError}

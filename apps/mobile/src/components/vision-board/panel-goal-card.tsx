@@ -9,6 +9,7 @@ import { PanelCard, PanelCardTitle } from "../panel/primitives.js";
 import { AppText, Button } from "../ui/index.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { PremiumLockNudge } from "../premium/premium-lock-nudge.js";
 import { BoardStage } from "./board-stage.js";
 import { writeVisionNote } from "../../lib/vision-board-api.js";
 import { visionNoteRequest } from "../../lib/vision-board-view.js";
@@ -44,7 +45,7 @@ export function GoalCard({ vision, onOpenGoal, onOpenBoard, onOpenDesk }: {
         : noteEnabled && vision?.aiNote ? <View style={{ gap: space.xs }}>
           <AppText variant="caption" tone="secondary" style={{ fontWeight: "800" }}>{t("noteLabel")}</AppText>
           <AppText tone="secondary">{vision.aiNote}</AppText>
-        </View> : null}
+        </View> : vision ? <PremiumLockNudge feature="vision.note" label="nudge_vision" /> : null}
       <Button label={vision ? panel("goal_edit") : panel("goal_set_cta")} variant="secondary" onPress={onOpenGoal} />
       {vision && <Button label={t("reopen")} onPress={onOpenBoard} />}
     </PanelCard>

@@ -8,6 +8,8 @@ import { lightThemeTokens } from "@mentor/ui/tokens";
 
 import { getPage, putPage, uploadPagePhoto } from "../../lib/notebook-api.js";
 import { editNotebookInk, itemPlacement, newWriting, replacePageItem, type NotebookInkEdit, type NotebookInkHistory } from "../../lib/notebooks-view.js";
+import { notebookLimit } from "../../lib/paywall.js";
+import { usePaywall } from "../premium/use-paywall.js";
 import { newRequestId } from "../../lib/request-id.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
@@ -47,7 +49,10 @@ function Editor({ book, page, close, turn, initial, entries }: Props & { initial
 
   const selectedItem = doc.items.find(i => i.id === selected);
   const canAdd = doc.items.length < NOTEBOOK_PAGE_MAX_ITEMS;
-  const canPhoto = book.limits?.photoUploadEnabled !== false && canAdd;
+  // A used-up free photo allowance: the web opens its paywall; without a store the pickers hide.
+  const paywall = usePaywall();
+  const photoLimit = notebookLimit(book.limits, "photo");
+  const canPhoto = canAdd && (!photoLimit || paywall.canSell);
   const valid = notebookPageDocSchema.safeParse(doc).success;
   const dirty = doc.ink !== original.ink || doc.items !== original.items || doc.paper !== original.paper;
   const upload = useMutation({
@@ -114,7 +119,7 @@ function Editor({ book, page, close, turn, initial, entries }: Props & { initial
         const item = newWriting(doc, newRequestId(), lightThemeTokens.main);
         setDoc(old => ({ ...old, items: [...old.items, item] })); setSelected(item.id); setTool(null);
       }} />
-      {canPhoto && (["camera", "gallery"] as const).map(source => <Button key={source} label={t(source)} variant="secondary" disabled={busy} onPress={() => upload.mutate(source)} />)}
+      {canPhoto && (["camera", "gallery"] as const).map(source => <Button key={source} label={t(source)} variant="secondary" disabled={busy} onPress={() => photoLimit ? paywall.open(undefined, photoLimit) : upload.mutate(source)} />)}
       <AppText variant="caption">{t("paper")}</AppText>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>{NOTEBOOK_PAPERS.map(paper =>
         <Chip key={paper} label={t(paper)} selected={paper === doc.paper} onPress={busy || paper === doc.paper ? undefined : () => setDoc(old => ({ ...old, paper }))} />)}</View>

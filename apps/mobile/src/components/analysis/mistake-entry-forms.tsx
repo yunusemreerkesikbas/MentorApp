@@ -21,11 +21,14 @@ const apiMessage = (err: unknown) => err instanceof ApiClientError ? err.body.me
  * picked, like the web, so the entry itself only ever carries the stored key. The photo limit and the
  * Premium gate come back as the API's own localized message.
  */
-export function EntryPhotoField({ label, photo, onChange, disabled, onUploadingChange }: {
+export function EntryPhotoField({ label, photo, onChange, disabled, locked, onLocked, onUploadingChange }: {
   label: string;
   photo: StagedPhoto | null;
   onChange: (photo: StagedPhoto | null) => void;
   disabled?: boolean;
+  /** The free photo allowance is used up: the pickers open the paywall, or are hidden without one. */
+  locked?: boolean;
+  onLocked?: () => void;
   /** Lets the form hold Kaydet (and the other photo field) while this upload runs. */
   onUploadingChange?: (uploading: boolean) => void;
 }) {
@@ -42,6 +45,12 @@ export function EntryPhotoField({ label, photo, onChange, disabled, onUploadingC
     onUploadingChange?.(true);
     upload.mutate(source);
   };
+  // A save or the other upload in flight holds the paywall too: leaving would drop the result.
+  const choose = (source: "camera" | "gallery") => {
+    if (disabled || upload.isPending) return;
+    if (locked) onLocked?.();
+    else pick(source);
+  };
   return (
     <View style={{ gap: space.sm }}>
       <AppText variant="caption" tone="secondary">{label}</AppText>
@@ -51,10 +60,12 @@ export function EntryPhotoField({ label, photo, onChange, disabled, onUploadingC
           <AnalysisLink label={t("entry_photo_remove")} onPress={() => onChange(null)} />
         </>
       ) : (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-          <Chip label={t("entry_photo_camera")} onPress={() => pick("camera")} />
-          <Chip label={t("entry_photo_gallery")} onPress={() => pick("gallery")} />
-        </View>
+        locked && !onLocked ? null : (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+            <Chip label={t("entry_photo_camera")} onPress={() => choose("camera")} />
+            <Chip label={t("entry_photo_gallery")} onPress={() => choose("gallery")} />
+          </View>
+        )
       )}
       {upload.isPending ? <AppText variant="caption" tone="muted">…</AppText> : null}
       {upload.isError ? <AppText tone="danger">{apiMessage(upload.error) ?? t("entry_photo_error")}</AppText> : null}
