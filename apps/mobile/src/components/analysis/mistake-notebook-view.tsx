@@ -7,6 +7,9 @@ import {
   createNotebookEntry, fetchNotebookEntries, fetchNotebookEntry, reviewNotebookEntry, type MistakeScope,
 } from "../../lib/analysis-api.js";
 import { haptics } from "../../lib/haptics.js";
+import { getBook } from "../../lib/notebook-api.js";
+import { notebookLimit, type PaywallLimit } from "../../lib/paywall.js";
+import { usePaywall } from "../premium/use-paywall.js";
 import { newRequestId } from "../../lib/request-id.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
@@ -55,6 +58,12 @@ export function MistakeNotebookView({ examId, addExamId, subjects, initial, onCl
   const [asking, setAsking] = useState<{ entry: NotebookEntryDto; intro: boolean } | null>(null);
   const [askPosting, setAskPosting] = useState(false);
   const request = useRef<{ id: string; solved: boolean; reviewId: string; before: NotebookEntryDto } | null>(null);
+  // The mistake book's free limits (its overview); the web opens the quota paywall from them.
+  const limits = useQuery({ queryKey: ["notebook", "book", undefined], queryFn: () => getBook() }).data?.limits;
+  const paywall = usePaywall();
+  const entryLimit = notebookLimit(limits, "entry");
+  // The paywall is a screen: the sheet goes first, or Premium would open underneath it.
+  const toPaywall = (limit: PaywallLimit) => { onClose(); paywall.open(undefined, limit); };
 
   const entries = useInfiniteQuery({
     queryKey: ["notebook", "entries", examId, initial.scope, reviewing, early],
@@ -105,6 +114,7 @@ export function MistakeNotebookView({ examId, addExamId, subjects, initial, onCl
           onSkip={() => setAsking(null)} onPosted={() => { setAsking(null); onClose(); }} onPostingChange={setAskPosting} />
       ) : adding && addExamId ? (
         <NotebookAddForm examId={addExamId} subjects={subjects} scope={initial.scope}
+          photoLimit={notebookLimit(limits, "photo")} onPhotoLimit={paywall.canSell ? toPaywall : undefined}
           onBack={showIndex} onSaved={async () => { await onRefresh(); showIndex(); }} />
       ) : state.isPending ? <Skeleton height={84} /> : state.isError ? (
         <>
@@ -151,7 +161,8 @@ export function MistakeNotebookView({ examId, addExamId, subjects, initial, onCl
         </>
       ) : (
         <>
-          <Button label={t("add_mistake_title")} disabled={!addExamId} onPress={() => setAdding(true)} />
+          <Button label={t("add_mistake_title")} disabled={!addExamId || (entryLimit !== null && !paywall.canSell)}
+            onPress={() => entryLimit ? toPaywall(entryLimit) : setAdding(true)} />
           {!items.length ? <AppText tone="secondary">{tReview("index_empty")}</AppText> : null}
           {items.map((entry) => (
             <PanelCard key={entry.id}>
@@ -185,10 +196,13 @@ function NotebookEntryBody({ entry, openPhoto }: { entry: NotebookEntryDto; open
   );
 }
 
-function NotebookAddForm({ examId, subjects, scope, onBack, onSaved }: {
+function NotebookAddForm({ examId, subjects, scope, photoLimit, onPhotoLimit, onBack, onSaved }: {
   examId: string;
   subjects: ExamSubjectDto[];
   scope: MistakeScope;
+  photoLimit: PaywallLimit | null;
+  /** Set while the store sells Premium: a used-up photo allowance opens its paywall. */
+  onPhotoLimit?: (limit: PaywallLimit) => void;
   onBack: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -232,10 +246,12 @@ function NotebookAddForm({ examId, subjects, scope, onBack, onSaved }: {
         ))}
       </View>
       <EntryPhotoField label={t("entry_photo_label")} photo={photo} onChange={setPhoto}
-        disabled={save.isPending || uploadingSolution} onUploadingChange={setUploadingQuestion} />
+        disabled={save.isPending || uploadingSolution} onUploadingChange={setUploadingQuestion}
+        locked={photoLimit !== null} onLocked={photoLimit && onPhotoLimit ? () => onPhotoLimit(photoLimit) : undefined} />
       <TextField label={t("mistake_note_label")} placeholder={t("mistake_note_placeholder")} value={note} onChangeText={setNote} />
       <EntryPhotoField label={t("entry_solution_photo_label")} photo={solutionPhoto} onChange={setSolutionPhoto}
-        disabled={save.isPending || uploadingQuestion} onUploadingChange={setUploadingSolution} />
+        disabled={save.isPending || uploadingQuestion} onUploadingChange={setUploadingSolution}
+        locked={photoLimit !== null} onLocked={photoLimit && onPhotoLimit ? () => onPhotoLimit(photoLimit) : undefined} />
       <TextField label={t("entry_solution_note_label")} value={solutionNote} onChangeText={setSolutionNote} />
       {save.isError ? <AppText tone="danger">{save.error instanceof Error ? save.error.message : tCommon("error_body")}</AppText> : null}
       <Button label={t("save_mistake_cta")} loading={save.isPending} disabled={uploading}

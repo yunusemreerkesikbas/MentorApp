@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { ApiClientError } from "@mentor/api-client";
 import { ExamType, type WeeklyRecapOfferDto, type WeeklyRecapReportDto, type WeeklyReviewDto } from "@mentor/types";
+import { usePaywall } from "../../components/premium/use-paywall.js";
 import { RecapAccessCard } from "../../components/recap/recap-access-card.js";
 import { RecapDeepAnalysis } from "../../components/recap/recap-deep-analysis.js";
 import { recapArchiveOfferAllowed, recapOpenStep, resolveRecapExam } from "../../components/recap/recap-flow.js";
@@ -21,6 +22,7 @@ import {
 } from "../../lib/coaching-api.js";
 import { fetchExamTaxonomy } from "../../lib/analysis-api.js";
 import { haptics } from "../../lib/haptics.js";
+import { apiErrorCode } from "../../lib/plan-view.js";
 import { markRecapOpened } from "../../lib/recap-opened.js";
 import { newRequestId } from "../../lib/request-id.js";
 import { useAuth } from "../../providers/auth-provider.js";
@@ -44,6 +46,7 @@ export default function WeeklyRecapScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  const paywall = usePaywall();
   const { status, user } = useAuth();
   const examType = user?.examType ?? ExamType.YKS;
   const examVariant = user?.examVariant ?? null;
@@ -171,7 +174,10 @@ export default function WeeklyRecapScreen() {
       void queryClient.invalidateQueries({ queryKey: ["weekly-recap-archive"] });
       setState({ kind: "story", review: report.review, examId: report.examId, report });
     } catch (cause) {
-      setError(message(cause));
+      // A Premium open whose membership has lapsed: the web sends the student to the paywall.
+      const premiumGone = apiErrorCode(cause) === "PAYMENT_PREMIUM_REQUIRED" && paywall.canSell;
+      if (premiumGone) paywall.open("deep.analysis");
+      else setError(message(cause));
       try {
         setState({ kind: "offer", offer: await loadOffer(offer.examId, offer.weekStart) });
       } catch (refreshError) {

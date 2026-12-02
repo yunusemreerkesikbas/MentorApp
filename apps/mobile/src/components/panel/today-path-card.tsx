@@ -14,6 +14,7 @@ import { useDailyGreeting } from "../../lib/premium.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "../ui/text.js";
+import { PremiumLockNudge } from "../premium/premium-lock-nudge.js";
 import { CompanionBubble } from "./companion-bubble.js";
 import { ActionSheet, LedgeButton } from "./primitives.js";
 import { TodayPath } from "./today-path.js";
@@ -84,7 +85,9 @@ export function TodayPathCard({
           text={greeting ?? data.motivationalLine}
           aiLabel={greeting ? t("path_note_label") : null}
           mood={cta.kind === "DAY_COMPLETE" ? "happy" : "default"}
-        />
+        >
+          {greeting ? null : <PremiumLockNudge feature="daily.greeting" label="nudge_greeting" />}
+        </CompanionBubble>
 
         <AppText accessibilityRole="header" style={styles.title}>
           {title}

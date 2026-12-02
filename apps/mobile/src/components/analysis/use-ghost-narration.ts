@@ -8,7 +8,7 @@ import { useAppAvailability } from "../../providers/availability-provider.js";
 
 /**
  * Web `use-ghost-narration`: Premium students get Puhu's line on their latest attempt in place of
- * the rule-based headline. Free students see the headline and nothing else (no lock on the phone).
+ * the rule-based headline. Free students see the headline with a Premium nudge while the store channel is open.
  */
 export function useGhostNarration(analysis: CoachingAnalysisDto | undefined, examId: string | undefined): string | null {
   const subscription = useSubscriptionView();

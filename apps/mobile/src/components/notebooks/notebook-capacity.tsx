@@ -1,13 +1,21 @@
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchNotebookSlotQuote, purchaseNotebookSlot } from "../../lib/coaching-api.js";
+import type { PaywallLimit } from "../../lib/paywall.js";
 import { newRequestId } from "../../lib/request-id.js";
-import { useTranslations } from "../../providers/i18n-provider.js";
+import { premiumEn } from "../../i18n/premium-en.js";
+import { premiumTr } from "../../i18n/premium-tr.js";
+import { usePaywall } from "../premium/use-paywall.js";
+import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { FormSheet } from "../panel/primitives.js";
 import { AppText, Button, Skeleton } from "../ui/index.js";
 
-export function NotebookCapacity({ count, close }: { count: number; close: () => void }) {
+/** The web's capacity dialog: a Coin slot, and "See Premium options" while the store sells it. */
+export function NotebookCapacity({ count, limit, close }: { count: number; limit: PaywallLimit | null; close: () => void }) {
   const t = useTranslations("notebooks");
+  const { locale } = useLocale();
+  const copy = locale === "en" ? premiumEn : premiumTr;
+  const paywall = usePaywall();
   const client = useQueryClient();
   const pending = useRef<{ expectedCost: number; expectedPurchasedSlots: number; idempotencyKey: string } | null>(null);
   const quote = useQuery({ queryKey: ["notebook-slots"], queryFn: fetchNotebookSlotQuote });
@@ -24,5 +32,10 @@ export function NotebookCapacity({ count, close }: { count: number; close: () =>
         buy.mutate(pending.current);
       }} /> : offer.status === "INSUFFICIENT_COIN" ? <AppText tone="secondary">{t("balance", { n: offer.coinConfirmed, cost: offer.cost })}</AppText> : null}
     {buy.isError && <AppText tone="danger">{buy.error.message || t("error")}</AppText>}
+    {paywall.canSell && <>
+      {!offer?.canPurchase && !quote.isPending && <AppText tone="secondary">{copy.notebookPremiumBody}</AppText>}
+      <Button label={copy.notebookPremium} variant="secondary" disabled={buy.isPending}
+        onPress={() => { close(); paywall.open(undefined, limit ?? undefined); }} />
+    </>}
   </FormSheet>;
 }

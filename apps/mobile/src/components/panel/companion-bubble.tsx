@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { art, careerArt, puhuSpeakingArt } from "../../lib/art.js";
@@ -21,11 +21,14 @@ export function CompanionBubble({
   text,
   mood = "default",
   aiLabel = null,
+  children,
 }: {
   text: string;
   mood?: "default" | "happy" | "encouraging" | "winking";
   /** Set when the line was written by the AI; a rule-based line passes none and never pretends. */
   aiLabel?: string | null;
+  /** Under the line, inside the bubble (the web passes its Premium nudge here). */
+  children?: ReactNode;
 }) {
   const { user } = useAuth();
   const { palette } = useThemeTokens();
@@ -61,6 +64,7 @@ export function CompanionBubble({
         ) : null}
         {/* Keyed by the text, so a new note starts folded and is measured again. */}
         <ExpandableNote key={text} text={text} />
+        {children}
       </View>
     </View>
   );

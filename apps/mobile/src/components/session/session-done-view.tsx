@@ -14,6 +14,7 @@ import { fetchTodayPanel } from "../../lib/coaching-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { scheduleSessionReturnReminder } from "../../lib/notifications-api.js";
 import { useIsPremium } from "../../lib/premium.js";
+import { PremiumLockNudge } from "../premium/premium-lock-nudge.js";
 import { COMPLETION_STAR_TOTAL, sessionStarFill, shareableMinutes } from "../../lib/session-view.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
@@ -107,7 +108,7 @@ export function SessionDoneView({
     try {
       await onSubmitFeedback(mood, note.trim() || undefined);
       setStatus("saved");
-      // Puhu's reflection is a Premium extra; a free account sees nothing here (no sales on mobile).
+      // Puhu's reflection is a Premium extra; a free account sees the Premium nudge instead.
       if (session && premium && availability.aiCoach) {
         setReflecting(true);
         http<SessionReflectionDto>("/v1/coach/session-reflection", { method: "POST", body: JSON.stringify({ sessionId: session.id }) })
@@ -164,6 +165,9 @@ export function SessionDoneView({
             </Pressable>
           ) : null}
           {reflecting ? <AppText style={[soft, styles.center]}>{t("reflection_loading")}</AppText> : null}
+          {!reflecting && !reflection && session ? (
+            <View style={styles.nudge}><PremiumLockNudge feature="session.reflection" label="nudge_session" color={look.scenic ? look.ink : look.selectedInk} /></View>
+          ) : null}
           {reflection ? (
             <View style={[styles.outline, { borderColor: look.glassBorder, alignItems: "flex-start" }]}>
               <AppText style={ink}>{reflection}</AppText>
@@ -220,6 +224,7 @@ export function SessionDoneView({
 const styles = StyleSheet.create({
   card: { gap: 16, padding: 20, borderRadius: 20, borderWidth: 1, alignItems: "stretch" },
   center: { textAlign: "center" },
+  nudge: { alignItems: "center" },
   bold: { fontWeight: "700" },
   stats: { gap: 8 },
   stat: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, borderWidth: 1 },
