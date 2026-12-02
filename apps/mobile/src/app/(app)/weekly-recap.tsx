@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
@@ -47,6 +47,7 @@ export default function WeeklyRecapScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const paywall = usePaywall();
+  const navigation = useNavigation();
   const { status, user } = useAuth();
   const examType = user?.examType ?? ExamType.YKS;
   const examVariant = user?.examVariant ?? null;
@@ -114,15 +115,21 @@ export default function WeeklyRecapScreen() {
   const shownWeek = shown?.weekStart;
   useEffect(() => {
     if (!shownExam || !shownWeek || busy) return;
-    const subscription = AppState.addEventListener("change", (next) => {
-      if (next !== "active") return;
-      // ponytail: a failed background refetch keeps the shown offer; opening re-quotes on the server anyway.
-      loadOffer(shownExam, shownWeek)
+    // ponytail: a failed background refetch keeps the shown offer; opening re-quotes on the server anyway.
+    const refresh = () =>
+      void loadOffer(shownExam, shownWeek)
         .then((offer) => setState((now) => (now.kind === "offer" ? { kind: "offer", offer } : now)))
         .catch(() => undefined);
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") refresh();
     });
-    return () => subscription.remove();
-  }, [shownExam, shownWeek, busy, loadOffer]);
+    // Back from the in-app Premium screen: a purchase there changes the offer too.
+    const unfocus = navigation.addListener("focus", refresh);
+    return () => {
+      subscription.remove();
+      unfocus();
+    };
+  }, [shownExam, shownWeek, busy, loadOffer, navigation]);
 
   // The panel card turns into "watch again" once a READY story has loaded.
   const storyStart =
@@ -175,9 +182,9 @@ export default function WeeklyRecapScreen() {
       setState({ kind: "story", review: report.review, examId: report.examId, report });
     } catch (cause) {
       // A Premium open whose membership has lapsed: the web sends the student to the paywall.
-      const premiumGone = apiErrorCode(cause) === "PAYMENT_PREMIUM_REQUIRED" && paywall.canSell;
-      if (premiumGone) paywall.open("deep.analysis");
-      else setError(message(cause));
+      // The cached subscription may still say Premium, so the store is asked again first.
+      const sold = apiErrorCode(cause) === "PAYMENT_PREMIUM_REQUIRED" && (await paywall.recheck("deep.analysis"));
+      if (!sold) setError(message(cause));
       try {
         setState({ kind: "offer", offer: await loadOffer(offer.examId, offer.weekStart) });
       } catch (refreshError) {

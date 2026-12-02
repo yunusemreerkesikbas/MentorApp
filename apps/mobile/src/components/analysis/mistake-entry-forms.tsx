@@ -45,6 +45,12 @@ export function EntryPhotoField({ label, photo, onChange, disabled, locked, onLo
     onUploadingChange?.(true);
     upload.mutate(source);
   };
+  // A save or the other upload in flight holds the paywall too: leaving would drop the result.
+  const choose = (source: "camera" | "gallery") => {
+    if (disabled || upload.isPending) return;
+    if (locked) onLocked?.();
+    else pick(source);
+  };
   return (
     <View style={{ gap: space.sm }}>
       <AppText variant="caption" tone="secondary">{label}</AppText>
@@ -56,8 +62,8 @@ export function EntryPhotoField({ label, photo, onChange, disabled, locked, onLo
       ) : (
         locked && !onLocked ? null : (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-            <Chip label={t("entry_photo_camera")} onPress={() => (locked ? onLocked?.() : pick("camera"))} />
-            <Chip label={t("entry_photo_gallery")} onPress={() => (locked ? onLocked?.() : pick("gallery"))} />
+            <Chip label={t("entry_photo_camera")} onPress={() => choose("camera")} />
+            <Chip label={t("entry_photo_gallery")} onPress={() => choose("gallery")} />
           </View>
         )
       )}
