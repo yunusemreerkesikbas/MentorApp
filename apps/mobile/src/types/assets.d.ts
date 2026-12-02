@@ -20,3 +20,9 @@ declare module "*.mp3" {
   const assetId: number;
   export default assetId;
 }
+
+/** A vector asset: `expo-image` draws the asset id (the paywall's Premium mark). */
+declare module "*.svg" {
+  const assetId: number;
+  export default assetId;
+}

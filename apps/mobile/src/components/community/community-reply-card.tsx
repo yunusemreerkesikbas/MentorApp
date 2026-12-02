@@ -38,6 +38,9 @@ import { CommunityEditSheet } from "./community-edit-sheet.js";
 import {
   DeleteForumConfirmDialog,
   ReportReasonSheet,
+  BlockUserDialog,
+  useBlocksCopy,
+  type BlockTarget,
   type ReportTarget,
 } from "./moderation-sheets.js";
 
@@ -181,6 +184,8 @@ export function CommunityReplyCard({
     }
   }
 
+  const tBlocks = useBlocksCopy();
+  const [blockTarget, setBlockTarget] = useState<BlockTarget | null>(null);
   const isOwn = Boolean(user && item.authorId === user.id);
   const allowDelete = Boolean(item.capabilities?.canDelete) || isOwn;
   const { canEdit } = communityContentActions(item.capabilities, "post");
@@ -189,6 +194,9 @@ export function CommunityReplyCard({
     ...(canEdit ? [{ label: copy("edit"), onPress: () => setEditOpen(true) }] : []),
     ...(!isOwn
       ? [{ label: t("report"), onPress: () => setReportTarget({ targetType: ModerationTargetType.POST, targetId: item.id }) }]
+      : []),
+    ...(!isOwn && item.authorId
+      ? [{ label: tBlocks("block_action"), onPress: () => setBlockTarget({ userId: item.authorId, name: item.authorName }) }]
       : []),
     ...(allowDelete
       ? [{ label: t("delete"), tone: "danger" as const, onPress: () => setDeleteOpen(true) }]
@@ -306,6 +314,7 @@ export function CommunityReplyCard({
       {editOpen ? <CommunityEditSheet target={{ kind: "post", id: item.id, body: item.body }}
         onClose={() => setEditOpen(false)} /> : null}
       <ReportReasonSheet target={reportTarget} onClose={() => setReportTarget(null)} />
+      <BlockUserDialog target={blockTarget} onClose={() => setBlockTarget(null)} />
       <DeleteForumConfirmDialog visible={deleteOpen} onCancel={() => setDeleteOpen(false)} onConfirm={() => void handleDeleteConfirm()} />
     </PanelCard>
   );

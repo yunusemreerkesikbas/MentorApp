@@ -303,3 +303,11 @@ export interface CommunitySummary {
   level: CommunityLevelView | null;
   leaderboard: LeaderboardView | null;
 }
+
+/** GET /v1/forum/blocks — members the viewer blocked in the community, newest first. */
+export interface BlockedUser {
+  userId: string;
+  displayName: string;
+  username: string | null;
+  avatarUrl: string | null;
+}

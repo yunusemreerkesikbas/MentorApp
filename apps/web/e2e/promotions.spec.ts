@@ -37,6 +37,8 @@ const plans: PlanDto[] = [
     seatCount: 0,
   purchaseEnabled: true,
   redirectToMobile: false,
+  storePurchaseEnabled: false,
+  storeProductId: "premium_monthly",
   },
 ];
 

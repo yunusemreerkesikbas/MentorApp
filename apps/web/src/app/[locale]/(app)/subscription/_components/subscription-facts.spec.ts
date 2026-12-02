@@ -16,6 +16,8 @@ const plan: PlanDto = {
   seatCount: 0,
   purchaseEnabled: true,
   redirectToMobile: false,
+  storePurchaseEnabled: false,
+  storeProductId: "premium_monthly",
 };
 
 const active: SubscriptionDto = {
@@ -28,6 +30,7 @@ const active: SubscriptionDto = {
   currentPeriodEnd: "2026-09-12T10:00:00.000Z",
   cancelAtPeriodEnd: false,
   sponsored: false,
+  store: null,
 };
 
 const entitlement = (reason: string, validUntil: string | null): EntitlementDto => ({
@@ -104,6 +107,22 @@ describe("listSubscriptionFacts", () => {
       "renewal",
     ]);
     expect(facts.find((fact) => fact.id === "renewal")?.renewal).toBe("auto");
+  });
+
+  it("leaves out our price for a store subscription: the store charged its own", () => {
+    const facts = listSubscriptionFacts({
+      entitlement: entitlement("ACTIVE", active.currentPeriodEnd),
+      subscription: { ...active, store: "APP_STORE" },
+      plan,
+    });
+
+    expect(facts.map((fact) => fact.id)).toEqual([
+      "billing",
+      "started",
+      "period_start",
+      "next_renewal",
+      "renewal",
+    ]);
   });
 
   it("switches to access-end copy when cancel is scheduled", () => {

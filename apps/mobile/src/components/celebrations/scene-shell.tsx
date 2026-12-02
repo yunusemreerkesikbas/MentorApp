@@ -59,6 +59,11 @@ export interface SceneShellProps {
   tone?: "play" | "gold";
   closeLabel?: string;
   onClose?: () => void;
+  /** A goodbye rather than a win: no burst, no success haptic, a softer eyebrow. */
+  quiet?: boolean;
+  /** A plain text button under the ledge ("Şimdilik değil"). */
+  secondaryLabel?: string;
+  onSecondary?: () => void;
 }
 
 export function SceneShell({
@@ -74,6 +79,9 @@ export function SceneShell({
   tone = "play",
   closeLabel,
   onClose,
+  quiet = false,
+  secondaryLabel,
+  onSecondary,
 }: SceneShellProps) {
   const insets = useSafeAreaInsets();
   const land = useRef(new Animated.Value(0)).current;
@@ -84,7 +92,7 @@ export function SceneShell({
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
-    const beat = setTimeout(() => haptics.success(), 260);
+    const beat = setTimeout(() => (quiet ? haptics.lightImpact() : haptics.success()), 260);
     if (reduceMotion) {
       // Everything in place at once, nothing that keeps moving; the haptic still marks it.
       for (const value of [land, copy, ledge]) value.setValue(1);
@@ -122,7 +130,7 @@ export function SceneShell({
       sky.stop();
       clearTimeout(beat);
     };
-  }, [burst, copy, land, ledge, reduceMotion, twinkle]);
+  }, [burst, copy, land, ledge, quiet, reduceMotion, twinkle]);
 
   const gold = tone === "gold";
 
@@ -202,7 +210,7 @@ export function SceneShell({
                 <Circle cx={GLOW_SIZE / 2} cy={GLOW_SIZE / 2} r={GLOW_SIZE / 2} fill="url(#sceneGlow)" />
               </Svg>
             </Animated.View>
-            {Array.from({ length: BURST_COUNT }, (_, index) => {
+            {Array.from({ length: quiet ? 0 : BURST_COUNT }, (_, index) => {
               const angle = (index / BURST_COUNT) * Math.PI * 2;
               const reach = 150 + (index % 3) * 22;
               return (
@@ -251,7 +259,7 @@ export function SceneShell({
               },
             ]}
           >
-            <AppText style={[styles.eyebrow, { color: NIGHT.eyebrow }]}>{eyebrow}</AppText>
+            <AppText style={[styles.eyebrow, { color: quiet ? NIGHT.body : NIGHT.eyebrow }]}>{eyebrow}</AppText>
             <AppText accessibilityRole="header" style={[styles.title, { color: NIGHT.ink }]}>
               {title}
             </AppText>
@@ -290,6 +298,11 @@ export function SceneShell({
           >
             <AppText style={[styles.ledgeLabel, { color: gold ? "#3B2A05" : "#0F2233" }]}>{cta}</AppText>
           </Pressable>
+          {secondaryLabel && onSecondary ? (
+            <Pressable accessibilityRole="button" onPress={onSecondary} style={styles.secondary}>
+              <AppText style={[styles.secondaryLabel, { color: NIGHT.body }]}>{secondaryLabel}</AppText>
+            </Pressable>
+          ) : null}
           {error ? (
             <AppText accessibilityRole="alert" style={[styles.error, { color: NIGHT.body }]}>
               {error}
@@ -391,6 +404,17 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 22,
     fontWeight: "800",
+  },
+  secondary: {
+    marginTop: 8,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryLabel: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "700",
   },
   error: {
     marginTop: 12,

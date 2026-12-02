@@ -36,7 +36,14 @@ import { CommunityAvatar } from "./community-avatar.js";
 import { useCommunityCopy } from "./community-copy.js";
 import { CommunityEditSheet } from "./community-edit-sheet.js";
 import { ForumPollCard } from "./forum-poll-card.js";
-import { DeleteForumConfirmDialog, ReportReasonSheet, type ReportTarget } from "./moderation-sheets.js";
+import {
+  BlockUserDialog,
+  DeleteForumConfirmDialog,
+  ReportReasonSheet,
+  useBlocksCopy,
+  type BlockTarget,
+  type ReportTarget,
+} from "./moderation-sheets.js";
 
 const PICKER_ENTER = FadeIn.duration(150);
 const PICKER_EXIT = FadeOut.duration(120);
@@ -202,6 +209,8 @@ export function FeedPostCard({
     }
   }
 
+  const tBlocks = useBlocksCopy();
+  const [blockTarget, setBlockTarget] = useState<BlockTarget | null>(null);
   const isOwn = Boolean(user && post.author.id === user.id);
   const allowDelete = post.canDelete || isOwn;
   const { canEdit, canPin } = communityContentActions(post.capabilities, "thread");
@@ -211,6 +220,9 @@ export function FeedPostCard({
     ...(canPin ? [{ label: copy(post.isPinned ? "unpin" : "pin"), onPress: () => void handlePin() }] : []),
     ...(!isOwn
       ? [{ label: t("report"), onPress: () => setReportTarget({ targetType: ModerationTargetType.THREAD, targetId: post.id }) }]
+      : []),
+    ...(!isOwn && post.author.id
+      ? [{ label: tBlocks("block_action"), onPress: () => setBlockTarget({ userId: post.author.id, name: post.author.displayName }) }]
       : []),
     ...(allowDelete ? [{ label: t("delete"), tone: "danger" as const, onPress: () => setDeleteOpen(true) }] : []),
   ];
@@ -398,6 +410,7 @@ export function FeedPostCard({
       {editOpen ? <CommunityEditSheet target={{ kind: "thread", id: post.id, title: post.title, body: post.body }}
         onClose={() => setEditOpen(false)} /> : null}
       <ReportReasonSheet target={reportTarget} onClose={() => setReportTarget(null)} />
+      <BlockUserDialog target={blockTarget} onClose={() => setBlockTarget(null)} />
       <DeleteForumConfirmDialog visible={deleteOpen} onCancel={() => setDeleteOpen(false)} onConfirm={() => void handleDeleteConfirm()} />
     </PanelCard>
   );

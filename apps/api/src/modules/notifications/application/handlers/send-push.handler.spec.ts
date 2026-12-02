@@ -17,6 +17,7 @@ function makeHandler(overrides?: {
   expoTokens?: unknown[];
   deleteWeb?: ReturnType<typeof vi.fn>;
   deleteMobile?: ReturnType<typeof vi.fn>;
+  enqueue?: ReturnType<typeof vi.fn>;
 }) {
   let inTransaction = false;
   const db = {
@@ -30,7 +31,8 @@ function makeHandler(overrides?: {
     }),
   };
   const webSend = overrides?.webSend ?? vi.fn();
-  const mobileSend = overrides?.mobileSend ?? vi.fn();
+  const mobileSend = overrides?.mobileSend ?? vi.fn().mockResolvedValue({ ticketId: null });
+  const enqueue = overrides?.enqueue ?? vi.fn().mockResolvedValue({ jobId: "job-1" });
   const deleteWeb = overrides?.deleteWeb ?? vi.fn();
   const deleteMobile = overrides?.deleteMobile ?? vi.fn();
   const deliveries = {
@@ -58,6 +60,7 @@ function makeHandler(overrides?: {
       listByUserId: vi.fn().mockResolvedValue(overrides?.expoTokens ?? []),
       deleteByToken: deleteMobile,
     } as never,
+    { enqueue } as never,
   );
 
   return {
@@ -68,6 +71,7 @@ function makeHandler(overrides?: {
     deleteMobile,
     deliveries,
     claims,
+    enqueue,
     isInTransaction: () => inTransaction,
   };
 }
@@ -107,6 +111,7 @@ describe("SendPushHandler network boundaries", () => {
     });
     h.mobileSend.mockImplementation(async () => {
       seenInTx = h.isInTransaction();
+      return { ticketId: "ticket-1" };
     });
 
     await h.handler.handle({ ...data, url: "/plan" });
@@ -119,6 +124,22 @@ describe("SendPushHandler network boundaries", () => {
       url: "/plan",
     });
     expect(h.claims.complete).toHaveBeenCalledOnce();
+    expect(h.deliveries.tryRecord).toHaveBeenCalledOnce();
+    expect(h.enqueue).toHaveBeenCalledWith(
+      "notifications.check-push-receipts",
+      { userId: data.userId, tickets: [{ token, ticketId: "ticket-1" }] },
+      expect.objectContaining({ runAt: expect.any(Date) }),
+    );
+  });
+
+  it("keeps a sent push delivered when the receipt check cannot be queued", async () => {
+    const h = makeHandler({
+      expoTokens: [{ id: "m1", token: "ExponentPushToken[queue_down_123456789]", platform: "ios" }],
+      mobileSend: vi.fn().mockResolvedValue({ ticketId: "ticket-2" }),
+      enqueue: vi.fn().mockRejectedValue(new Error("queue down")),
+    });
+
+    await expect(h.handler.handle(data)).resolves.toBeUndefined();
     expect(h.deliveries.tryRecord).toHaveBeenCalledOnce();
   });
 

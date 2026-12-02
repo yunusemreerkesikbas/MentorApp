@@ -1,0 +1,22 @@
+/** Friend invite link copy (web `invite_landing`), Puhu register. No discount line: it is a web checkout promise. */
+export const inviteTr = {
+  title: "{name} seni davet etti!",
+  body: "PuhuKoç'ta birlikte çalışalım mı?",
+  code_label: "Davet kodun",
+  disclosure: "{name} katıldığını görecek. Premium'a geçersen ona Coin düşer.",
+  start: "Hemen başla",
+  login: "Zaten hesabım var",
+  accept: "Daveti kabul et",
+  accepted: "Harika, artık birliktesiniz!",
+  accept_failed: "Şimdi kabul edilmedi. Biraz sonra bir daha deneyelim.",
+  go_panel: "Panele git",
+  redeemed_state: "{name} davetiyle geldin!",
+  invalid_title: "Bu davet bağlantısı çalışmıyor.",
+  invalid_body: "Gönderen kişiden yeni bir bağlantı isteyebilirsin.",
+  invalid_cta: "Yine de başla",
+  closed_title: "Bu davet yeni gelenler için.",
+  closed_body: "Davet kodu, kayıttan sonraki ilk günlerde ve ilk ödemeden önce kullanılabiliyor.",
+  failed_title: "Davet şimdi yüklenmedi.",
+  failed_body: "Biraz sonra bir daha deneyelim.",
+  retry: "Yeniden dene",
+} as const;

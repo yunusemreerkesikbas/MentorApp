@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import { AnnouncementDispatchHandler } from "./handlers/announcement-dispatch.handler";
+import { CheckPushReceiptsHandler } from "./handlers/check-push-receipts.handler";
 import { PlanEventReminderHandler } from "./handlers/plan-event-reminder.handler";
 import { SendEmailHandler } from "./handlers/send-email.handler";
 import { SendPushHandler } from "./handlers/send-push.handler";
@@ -17,11 +18,13 @@ export class JobHandlersRegistrar implements OnModuleInit {
     private readonly sessionReturn: SessionReturnReminderHandler,
     private readonly announcementDispatch: AnnouncementDispatchHandler,
     private readonly planEventReminder: PlanEventReminderHandler,
+    private readonly pushReceipts: CheckPushReceiptsHandler,
   ) {}
 
   onModuleInit(): void {
     this.runner.registerHandler(JobName.SEND_EMAIL, (p) => this.sendEmail.handle(p));
     this.runner.registerHandler(JobName.SEND_PUSH, (p) => this.sendPush.handle(p));
+    this.runner.registerHandler(JobName.CHECK_PUSH_RECEIPTS, (p) => this.pushReceipts.handle(p));
     this.runner.registerHandler(JobName.SESSION_RETURN_REMINDER, (p) =>
       this.sessionReturn.handle(p),
     );

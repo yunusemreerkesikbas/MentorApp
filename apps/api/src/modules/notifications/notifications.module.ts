@@ -21,6 +21,7 @@ import { AnnouncementDispatchHandler } from "./application/handlers/announcement
 import { PlanEventReminderHandler } from "./application/handlers/plan-event-reminder.handler";
 import { SendEmailHandler } from "./application/handlers/send-email.handler";
 import { SendPushHandler } from "./application/handlers/send-push.handler";
+import { CheckPushReceiptsHandler } from "./application/handlers/check-push-receipts.handler";
 import { SessionReturnReminderHandler } from "./application/handlers/session-return-reminder.handler";
 import { JobHandlersRegistrar } from "./application/job-handlers.registrar";
 import { JobRunnerService } from "./application/job-runner.service";
@@ -72,6 +73,7 @@ import { NotificationsController } from "./presentation/notifications.controller
     JobHandlersRegistrar,
     SendEmailHandler,
     SendPushHandler,
+    CheckPushReceiptsHandler,
     PlanEventReminderHandler,
     SessionReturnReminderHandler,
     AnnouncementDispatchHandler,

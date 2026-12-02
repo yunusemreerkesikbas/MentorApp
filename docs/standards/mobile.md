@@ -24,6 +24,53 @@
   release for breaking changes.
 - [x] Build/release via **EAS** (`apps/mobile/eas.json`); pipeline with `expo-cicd-workflows`.
 
+## Store release
+- **Profiles (`eas.json`).** `development` builds the dev client as an internal APK. `preview` builds an internal
+  APK against staging. `production` builds an AAB and the App Store build with `autoIncrement`. Each profile
+  pulls the EAS environment of the same name (`development`, `preview`, `production`). `appVersionSource:
+  remote` keeps build numbers on EAS; `version` in `app.config.ts` is the marketing version.
+  `submit.production` only targets Play's internal track as a draft, and holds no credentials.
+  `development-store` is the dev client under the store bundle id (`com.puhukoc.app`): App Store sandbox and
+  Play test purchases only work for the id that owns the products, so IAP QA runs on this profile.
+- **EAS environment variables** (set on expo.dev, never in the repo): `EXPO_PUBLIC_API_URL`,
+  `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (public SDK
+  keys) and `GOOGLE_SERVICES_JSON` (a file variable; `app.config.ts` also reads a local `./google-services.json`).
+- **Build archive (`.easignore`, repo root).** It replaces `.gitignore` for EAS, so it repeats those rules, and it
+  keeps `apps/web/public` because `art.ts` imports from it. On Windows, write a nested folder rule without a
+  trailing slash (`apps/web/src`, not `apps/web/src/`); EAS skips the slashed form. Check the archive with
+  `eas build:inspect --stage archive --output <dir>`.
+- **Native projects are generated** (`expo prebuild`); `apps/mobile/android/` and `apps/mobile/ios/` are ignored.
+  Prebuild rewrites the `android`/`ios` scripts in `package.json`; do not commit that change.
+- **Icons** (`apps/mobile/assets/`) come from the owner-picked avatar
+  `marketing/social/profile/puhukoc-avatar-source.png`: a 1024 px opaque `icon.png`; an `adaptive-icon.png`
+  with the avatar at 660 px inside the safe zone, on `#2A4ECB` (the avatar's own blue); a 512 px
+  `splash-icon.png` on the same blue; and a 96 px white-silhouette `notification-icon.png`. Native icons are
+  the one place images are copied into the app (`art.ts` still serves all in-app art from `apps/web/public`).
+- **Signing lives in EAS credentials** (`eas credentials`): the Android upload keystore, the iOS distribution
+  certificate and provisioning profile, the APNs key and the FCM V1 service account key. `.gitignore`
+  covers keystores, `*.p8`/`*.p12`, service-account JSON, `google-services.json` and `credentials.json`.
+- **Local Android release on Windows** (`eas build --local` does not run on Windows): `APP_ENV=production npx
+  expo prebuild -p android --no-install`, then `gradlew bundleRelease`. The result is signed with the debug key,
+  so it is a smoke test only and never an upload. If Gradle stops at "Unable to establish loopback
+  connection", set `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<a writable folder>`. From a deep
+  worktree path (2026-11-23, `.claude/worktrees/...`) the native C++ setup of `react-native-screens` and
+  `react-native-worklets` fails (`prefab_command.bat` does not start, most likely the Windows path limit):
+  build from a short checkout path or on EAS.
+- **EAS project:** `@yemredevs-team/puhukoc` (`owner` + `extra.eas.projectId` in `app.config.ts`, created
+  2026-11-23; the id is public). `EXPO_PUBLIC_EAS_PROJECT_ID` still overrides it.
+- **Access still missing (2026-11-23), and what each one blocks:**
+
+  | Access | Blocks |
+  |---|---|
+  | App Store Connect app (`com.puhukoc.app`). Apple Developer (team `QPS4C2DR25`, Individual), the owner's iPhone, ad hoc signing and APNs key `48PB8JGKKA` on all three profiles are done (2026-11-25); the iOS preview build installs and opens | TestFlight builds, IAP products, sandbox testers, review |
+  | Google Play Console app + service account + license testers | Internal testing track, Play Billing products and base plans, sandbox purchases, `eas submit` |
+  | Nothing for Android push: Firebase project `puhukoc-d7fdc` (three Android packages), `GOOGLE_SERVICES_JSON` in all EAS environments and the FCM V1 key on all three profiles are done (2026-11-24). Delivery on a device (Android or iOS) is still unverified: the production API answers 404 on `POST /v1/notifications/mobile-push-tokens` until this branch's API is deployed | API deploy |
+  | RevenueCat (project `Puhukoc`; entitlement `premium`, Play app and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` in EAS done 2026-11-23): App Store app + iOS key, Play service credentials, secret key on the API, offering `default` with `premium_monthly`, webhook to `/v1/webhooks/revenuecat` | Any real purchase, restore or server sync |
+  | Apple Paid Apps Agreement, Google payments profile | Selling at all |
+
+- **Going live, in order** (nothing done yet): set `REVENUECAT_*` on the API and deploy → products approved in both
+  stores → `payments.mobile.enabled = true` → `payments.web.redirect_to_mobile` only if the web stops selling.
+
 ## Don't
 - ❌ Expo Router API routes (backend) · ❌ copying types/schemas between web and mobile · ❌ off-DESIGN values ·
   ❌ synchronous heavy work · ❌ importing `@mentor/ui` root in RN (always import `@mentor/ui/tokens`).
@@ -34,8 +81,18 @@
   keyboard handling, 44dp touch targets).
 - [x] **Art comes straight from `apps/web/public`** through `apps/mobile/src/lib/art.ts`; do not copy images
   into the mobile app. Icons are Solar via `@solar-icons/react-native` (same import paths as the web).
-- [x] **No Premium upsell on mobile until in-app purchase exists** (PREMIUM badges, trial card, locked
-  nudges stay hidden). A user who subscribed on the web still gets the hero mask, masked Puhu and the daily note.
+- [x] **Premium is sold only on `/premium`, through App Store / Google Play** (`src/lib/store-purchases.ts`,
+  RevenueCat). The buy button shows only while the backend opens the student store channel
+  (`PlanDto.storePurchaseEnabled`) and the build carries a RevenueCat key; PREMIUM badges, trial cards and
+  locked nudges elsewhere stay hidden until a design round adds them. Premium itself is always the
+  backend's `GET /v1/subscription`, whichever channel sold it (web, store, coach seat).
+  **One rule: mobile sells Premium only while the store channel is open** (`storePurchaseEnabled` + a
+  RevenueCat key). Older entries that say "Premium satışı gizli" or "purchases stay off on mobile" mean the
+  channel-closed case; with the channel closed no screen shows a price, a buy button or a Premium line.
+- [x] **Never sell over an open subscription.** A web subscription or a pending web checkout reads "change it
+  on puhukoc.com"; a store subscription reads "manage it in the store"
+  (`storeScreenMode` in `src/lib/store-purchase-view.ts`). Store copy follows Apple 3.1.2: price, renewal
+  period, auto-renew and how to cancel, with links to the Terms and the Privacy Policy.
 
 - [x] **Reward scenes keep the web's art, copy, order and rules; only the motion is simpler.** One
   `SceneShell` stage (`src/components/celebrations/`) built on `Animated` with the native driver, a haptic
@@ -60,6 +117,10 @@
 
 - **2026-11-26 | APP-142 Mobil parite · Durak 1 Profil & ayarlar (A-002).** Ayarlar ekranı web `/ayarlar` sırasına geldi: kimlik (kalem, e-posta doğrulama hapı, topluluk profili), profil düzenleme sheet’i (avatar `putDevicePhoto`), koç veri kapsamı, Google durumu (bağlama web’de), Uygulama kartı (dil/tema satır içi, tavsiye, yardım), Kazanımlar (Bakiye/Görevler/Davet sheet’leri), Hesap kartı (hedef sınav satırı, katılım, koçum, koç ol, silme) ve 6 yasal belge (`expo-web-browser`). Premium satışı gizli. Plan `docs/plans/2026-11-25-mobile-profil-plan.md`, kanıt `apps/mobile/.expo/qa/2026-11-25-profil/`.
   - **Gotcha:** `react-native-reanimated` Expo Go 58.0.5 ile aynı sürümde (4.7.1) kalmalı; 4.7.2 JS tarafı “Cannot convert undefined value to object” verir.
+
+- **2026-11-23 | APP-142 Faz 5 (in-app purchase).** `/premium` buys and restores through `react-native-purchases` 11.0.1 (no config plugin; Expo Go runs it in preview mode, so a real purchase needs a development build). The app logs RevenueCat in as `users.id` before each purchase or restore, then calls `POST /v1/subscription/store/sync` and caches the returned view under `["subscription"]`. A user cancel stays silent. A pending payment (`PAYMENT_PENDING_ERROR`) says Premium opens once it is approved, and the webhook opens it. A store account that already owns the subscription (`PRODUCT_ALREADY_PURCHASED` / `RECEIPT_ALREADY_IN_USE`) is pointed to restore. Copy lives in `src/i18n/premium-{tr,en}.ts` (Companion register) and is not registered in the shared catalog. Unit: `store-purchase-view.spec.ts`. The backend path is covered by `apps/api/test/store-subscriptions.e2e-spec.ts` (sandbox webhooks against a stubbed RevenueCat).
+  - **Not yet verified on a device:** the real store sheet, a sandbox purchase, restore, an Android pending payment and the account switch. These need RevenueCat keys, App Store Connect / Play Console products and a development build (see § Store release).
+  - **Handoff (shared files):** the settings screen needs a row that pushes `/premium` (`src/app/(app)/(tabs)/settings.tsx`, Oturum 1).
 
 - **2026-11-23 | APP-142 Phase 3.** The dashboard links to the notebook desk and goal board. Analysis and notifications open the matching notebook or review scope. The page editor uses the shared notebook document, while the collage uses the shared board coordinates, templates, palette and sticker assets. Camera permission is requested at capture. Private media binds reads to the signed-in session. Save errors leave the draft available for retry. See `apps/mobile/src/components/notebooks/` and `apps/mobile/src/components/vision-board/`.
   - **Android QA pending.** Expo produced an Android bundle. The `Puhu_Pixel` session could not start because ADB failed to initialize and the execution environment denied local connections. The remaining 411 dp TR Light and 360 dp EN Dark runs cover notebook photo save and reopen, the review fan, board save and reopen, community sharing, offline retry and Android Back.
@@ -207,7 +268,7 @@
     `flattenPlanAdaptationChanges`, `parsePlanAdaptationQuery`, `isPremiumFeatureAvailable`).
   - **Usage:** `pnpm --filter @mentor/mobile test | typecheck | lint`. The Coin path needs
     `ai.plan.coin_enabled` and `economy.enabled`; with the Coin path off the sheet says "Puhu’yla planlama
-    şu an telefonda açık değil." and never shows the server's Premium line (purchases stay off on mobile).
+    şu an telefonda açık değil." and never shows the server's Premium line while the store channel is closed (see § Design parity, the one sale rule).
   - **Gotchas:** iOS drops a modal presented while another is closing, so every sheet → host → preview
     hand-off goes through `createDismissQueue` (flushed by the closing modal's `onDismiss`; Android runs at
     once). Inside a `Modal`, Android back reaches `onRequestClose`, not `BackHandler`: the host routes it to
@@ -447,3 +508,17 @@
   - **Usage:** Set `APPLE_SIGN_IN_CLIENT_IDS` on the API (`GET /v1/auth/apple/status` turns the button on). Production also needs `APPLE_TEAM_ID`, `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY`: without them no refresh token is stored and deletion cannot revoke. Needs a new iOS dev build (`expo-apple-authentication`, `expo-crypto`, `ios.usesAppleSignIn`).
   - **Gotchas:** Apple sends the name only on the first authorization; later sign-ins fall back to the email local part, or "Yoldaş" for a Hide My Email relay. A relay address never matches an invite, so it lands on the waitlist. Expo Go is skipped (its bundle id is not an accepted audience). Migration `0145_apple_sign_in` adds `user_auth_accounts.refresh_token` + `client_id`.
   - **Related files:** `apps/mobile/src/components/auth/{apple-auth-button,social-auth-buttons,google-auth-button}.tsx`, `apps/api/src/modules/identity/application/apple-auth.service.ts`, `apps/api/src/modules/identity/presentation/apple-auth.controller.ts`, `apps/api/src/modules/account/application/account-erasure.service.ts`, `apps/api/drizzle/0145_apple_sign_in.sql`.
+- **2026-12-01 | APP-142 Faz 5–6 (release: invite links, push delivery).**
+  - **Invite links open the app:** `src/app/davet/[code].tsx` (and `src/app/en/invite/[code].tsx`, the same screen) is the web invite landing in the app. A visitor or a student mid-onboarding sees the welcome; its buttons remember the code in SecureStore (`src/lib/pending-referral.ts`), and `(app)/_layout` brings the student back to the accept card once they are in (no silent redeem after onboarding). An onboarded student accepts with one button; one who already came with an invite, or can no longer use one, gets the standing card. There is no discount line, because the invite discount is a web checkout promise. Copy is in `src/i18n/invite-{tr,en}.ts`. The web serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` (the fingerprints come from web env `ANDROID_APP_CERT_SHA256`, comma-separated). `app.config.ts` adds `associatedDomains` and the `autoVerify` intent filter for production only.
+  - **Push delivery verified on devices:** an Expo push to a dev build arrived on the owner's iPhone (APNs) and on `Puhu_Pixel` (FCM; dev build `924c433d`, the first with `google-services.json`). Both tickets and receipts were `ok`.
+  - **Fixes:** the Android channel no longer sets `sound: "default"`. That value names a bundled file, so it logged "Custom sound 'default' not found". `POST /v1/subscription/store/sync` now allows 30 calls a minute, up from 10. The app's wait after the store sheet asks every 3 s instead of 2 s, because 19 of 51 syncs had been answered with 429.
+  - **Gotchas:** dev builds made before 2026-11-24 have no Firebase config, so `getExpoPushTokenAsync` fails on Android. To check an APK, search `resources.arsc` for `google_app_id`. An existing account whose push preference is on still has no token until the OS permission is granted: toggle Bildirimler → Push off and on.
+- **2026-12-01 | APP-142 Faz 6 (App Review: community blocking)**
+  - **Why:** App Store guideline 1.2 asks apps with user content to let people block abusive users. Before this, the app had reporting only. The review prep lives in `docs/plans/2026-12-01-app-review-prep.md`.
+  - **What:** the post and reply menus have "Kullanıcıyı engelle" with a confirm dialog. Ayarlar → Engellenen kullanıcılar (`app/(app)/blocked-users.tsx`) lists blocks and removes them. Copy is in `src/i18n/blocks-{tr,en}.ts`. The API side is migration `0146_user_blocks` and `GET|PUT|DELETE /v1/forum/blocks`.
+  - **Where the filter lives:** the `forum_threads_read` and `forum_posts_read` RLS policies skip authors the viewer blocked, which covers every user-context read. The discovery feed runs in SERVICE context and adds the same `not exists` check in `ForumDiscoveryRepository.listDiscoveryThreads`. Search and pinned threads use the same check (`notBlockedBy`); only the supporter/contributor name lists ignore blocks.
+  - **Gotchas:** local `mentor` is a superuser, so RLS never applies to it. Prove a policy under `set local role` to a temporary non-superuser inside a rolled-back transaction. `forum.enabled` defaults to off; turn it on through `config_overrides` and restart the API, because the config cache only refreshes on write. Merging master moved it from `0144` to `0146`, after `0144_google_mobile_attempts` and `0145_apple_sign_in`.
+- **2026-12-01 | APP-142 Faz 5 (push: drop dead tokens from receipts)**
+  - **Why:** Expo's send ticket rarely says an app was uninstalled; Apple and Google report it later, in the receipt. Before this, those tokens stayed and every push to them failed quietly.
+  - **What:** `MobilePushPort.send` returns the Expo ticket id and the port gained `getReceipts`. After a push, `SendPushHandler` queues `notifications.check-push-receipts` 15 minutes later (best effort: a queue error does not resend the push). `CheckPushReceiptsHandler` deletes tokens whose receipt says `DeviceNotRegistered` and logs other receipt errors. No migration: the job rides the existing `jobs` table.
+  - **Gotchas:** receipts are kept for about a day, and a missing receipt is not retried. The check runs when the API's job poller (`notifications.jobs.poll_interval_seconds`) next picks it up after the 15 minutes.

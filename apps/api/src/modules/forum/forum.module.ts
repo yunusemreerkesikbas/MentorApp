@@ -34,6 +34,9 @@ import { ForumPublicController } from "./presentation/forum-public.controller";
 import { ForumInternalController } from "./presentation/forum-internal.controller";
 import { ForumDiscoveryController } from "./presentation/forum-discovery.controller";
 import { ForumPollController } from "./presentation/forum-poll.controller";
+import { ForumBlockController } from "./presentation/forum-block.controller";
+import { ForumBlockService } from "./application/forum-block.service";
+import { ForumBlockRepository } from "./infrastructure/forum-block.repository";
 
 /**
  * Forum/community (Phase-2 pulled into MVP — design 2026-06-22). Slice 1: Zone + scoped membership.
@@ -51,8 +54,11 @@ import { ForumPollController } from "./presentation/forum-poll.controller";
     ForumInternalController,
     ForumDiscoveryController,
     ForumPollController,
+    ForumBlockController,
   ],
   providers: [
+    ForumBlockService,
+    ForumBlockRepository,
     ForumAnnouncementPageService,
     ForumHubPageService,
     ForumQuestionPageService,
