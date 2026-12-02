@@ -4,19 +4,19 @@ import { useState } from "react";
 import { BriefcaseBusiness, Ellipsis, Flag, House, ShieldCheck, Sprout, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@mentor/ui";
-import { PlayGridCard, PlayIconWell, type PlayWell } from "@/components/onboarding-play/play-choice";
+import { PlayGridCard, PlayIconWell } from "@/components/onboarding-play/play-choice";
 import { PlayFooter } from "@/components/onboarding-play/play-footer";
 import { PuhuBubble } from "@/components/onboarding-play/play-heading";
 import { OnboardingStepLayout } from "../onboarding-step-layout";
 
 export const MOTIVATIONS = [
-  { key: "dream_job", icon: BriefcaseBusiness, well: "blue" },
-  { key: "secure_future", icon: ShieldCheck, well: "peri" },
-  { key: "family", icon: House, well: "coral" },
-  { key: "prove_myself", icon: Flag, well: "violet" },
-  { key: "fresh_start", icon: Sprout, well: "pink" },
-  { key: "other", icon: Ellipsis, well: "blue" },
-] as const satisfies readonly { key: string; icon: LucideIcon; well: PlayWell }[];
+  { key: "dream_job", icon: BriefcaseBusiness },
+  { key: "secure_future", icon: ShieldCheck },
+  { key: "family", icon: House },
+  { key: "prove_myself", icon: Flag },
+  { key: "fresh_start", icon: Sprout },
+  { key: "other", icon: Ellipsis },
+] as const satisfies readonly { key: string; icon: LucideIcon; }[];
 
 export type MotivationKey = (typeof MOTIVATIONS)[number]["key"];
 
@@ -52,13 +52,13 @@ export function WhyStep({
       }
     >
       <div role="radiogroup" aria-label={t("title")} className="grid grid-cols-2 gap-3">
-        {MOTIVATIONS.map(({ key, icon: Icon, well }, index) => (
+        {MOTIVATIONS.map(({ key, icon: Icon }, index) => (
           <PlayGridCard
             key={key}
             index={index}
             label={t(`options.${key}`)}
             art={
-              <PlayIconWell well={well} className="size-12">
+              <PlayIconWell className="size-12">
                 <Icon size={24} />
               </PlayIconWell>
             }

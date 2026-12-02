@@ -116,7 +116,7 @@ export function FieldStep({
           compact
           label={career("none")}
           art={
-            <PlayIconWell well="peri" className={artSize}>
+            <PlayIconWell className={artSize}>
               <Compass size={26} />
             </PlayIconWell>
           }

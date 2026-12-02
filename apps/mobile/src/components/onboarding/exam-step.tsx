@@ -11,14 +11,14 @@ import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { Button } from "../ui/index.js";
-import { PlayError, PlayIconWell, PlayOptionRow, PlayStepLayout, PuhuBubble, type PlayWell } from "../onboarding-play/index.js";
+import { PlayError, PlayIconWell, PlayOptionRow, PlayStepLayout, PuhuBubble } from "../onboarding-play/index.js";
 
-const EXAM_LOOK: Record<ExamType, { well: PlayWell; Icon: typeof BackpackIcon }> = {
-  KPSS: { well: "blue", Icon: Buildings2Icon },
-  LGS: { well: "coral", Icon: BackpackIcon },
-  YKS: { well: "peri", Icon: SquareAcademicCapIcon },
-  ALES: { well: "peri", Icon: SquareAcademicCapIcon },
-  DGS: { well: "peri", Icon: SquareAcademicCapIcon },
+const EXAM_LOOK: Record<ExamType, { Icon: typeof BackpackIcon }> = {
+  KPSS: { Icon: Buildings2Icon },
+  LGS: { Icon: BackpackIcon },
+  YKS: { Icon: SquareAcademicCapIcon },
+  ALES: { Icon: SquareAcademicCapIcon },
+  DGS: { Icon: SquareAcademicCapIcon },
 };
 
 /** The web's `ExamStep`. An exam with levels moves on unsaved; the level step saves both. */
@@ -75,13 +75,13 @@ export function ExamStep({
     >
       <View accessibilityRole="radiogroup" style={{ gap: space.sm }}>
         {EXAM_TYPES.map((exam) => {
-          const { well, Icon } = EXAM_LOOK[exam];
+          const { Icon } = EXAM_LOOK[exam];
           return (
             <PlayOptionRow
               key={exam}
               label={exam}
               sub={t(`exam_options_${exam}`)}
-              lead={<PlayIconWell well={well}><Icon size={22} color={palette.main} /></PlayIconWell>}
+              lead={<PlayIconWell><Icon size={22} color={palette.main} /></PlayIconWell>}
               selected={selected === exam}
               disabled={saving}
               onSelect={() => setSelected(exam)}
