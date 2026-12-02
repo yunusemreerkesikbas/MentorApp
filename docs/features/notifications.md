@@ -41,6 +41,8 @@
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-01 — Mobile Notification Center cleanup.** Open Settings → Notification settings to manage email, push, and campaign preferences. The bell opens the inbox with a plain unread count next to the title and a load-more button when another page exists. See `apps/mobile/src/app/(app)/notifications.tsx`, `apps/mobile/src/components/notifications/notifications-chrome.tsx`, and `apps/mobile/src/app/(app)/(tabs)/settings.tsx`.
+
 - **2026-11-27 — Local dates in plan notifications.** Plan changes and reminders display a localized calendar date, such as “10 Eylül 2026”, and retain the scheduled local time. The inbox also refreshes existing entries that have stored template arguments. See `notifications-copy.service.ts`.
 
 - **2026-11-21 — Native Expo Push backend pipeline & mobile integration (`0143`, `apps/api`, `apps/mobile`, `@mentor/*`):**
