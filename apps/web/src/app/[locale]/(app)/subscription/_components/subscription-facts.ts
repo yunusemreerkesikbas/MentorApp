@@ -45,7 +45,11 @@ export function listSubscriptionFacts(input: {
   if (plan) {
     // The price row reports what is actually charged. `discount` carries the figures frozen at
     // checkout, so an admin editing `plan.priceMinor` afterwards cannot rewrite this user's deal.
-    facts.push({ id: "price", priceMinor: discount?.chargedPriceMinor ?? plan.priceMinor });
+    // A store subscription is charged at the store's own price (₺249,99, not our ₺249), which the
+    // API does not have, so no price row rather than a wrong one (the mobile card does the same).
+    if (!subscription?.store) {
+      facts.push({ id: "price", priceMinor: discount?.chargedPriceMinor ?? plan.priceMinor });
+    }
     facts.push({ id: "billing", periodMonths: plan.periodMonths });
   }
 

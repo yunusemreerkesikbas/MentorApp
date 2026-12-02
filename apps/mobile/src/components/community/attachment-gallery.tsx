@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Attachment } from "@mentor/types";
@@ -10,7 +10,7 @@ import { attachmentUrl } from "../../lib/forum-attachments.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { openInApp } from "../settings/settings-cards.js";
-import { AppText } from "../ui/index.js";
+import { AppText, DraggableLightbox } from "../ui/index.js";
 
 /**
  * The web's `AttachmentGallery`: one image at its own ratio (4:3 crop in feed cards), several as a
@@ -68,7 +68,7 @@ function AttachmentViewer({ images, start, onClose }: { images: Attachment[]; st
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(start);
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+    <DraggableLightbox onClose={onClose}>
       <View style={styles.viewer}>
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}
           contentOffset={{ x: start * width, y: 0 }}
@@ -87,7 +87,7 @@ function AttachmentViewer({ images, start, onClose }: { images: Attachment[]; st
           </View>
         ) : null}
       </View>
-    </Modal>
+    </DraggableLightbox>
   );
 }
 
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   tile: { width: "100%", overflow: "hidden", borderWidth: 1 },
   railTile: { width: 260, aspectRatio: 16 / 9 },
   file: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1 },
-  viewer: { flex: 1, backgroundColor: "rgba(0,0,0,0.94)" },
+  viewer: { flex: 1 },
   close: { position: "absolute", right: 16, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   dots: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#FFFFFF" },

@@ -41,6 +41,12 @@ describe("planOpenStep", () => {
       "sheet",
     );
   });
+
+  it("with the store open, sends a Premium-only offer to the paywall but keeps Coin first (A-015)", () => {
+    const premiumOnly = offer({ mode: "NONE", canGenerate: false, cost: null, reason: "PAYMENT_PREMIUM_REQUIRED" });
+    assert.equal(planOpenStep(premiumOnly, true), "paywall");
+    assert.equal(planOpenStep(offer(), true), "sheet");
+  });
 });
 
 describe("planNoticeText", () => {

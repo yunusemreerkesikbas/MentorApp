@@ -12,6 +12,8 @@ const STUDENT: PlanDto = {
   seatCount: 0,
   purchaseEnabled: true,
   redirectToMobile: false,
+  storePurchaseEnabled: false,
+  storeProductId: "premium_monthly",
 };
 const COACH: PlanDto = { ...STUDENT, id: "coach-pro-10", name: "Koç Pro 10", seatCount: 10 };
 const STORE_ONLY: PlanDto = { ...STUDENT, purchaseEnabled: false, redirectToMobile: true };

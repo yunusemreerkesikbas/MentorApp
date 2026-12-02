@@ -20,6 +20,7 @@ import type {
 import { DRIZZLE } from "../../../database/database.constants";
 import type { Database } from "../../../database/drizzle";
 import { withServiceContext } from "../../../database/rls";
+import { userBlocks } from "../../../database/schema-user-blocks";
 import {
   forumBookmarks,
   forumHelpfulVotes,
@@ -92,6 +93,17 @@ export interface ForumZoneSearchRow {
 export interface ForumFeaturedThreadRow extends ForumThreadSummaryRow {
   featuredUntil: Date;
   featuredBy: string | null;
+}
+
+/**
+ * Threads whose author the viewer has not blocked. These queries run in SERVICE context, which skips
+ * the `forum_threads_read` policy (migration 0146) that applies the same rule to user-context reads.
+ */
+function notBlockedBy(viewerId: string) {
+  return sql`not exists (
+    select 1 from ${userBlocks} ub
+    where ub.blocker_id = ${viewerId} and ub.blocked_id = ${forumThreads.authorId}
+  )`;
 }
 
 @Injectable()
@@ -273,6 +285,7 @@ export class ForumDiscoveryRepository {
         isNull(forumThreads.deletedAt),
         eq(forumZones.visibility, "PUBLIC"),
         eq(forumZones.isArchived, false),
+        notBlockedBy(opts.viewerId),
       ];
       if (opts.examType) {
         conditions.push(or(isNull(forumZones.examType), eq(forumZones.examType, opts.examType))!);
@@ -704,6 +717,7 @@ export class ForumDiscoveryRepository {
   }
 
   async searchThreadSummaries(
+    viewerId: string,
     q: string,
     limit: number,
     zoneType?: ZoneType,
@@ -714,6 +728,7 @@ export class ForumDiscoveryRepository {
         isNull(forumThreads.deletedAt),
         eq(forumZones.visibility, "PUBLIC"),
         eq(forumZones.isArchived, false),
+        notBlockedBy(viewerId),
         match,
       ];
       if (zoneType) conditions.push(eq(forumZones.type, zoneType));
@@ -814,7 +829,7 @@ export class ForumDiscoveryRepository {
     });
   }
 
-  async pinnedThreadSummaries(zoneId: string, limit: number): Promise<ForumThreadSummaryRow[]> {
+  async pinnedThreadSummaries(viewerId: string, zoneId: string, limit: number): Promise<ForumThreadSummaryRow[]> {
     return withServiceContext(this.db, (tx) =>
       tx
         .select({
@@ -837,6 +852,7 @@ export class ForumDiscoveryRepository {
             eq(forumThreads.zoneId, zoneId),
             eq(forumThreads.isPinned, true),
             isNull(forumThreads.deletedAt),
+            notBlockedBy(viewerId),
           ),
         )
         .orderBy(desc(forumThreads.lastActivityAt))

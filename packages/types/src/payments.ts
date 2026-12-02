@@ -31,6 +31,17 @@ export const SUBSCRIPTION_PROVIDER_SPONSOR = "SPONSOR";
 /** The plan a sponsored seat points at. Priced 0; it exists so the FK has somewhere to land. */
 export const COACH_SEAT_PLAN_ID = "coach-seat";
 
+/**
+ * `subscriptions.provider` for a purchase made in a store app (RevenueCat, APP-142 Faz 5). The store
+ * bills, renews, cancels and refunds; our row mirrors what RevenueCat reports, so the web and the
+ * API send the user to the store for any change instead of calling a payment provider.
+ */
+export const SubscriptionStore = {
+  APP_STORE: "APP_STORE",
+  PLAY_STORE: "PLAY_STORE",
+} as const;
+export type SubscriptionStore = (typeof SubscriptionStore)[keyof typeof SubscriptionStore];
+
 export interface PlanDto {
   id: string;
   name: string;
@@ -55,6 +66,16 @@ export interface PlanDto {
    * "coming soon". Always false while `purchaseEnabled` is true.
    */
   redirectToMobile: boolean;
+  /**
+   * The app may sell this plan through App Store / Google Play: the audience's mobile channel is on
+   * (`payments.mobile.enabled` / `mentorship.seats.mobile_billing_enabled`). Backend-owned.
+   */
+  storePurchaseEnabled: boolean;
+  /**
+   * The store product this plan is sold as (`premium-monthly` → `premium_monthly`): store product
+   * ids allow no hyphen. A Google Play base plan id after a colon is ignored when matching.
+   */
+  storeProductId: string;
 }
 
 export interface SubscriptionDto {
@@ -76,6 +97,11 @@ export interface SubscriptionDto {
    * boundary, so "renews on the 5th" would be wrong twice over.
    */
   sponsored: boolean;
+  /**
+   * The store that bills this subscription, or null for a web (iyzico) or sponsored one. A store
+   * subscription is cancelled and refunded in the store, never through `/subscription/cancel`.
+   */
+  store: SubscriptionStore | null;
 }
 
 export interface EntitlementDto {

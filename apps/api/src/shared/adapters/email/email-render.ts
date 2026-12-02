@@ -72,7 +72,7 @@ export function renderEmail({ template, vars, lang, appUrl, t }: RenderEmailInpu
 
   // Card body, top to bottom; each block is a padded row of the card table.
   const blocks: string[] = [];
-  const logo = img(`${appUrl}/img/email/logo.png`, "PuhuKoç", 122, 39);
+  const logo = img(`${appUrl}/img/email/puhukoc-wordmark.png`, "PuhuKoç", 122, 30);
   if (kind === "welcome") {
     blocks.push(row(logo, "32px 44px 0"));
     blocks.push(row(img(`${appUrl}/img/email/puhu-welcome.png`, "", 600, 260, "width:100%;height:auto;"), "16px 0 0"));

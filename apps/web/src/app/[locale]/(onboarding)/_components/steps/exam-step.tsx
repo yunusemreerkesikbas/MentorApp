@@ -6,17 +6,16 @@ import { useTranslations } from "next-intl";
 import { ApiClientError, usersControllerUpdateMe } from "@mentor/api-client";
 import { EXAM_CATALOG, EXAM_TYPES, type AuthUser, type ExamType } from "@mentor/types";
 import { Button } from "@mentor/ui";
-import { PlayIconWell, PlayOptionRow, type PlayWell } from "@/components/onboarding-play/play-choice";
+import { PlayIconWell, PlayOptionRow } from "@/components/onboarding-play/play-choice";
 import { PlayFooter } from "@/components/onboarding-play/play-footer";
 import { PuhuBubble } from "@/components/onboarding-play/play-heading";
 import { useAuth } from "@/lib/auth-context";
 import type { OnboardingAudience } from "../onboarding-flow";
 import { OnboardingStepLayout } from "../onboarding-step-layout";
 
-const OPTIONS: { value: ExamType; icon: LucideIcon; well: PlayWell }[] = EXAM_TYPES.map((value) => ({
+const OPTIONS: { value: ExamType; icon: LucideIcon; }[] = EXAM_TYPES.map((value) => ({
   value,
   icon: value === "KPSS" ? Landmark : value === "LGS" ? Backpack : GraduationCap,
-  well: value === "KPSS" ? "blue" : value === "LGS" ? "coral" : "peri",
 }));
 
 /**
@@ -76,14 +75,14 @@ export function ExamStep({
       }
     >
       <div role="radiogroup" aria-label={title} className="flex flex-col gap-3">
-        {OPTIONS.map(({ value, icon: Icon, well }, index) => (
+        {OPTIONS.map(({ value, icon: Icon }, index) => (
           <PlayOptionRow
             key={value}
             index={index}
             label={value}
             sub={t(`options.${value}`)}
             lead={
-              <PlayIconWell well={well}>
+              <PlayIconWell>
                 <Icon size={22} />
               </PlayIconWell>
             }

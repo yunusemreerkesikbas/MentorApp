@@ -98,7 +98,7 @@ export function FieldStep({
                 compact
                 label={choice === "none" ? tOnboarding("field_none") : tOnboarding(`field_group_${choice}`)}
                 art={choice === "none" ? (
-                  <PlayIconWell well="peri" size={ART}><CompassIcon size={26} color={palette.main} /></PlayIconWell>
+                  <PlayIconWell size={ART}><CompassIcon size={26} color={palette.main} /></PlayIconWell>
                 ) : (
                   <Image source={careerPuhu3d(choice)} style={[styles.art, artTile]} contentFit="contain" accessible={false} />
                 )}

@@ -25,6 +25,8 @@ describe("proxy matcher", () => {
     "/img/logo.svg",
     "/ads.txt",
     "/llms.txt",
+    "/.well-known/apple-app-site-association",
+    "/.well-known/assetlinks.json",
   ])("excludes infrastructure or static route %s", (url) => {
     expect(
       unstable_doesMiddlewareMatch({ config, nextConfig: {}, url }),

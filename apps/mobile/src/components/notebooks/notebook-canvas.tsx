@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { Image } from "expo-image";
 import Svg, { Circle, Defs, Path, Pattern, Polyline, Rect } from "react-native-svg";
 import { ERASER_RADIUS, hitStroke } from "@mentor/core";
@@ -12,18 +12,20 @@ import { strokeCoordinates } from "../../lib/notebooks-view.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { BoardItemArt, boardAssetSource } from "../vision-board/board-item.js";
-import { Button } from "../ui/index.js";
+import { Button, DraggableLightbox } from "../ui/index.js";
 
 export function NotebookLightbox({ uri, close }: { uri: string; close: () => void }) {
   const { mediaImageSource } = useAuth();
   const t = useTranslations("notebooks");
   const { palette, space } = useThemeTokens();
-  return <Modal visible onRequestClose={close} animationType="fade">
-    <View style={{ flex: 1, padding: space.xl, backgroundColor: palette.bg, justifyContent: "center" }}>
-      <Image cachePolicy="none" source={mediaImageSource(uri)} contentFit="contain" style={{ flex: 0.8 }} />
-      <Button label={t("close")} onPress={close} />
-    </View>
-  </Modal>;
+  return (
+    <DraggableLightbox onClose={close} backgroundColor={palette.bg}>
+      <View style={{ flex: 1, padding: space.xl, justifyContent: "center" }}>
+        <Image cachePolicy="none" source={mediaImageSource(uri)} contentFit="contain" style={{ flex: 0.8 }} />
+        <Button label={t("close")} onPress={close} />
+      </View>
+    </DraggableLightbox>
+  );
 }
 
 export type NotebookCanvasTool = "pen" | "eraser";

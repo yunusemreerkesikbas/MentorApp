@@ -362,8 +362,8 @@ describe("ForumDiscoveryService mutations", () => {
       tags: [],
       people: [],
     });
-    expect(repo.searchThreadSummaries).toHaveBeenNthCalledWith(1, "problem", 5);
-    expect(repo.searchThreadSummaries).toHaveBeenNthCalledWith(2, "problem", 5, "QA");
+    expect(repo.searchThreadSummaries).toHaveBeenNthCalledWith(1, "viewer", "problem", 5);
+    expect(repo.searchThreadSummaries).toHaveBeenNthCalledWith(2, "viewer", "problem", 5, "QA");
     expect(repo.searchZones).toHaveBeenCalledWith("problem", 5);
   });
 

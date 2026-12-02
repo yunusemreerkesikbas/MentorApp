@@ -40,6 +40,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         ITSAppUsesNonExemptEncryption: false,
         CFBundleDisplayName: displayName,
       },
+      // Invite links (puhukoc.com/davet/KOD) open the app; the web serves the matching
+      // /.well-known files for the production app only.
+      ...(isProd ? { associatedDomains: ["applinks:puhukoc.com"] } : {}),
     },
     android: {
       package: isProd ? "com.puhukoc.app" : `com.puhukoc.app.${appEnv}`,
@@ -48,6 +51,21 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         backgroundColor: BRAND_BLUE,
       },
       ...(googleServicesFile ? { googleServicesFile } : {}),
+      ...(isProd
+        ? {
+            intentFilters: [
+              {
+                action: "VIEW",
+                autoVerify: true,
+                data: [
+                  { scheme: "https", host: "puhukoc.com", pathPrefix: "/davet/" },
+                  { scheme: "https", host: "puhukoc.com", pathPrefix: "/en/invite/" },
+                ],
+                category: ["BROWSABLE", "DEFAULT"],
+              },
+            ],
+          }
+        : {}),
     },
     plugins: [
       [

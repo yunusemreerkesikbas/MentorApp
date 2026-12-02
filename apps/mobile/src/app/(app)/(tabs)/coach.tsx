@@ -26,7 +26,10 @@ import { haptics } from "../../../lib/haptics.js";
 import { tabBarClearance } from "../../../lib/layout.js";
 import { CoachStreamError, streamCoachMessage, streamRegenerate } from "../../../lib/coach-stream.js";
 import { useAuth } from "../../../providers/auth-provider.js";
-import { useTranslations } from "../../../providers/i18n-provider.js";
+import { useLocale, useTranslations } from "../../../providers/i18n-provider.js";
+import { usePaywall } from "../../../components/premium/use-paywall.js";
+import { premiumEn } from "../../../i18n/premium-en.js";
+import { premiumTr } from "../../../i18n/premium-tr.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
 
 export default function CoachScreen() {
@@ -88,6 +91,11 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
     : [];
 
   const canChat = accessQuery.data?.canChat ?? true;
+  const paywall = usePaywall();
+  const { locale } = useLocale();
+  const upgrade = !canChat && accessQuery.data?.reason === "PAYMENT_PREMIUM_REQUIRED" && paywall.canSell
+    ? { label: (locale === "en" ? premiumEn : premiumTr).coachUpgrade, onPress: () => paywall.open("coach.chat") }
+    : undefined;
   const remainingMessages =
     accessQuery.data?.freeCoinMessagesRemainingToday ??
     accessQuery.data?.dailyMessagesRemaining;
@@ -278,7 +286,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
       )}
       <View style={{ paddingBottom: keyboardOpen ? space.xs : tabBarClearance(insets.bottom) - space.md }}>
         <CoachComposer value={chat.draft} busy={sending} canChat={canChat} error={errorMessage} keyboardOpen={keyboardOpen}
-          remaining={remainingMessages}
+          remaining={remainingMessages} upgrade={upgrade}
           onChange={(draft) => setChat((current) => ({ ...current, draft }))} onSend={() => void handleSend()}>
           {!isInitialLoading && !live &&
           !messagesQuery.isError &&

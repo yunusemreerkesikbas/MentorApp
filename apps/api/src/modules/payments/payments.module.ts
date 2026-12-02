@@ -19,6 +19,9 @@ import { PhoneTrialsRepository } from "./infrastructure/phone-trials.repository"
 import { SubscriptionMaintenanceService } from "./application/subscription-maintenance.service";
 import { SubscriptionsService } from "./application/subscriptions.service";
 import { WebhookService } from "./application/webhook.service";
+import { StoreSubscriptionsService } from "./application/store-subscriptions.service";
+import { RevenueCatClient } from "./infrastructure/revenuecat.client";
+import { StoreWebhookController } from "./presentation/store-webhook.controller";
 import { DisabledPaymentsAdapter } from "./infrastructure/adapters/disabled-payments.adapter";
 import { FakePaymentsAdapter } from "./infrastructure/adapters/fake-payments.adapter";
 import { IyzicoPaymentsAdapter } from "./infrastructure/adapters/iyzico-payments.adapter";
@@ -43,6 +46,7 @@ import { SubscriptionsController } from "./presentation/subscriptions.controller
   controllers: [
     SubscriptionsController,
     PaymentsWebhookController,
+    StoreWebhookController,
     PaymentsInternalController,
   ],
   providers: [
@@ -62,6 +66,8 @@ import { SubscriptionsController } from "./presentation/subscriptions.controller
     SponsoredSeatService,
     SponsoredSeatListener,
     WebhookService,
+    RevenueCatClient,
+    StoreSubscriptionsService,
     PremiumGuard,
     DisabledPaymentsAdapter,
     FakePaymentsAdapter,

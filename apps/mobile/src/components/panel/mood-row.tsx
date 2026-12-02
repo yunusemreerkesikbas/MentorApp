@@ -1,5 +1,14 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { Image } from "expo-image";
 import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import type { MoodCheckinDto } from "@mentor/types";
@@ -12,6 +21,7 @@ import { requestMoodReflection, useIsPremium } from "../../lib/premium.js";
 import { useCelebrations } from "../../providers/celebration-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { EASE_OUT, PressableScale } from "../ui/motion.js";
 import { AppText } from "../ui/text.js";
 import { PLAY_RADIUS } from "./primitives.js";
 import { PuhuSpeechModal } from "./puhu-speech-modal.js";
@@ -38,7 +48,7 @@ export function MoodRow({
 }) {
   const t = useTranslations("panel");
   const tCommon = useTranslations("common");
-  const { mode, palette, space } = useThemeTokens();
+  const { palette, space } = useThemeTokens();
   const compact = useWindowDimensions().width <= 380;
   const premium = useIsPremium();
   const celebrations = useCelebrations();
@@ -92,29 +102,17 @@ export function MoodRow({
       >
         <AppText style={styles.title}>{t("mood_title")}</AppText>
         <View accessibilityRole="radiogroup" style={styles.options}>
-          {MOODS.map((value) => {
-            const selected = mood === value;
-            return (
-              <Pressable
-                key={value}
-                accessibilityRole="radio"
-                accessibilityLabel={t(`mood_${value}` as MoodLabelKey)}
-                accessibilityState={{ selected, disabled: busy }}
-                disabled={busy}
-                onPress={() => void pick(value)}
-                style={[
-                  styles.option,
-                  selected
-                    ? { backgroundColor: palette.playSelected, borderColor: palette.ctaPlayBg }
-                    : { borderColor: "transparent", opacity: mood === null || mode === "dark" ? 1 : 0.6 },
-                ]}
-              >
-                <Image source={moodArt[value]} style={[styles.face,
-                  mode === "dark" && { backgroundColor: lightThemeTokens.surface, borderRadius: 14 }]}
-                  contentFit="contain" />
-              </Pressable>
-            );
-          })}
+          {MOODS.map((value) => (
+            <MoodFaceOption
+              key={value}
+              value={value}
+              selected={mood === value}
+              hasMood={mood !== null}
+              busy={busy}
+              label={t(`mood_${value}` as MoodLabelKey)}
+              onPress={() => void pick(value)}
+            />
+          ))}
         </View>
       </View>
 
@@ -208,3 +206,69 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 });
+
+function MoodFaceOption({
+  value,
+  selected,
+  hasMood,
+  busy,
+  label,
+  onPress,
+}: {
+  value: (typeof MOODS)[number];
+  selected: boolean;
+  hasMood: boolean;
+  busy: boolean;
+  label: string;
+  onPress: () => void;
+}) {
+  const { mode, palette } = useThemeTokens();
+  const reduced = useReducedMotion();
+  const pop = useSharedValue(1);
+  const wasSelectedRef = useRef(selected);
+
+  useEffect(() => {
+    const wasSelected = wasSelectedRef.current;
+    wasSelectedRef.current = selected;
+    if (!wasSelected && selected && !reduced) {
+      pop.set(
+        withSequence(
+          withTiming(1.08, { duration: 110, easing: EASE_OUT }),
+          withSpring(1, { duration: 220, dampingRatio: 0.7, reduceMotion: ReduceMotion.System }),
+        ),
+      );
+    }
+  }, [pop, reduced, selected]);
+
+  const popStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pop.get() }],
+  }));
+
+  return (
+    <PressableScale
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ selected, disabled: busy }}
+      disabled={busy}
+      scale={0.94}
+      onPress={onPress}
+      style={[
+        styles.option,
+        selected
+          ? { backgroundColor: palette.playSelected, borderColor: palette.ctaPlayBg }
+          : { borderColor: "transparent", opacity: !hasMood || mode === "dark" ? 1 : 0.6 },
+      ]}
+    >
+      <Animated.View style={popStyle}>
+        <Image
+          source={moodArt[value]}
+          style={[
+            styles.face,
+            mode === "dark" && { backgroundColor: lightThemeTokens.surface, borderRadius: 14 },
+          ]}
+          contentFit="contain"
+        />
+      </Animated.View>
+    </PressableScale>
+  );
+}

@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
-import { Pressable, View, useWindowDimensions } from "react-native";
-import Animated, { runOnJS, withTiming, type EntryAnimationsValues } from "react-native-reanimated";
+import { View, useWindowDimensions } from "react-native";
+import Animated, { withTiming, type EntryAnimationsValues } from "react-native-reanimated";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import { scheduleOnRN } from "react-native-worklets";
 import { AltArrowLeftIcon } from "@solar-icons/react-native/linear/alt-arrow-left";
 import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
-import { AppText } from "../ui/index.js";
+import { AppText, PressableScale } from "../ui/index.js";
 
 /** Web phone pager: ‹ where the book is open › — round paper buttons around a label pill. */
 export function NotebookPager({ label, prev, next }: { label: string; prev: (() => void) | null; next: (() => void) | null }) {
@@ -16,18 +17,18 @@ export function NotebookPager({ label, prev, next }: { label: string; prev: (() 
     alignItems: "center" as const, justifyContent: "center" as const, backgroundColor: palette.surface, opacity: disabled ? 0.45 : 1, elevation: 4 });
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, paddingVertical: space.sm }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t("prevPage")} accessibilityState={{ disabled: !prev }} disabled={!prev}
-        onPress={() => prev?.()} style={round(!prev)}>
+      <PressableScale accessibilityRole="button" accessibilityLabel={t("prevPage")} accessibilityState={{ disabled: !prev }} disabled={!prev}
+        scale={0.94} haptic="selection" onPress={() => prev?.()} style={round(!prev)}>
         <AltArrowLeftIcon size={20} color={palette.main} />
-      </Pressable>
+      </PressableScale>
       <View accessibilityLiveRegion="polite" style={{ minHeight: 36, justifyContent: "center", paddingHorizontal: space.md, borderRadius: 999,
         backgroundColor: palette.surface, elevation: 2 }}>
         <AppText variant="caption" tone="secondary">{label}</AppText>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t("nextPage")} accessibilityState={{ disabled: !next }} disabled={!next}
-        onPress={() => next?.()} style={round(!next)}>
+      <PressableScale accessibilityRole="button" accessibilityLabel={t("nextPage")} accessibilityState={{ disabled: !next }} disabled={!next}
+        scale={0.94} haptic="selection" onPress={() => next?.()} style={round(!next)}>
         <AltArrowRightIcon size={20} color={palette.main} />
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }
@@ -47,7 +48,7 @@ export function TurningLeaf({ turnKey, dir, still, swipe, onTurn, children }: {
     onDeactivate: (event) => {
       "worklet";
       if (event.canceled || Math.abs(event.translationX) < 60) return;
-      runOnJS(onTurn)(event.translationX < 0 ? 1 : -1);
+      scheduleOnRN(onTurn, event.translationX < 0 ? 1 : -1);
     },
   });
   const entering = (values: EntryAnimationsValues) => {

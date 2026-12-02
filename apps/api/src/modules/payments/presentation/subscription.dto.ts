@@ -1,5 +1,5 @@
 import { ApiExtraModels, ApiProperty, getSchemaPath } from "@nestjs/swagger";
-import { SubscriptionStatus, SubscriptionTier, FeaturePolicyWindow, PREMIUM_FEATURE_IDS,
+import { SubscriptionStatus, SubscriptionStore, SubscriptionTier, FeaturePolicyWindow, PREMIUM_FEATURE_IDS,
   type SubscriptionDto, type SubscriptionView, type EntitlementDto, type FeaturePolicyDto,
   type SubscriptionDiscountDto, type TrialEligibilityDto } from "@mentor/types";
 import { checkoutSchema } from "@mentor/validation";
@@ -22,6 +22,7 @@ class SubscriptionResponseDto implements SubscriptionDto {
   @ApiProperty({ type: String, format: "date-time", nullable: true }) declare currentPeriodEnd: string | null;
   @ApiProperty() declare cancelAtPeriodEnd: boolean;
   @ApiProperty() declare sponsored: boolean;
+  @ApiProperty({ type: String, enum: Object.values(SubscriptionStore), nullable: true }) declare store: SubscriptionDto["store"];
 }
 
 class EntitlementResponseDto implements EntitlementDto {

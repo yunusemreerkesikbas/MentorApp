@@ -9,6 +9,7 @@ import type { NotebookSummaryDto } from "@mentor/types";
 import { MentorshipStackBar } from "../../components/mentorship/coach-identity-badges.js";
 import { NotebookCoverForm } from "../../components/notebooks/notebook-cover-form.js";
 import { NotebookCapacity } from "../../components/notebooks/notebook-capacity.js";
+import { notebookLimit } from "../../lib/paywall.js";
 import { DeskBook } from "../../components/notebooks/desk-book.js";
 import { deskArrival } from "../../lib/notebooks-view.js";
 import { DeskBackdrop, DeskChip, DeskNotice, DeskPackageArt, DeskPuhu, GRID_TOP, WALL_H, useDeskRoom } from "../../components/notebooks/desk-scene.js";
@@ -139,7 +140,7 @@ export default function NotebooksDesk() {
           </View>
         </View>
       </ScrollView>
-      {capacity && <NotebookCapacity count={limits?.customNotebookCount ?? 0} close={() => setCapacity(false)} />}
+      {capacity && <NotebookCapacity count={limits?.customNotebookCount ?? 0} limit={notebookLimit(limits, "custom")} close={() => setCapacity(false)} />}
       {editing && <NotebookCoverForm book={editing === "new" ? undefined : editing} close={() => setEditing(null)} onCreated={setCreatedId} />}
       <ConfirmDialog visible={removing !== null} destructive title={t("deleteTitle", { title: removing?.title ?? "" })} message={t("deleteBody")}
         confirmLabel={t("delete")} cancelLabel={t("cancel")} onCancel={() => setRemoving(null)}
