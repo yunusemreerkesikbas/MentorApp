@@ -6,7 +6,7 @@ import { Backpack, Bell, CalendarDays, GraduationCap, Landmark, Target, Timer, t
 import { useTranslations } from "next-intl";
 import type { AuthUser, CareerGroup, ExamType } from "@mentor/types";
 import { Button, StreamingText } from "@mentor/ui";
-import { PlayIconWell, type PlayWell } from "@/components/onboarding-play/play-choice";
+import { PlayIconWell } from "@/components/onboarding-play/play-choice";
 import { PlayFooter } from "@/components/onboarding-play/play-footer";
 import { useRouter } from "@/i18n/navigation";
 import { useCloudTransition } from "@/lib/cloud-transition";
@@ -26,7 +26,7 @@ export type ReadySummary = {
   reminder: boolean;
 };
 
-type Row = { icon: LucideIcon; well: PlayWell; title: string; sub?: string };
+type Row = { icon: LucideIcon; title: string; sub?: string };
 
 /** "Yolun hazır": a one-way door. What they chose, where the countdown lives, then the cloud cover. */
 export function CompleteStep({
@@ -70,12 +70,12 @@ export function CompleteStep({
   const rows: Row[] = [];
   if (user.examType) {
     const level = user.examType === "KPSS" && user.examVariant ? ` · ${examCopy(`variant.${user.examVariant}`)}` : "";
-    rows.push({ icon: EXAM_ICON[user.examType] ?? GraduationCap, well: "blue", title: `${user.examType}${level}` });
+    rows.push({ icon: EXAM_ICON[user.examType] ?? GraduationCap, title: `${user.examType}${level}` });
   }
-  if (summary.dailyGoalMinutes) rows.push({ icon: Timer, well: "peri", title: t("summary_goal", { minutes: summary.dailyGoalMinutes }) });
-  if (summary.careerGroup) rows.push({ icon: Target, well: "coral", title: t("summary_field", { field: career(`group.${summary.careerGroup}`) }) });
-  if (summary.reminder) rows.push({ icon: Bell, well: "violet", title: t("summary_reminder") });
-  if (audience === "student") rows.push({ icon: CalendarDays, well: "blue", title: t("countdown_title"), sub: t("countdown_source") });
+  if (summary.dailyGoalMinutes) rows.push({ icon: Timer, title: t("summary_goal", { minutes: summary.dailyGoalMinutes }) });
+  if (summary.careerGroup) rows.push({ icon: Target, title: t("summary_field", { field: career(`group.${summary.careerGroup}`) }) });
+  if (summary.reminder) rows.push({ icon: Bell, title: t("summary_reminder") });
+  if (audience === "student") rows.push({ icon: CalendarDays, title: t("countdown_title"), sub: t("countdown_source") });
 
   return (
     <main className="onboarding-play-theme flex min-h-dvh w-full flex-col bg-[var(--color-bg)]">
@@ -94,7 +94,7 @@ export function CompleteStep({
             aria-label={t("summary_label")}
             className="flex w-full flex-col rounded-[var(--play-radius)] border-2 border-[var(--play-line)] bg-[var(--color-surface)] px-4 py-1"
           >
-            {rows.map(({ icon: Icon, well, title, sub }, index) => (
+            {rows.map(({ icon: Icon, title, sub }, index) => (
               <motion.li
                 key={title}
                 className={`flex min-h-14 items-center gap-3 py-2 ${index ? "border-t-2 border-[var(--play-line)]" : ""}`}
@@ -102,7 +102,7 @@ export function CompleteStep({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.28, ease: "easeOut", delay: 0.18 + index * 0.07 }}
               >
-                <PlayIconWell well={well} className="size-9">
+                <PlayIconWell className="size-9">
                   <Icon size={18} />
                 </PlayIconWell>
                 <span className="flex flex-col">

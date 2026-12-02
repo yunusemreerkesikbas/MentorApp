@@ -45,6 +45,12 @@ const envSchema = z.object({
   GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().optional(),
   GOOGLE_OAUTH_REDIRECT_URI: z.string().url().optional(),
+  /** Comma-separated iOS bundle ids accepted as Sign in with Apple token audiences. Empty = off. */
+  APPLE_SIGN_IN_CLIENT_IDS: z.string().optional(),
+  /** Sign in with Apple key (.p8) for the code exchange + token revoke on account deletion. */
+  APPLE_TEAM_ID: z.string().optional(),
+  APPLE_SIGN_IN_KEY_ID: z.string().optional(),
+  APPLE_SIGN_IN_PRIVATE_KEY: z.string().optional(),
 
   // AI (§8): real providers need their keys; paired `disabled` requires none and rejects all calls.
   // `fake` is the dev/test default. Gotcha: switching AI_PROVIDER changes
@@ -235,6 +241,22 @@ const envSchemaWithLocks = envSchema.superRefine((env, ctx) => {
       path: ["GOOGLE_OAUTH_CLIENT_ID"],
       message:
         "GOOGLE_OAUTH_CLIENT_ID/GOOGLE_OAUTH_CLIENT_SECRET/GOOGLE_OAUTH_REDIRECT_URI must be configured together.",
+    });
+  }
+  const appleKeyVars = [env.APPLE_TEAM_ID, env.APPLE_SIGN_IN_KEY_ID, env.APPLE_SIGN_IN_PRIVATE_KEY].filter(Boolean);
+  if (appleKeyVars.length > 0 && appleKeyVars.length < 3) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["APPLE_SIGN_IN_KEY_ID"],
+      message: "APPLE_TEAM_ID/APPLE_SIGN_IN_KEY_ID/APPLE_SIGN_IN_PRIVATE_KEY must be configured together.",
+    });
+  }
+  // App Store rule: an Apple sign-in must be revocable when the account is deleted.
+  if (env.NODE_ENV === "production" && env.APPLE_SIGN_IN_CLIENT_IDS && appleKeyVars.length < 3) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["APPLE_SIGN_IN_PRIVATE_KEY"],
+      message: "Sign in with Apple in production needs APPLE_TEAM_ID/APPLE_SIGN_IN_KEY_ID/APPLE_SIGN_IN_PRIVATE_KEY.",
     });
   }
   if (env.VISION_PROVIDER === "gemini" && !env.GEMINI_API_KEY) {

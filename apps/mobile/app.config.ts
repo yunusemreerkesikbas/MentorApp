@@ -34,6 +34,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ios: {
       supportsTablet: false,
       bundleIdentifier: isProd ? "com.puhukoc.app" : `com.puhukoc.app.${appEnv}`,
+      // App Store rule 4.8: Google sign-in on iOS needs Sign in with Apple next to it.
+      usesAppleSignIn: true,
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
         CFBundleDisplayName: displayName,
@@ -84,6 +86,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         color: BRAND_BLUE,
       }],
       "expo-web-browser",
+      "expo-apple-authentication",
       // Playback only (session room sounds): no microphone prompt, no RECORD_AUDIO.
       ["expo-audio", { microphonePermission: false, recordAudioAndroid: false }],
       ["expo-image-picker", {

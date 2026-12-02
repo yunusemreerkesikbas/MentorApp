@@ -34,7 +34,7 @@ describe("renderEmail", () => {
     expect(buttons(html)).toHaveLength(1);
     expect(html).toContain("#55ACEE");
     expect(html).toContain("Merhaba Selin, hesabını");
-    expect(html).toContain(`${APP}/img/email/logo.png`);
+    expect(html).toContain(`src="${APP}/img/email/puhukoc-wordmark.png" width="122" height="30" alt="PuhuKoç"`);
   });
 
   it("coach digest fills count, names and the list", () => {

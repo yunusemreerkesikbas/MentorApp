@@ -8,6 +8,7 @@ import type { MentorshipInvitationPreviewDto, MyCoachDto } from "@mentor/types";
 import { ApiClientError } from "@mentor/api-client";
 import { Button } from "@mentor/ui";
 import { CoachAvatar } from "@/components/mentorship/coach-identity";
+import { CoachInvitationAppLink } from "@/components/mentorship/coach-invitation-app-link";
 import { PANEL_CARD, PANEL_TEXT_LINK } from "@/components/panel/panel-styles";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useMentorToast } from "@/lib/mentor-toast";
@@ -45,7 +46,9 @@ export function CoachInvitationShell() {
   const toast = useMentorToast();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [code, setCode] = useState(searchParams.get("code") ?? "");
+  const codes = searchParams.getAll("code");
+  const sourceCode = codes.length === 1 ? codes[0]! : null;
+  const [code, setCode] = useState(sourceCode ?? "");
   const [preview, setPreview] = useState<MentorshipInvitationPreviewDto | null>(null);
   const [busy, setBusy] = useState(false);
   /** A live coach already: a second one would be refused, so the student hears it up front. */
@@ -138,6 +141,8 @@ export function CoachInvitationShell() {
           </p>
         ) : null}
       </header>
+
+      <CoachInvitationAppLink code={sourceCode} />
 
       {current ? (
         <section

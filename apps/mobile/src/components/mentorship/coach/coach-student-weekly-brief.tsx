@@ -6,6 +6,8 @@ import { useThemeTokens } from "../../../providers/theme-provider.js";
 import { PanelCard, PanelCardTitle } from "../../panel/primitives.js";
 import { AppText, Button, TextField } from "../../ui/index.js";
 
+import { useMentorshipParityTranslations } from "../mentorship-parity-copy.js";
+
 export function CoachStudentWeeklyBriefCard({
   preview,
   coachContext,
@@ -20,15 +22,16 @@ export function CoachStudentWeeklyBriefCard({
   onGenerate: () => void;
 }) {
   const t = useTranslations("students");
+  const copy = useMentorshipParityTranslations();
   const { palette, radii, space } = useThemeTokens();
   const pending = preview.status === "BRIEF_PENDING";
   const prep = preview.brief?.preparation;
 
   return (
     <PanelCard style={{ gap: space.sm }}>
-      <PanelCardTitle>{t("weekly_report_ai_title")}</PanelCardTitle>
+      <PanelCardTitle>{copy("weekly_report_ai_title")}</PanelCardTitle>
       <AppText variant="caption" tone="secondary">
-        {t("weekly_report_ai_body")}
+        {copy("weekly_report_ai_body")}
       </AppText>
 
       <TextField
@@ -44,7 +47,7 @@ export function CoachStudentWeeklyBriefCard({
       />
 
       <Button
-        label={preview.brief ? t("weekly_report_ai_refresh") : t("weekly_report_ai_generate")}
+        label={preview.brief ? copy("weekly_report_ai_refresh") : copy("weekly_report_ai_generate")}
         variant="secondary"
         loading={busy || pending}
         disabled={pending}

@@ -1,17 +1,19 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { MentorshipRosterRowDto } from "@mentor/types";
 import { MentorshipStackBar } from "../../components/mentorship/coach-identity-badges.js";
 import { CoachStudentFollowupsTab } from "../../components/mentorship/coach/coach-student-followups-tab.js";
+import { CoachStudentHeader } from "../../components/mentorship/coach/coach-student-header.js";
 import { CoachStudentOverviewTab } from "../../components/mentorship/coach/coach-student-overview-tab.js";
 import { CoachStudentPlanningTab } from "../../components/mentorship/coach/coach-student-planning-tab.js";
+import { CoachStudentWeekHero } from "../../components/mentorship/coach/coach-student-week-hero.js";
 import { CoachStudentWeeklyTab } from "../../components/mentorship/coach/coach-student-weekly-tab.js";
+import { useMentorshipParityTranslations } from "../../components/mentorship/mentorship-parity-copy.js";
+import { ActionSheet } from "../../components/panel/primitives.js";
 import {
-  AppText,
-  Button,
-  Chip,
   ConfirmDialog,
   Skeleton,
   SlidingTabs,
@@ -38,20 +40,31 @@ export default function CoachStudentScreen() {
   const { palette, space } = useThemeTokens();
   const t = useTranslations("students");
   const tCommon = useTranslations("common");
+  const copy = useMentorshipParityTranslations();
   const params = useLocalSearchParams<{
     studentId?: string | string[];
     tab?: string | string[];
+    round?: string;
   }>();
   const studentId = Array.isArray(params.studentId)
     ? params.studentId[0]
     : params.studentId;
   const rawTab = Array.isArray(params.tab) ? params.tab[0] : params.tab;
-  const [tab, setTab] = useState<DetailTab>(
-    rawTab === "planning" || rawTab === "followups" || rawTab === "weekly"
-      ? rawTab
-      : "overview",
-  );
+  const routeTab: DetailTab = rawTab === "planning" || rawTab === "followups" || rawTab === "weekly"
+    ? rawTab
+    : "overview";
+  const [tab, setTab] = useState(routeTab);
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const overviewOffset = useRef(0);
+  const noteOffset = useRef(0);
+  useEffect(() => setTab(routeTab), [routeTab]);
+
+  const [roundOrder] = useState(() => params.round === "1"
+    ? queryClient.getQueryData<MentorshipRosterRowDto[]>(["mentorship-roster", "ACTIVE"])?.filter((row) => row.metrics && row.needsAttention) ?? []
+    : []);
+  const nextStudent = roundOrder[roundOrder.findIndex((row) => row.studentId === studentId) + 1];
 
   const reportQuery = useQuery({
     queryKey: ["mentorship-report", studentId],
@@ -85,10 +98,14 @@ export default function CoachStudentScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: palette.bg }]}>
       <MentorshipStackBar
-        title={report?.studentDisplayName ?? t("student_detail_title")}
-        onBack={() => router.back()}
+        title={copy("report_back")}
+        onBack={() => {
+          if (router.canGoBack()) router.back();
+          else router.navigate("/(app)/(tabs)/students");
+        }}
       />
       <ScrollView
+        ref={scroll}
         style={styles.scroll}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
@@ -109,42 +126,14 @@ export default function CoachStudentScreen() {
           <Skeleton height={220} />
         ) : (
           <>
-            <View style={styles.metaBar}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <AppText variant="title">{report.studentDisplayName}</AppText>
-                {report.studentUsername ? (
-                  <AppText variant="caption" tone="secondary">
-                    @{report.studentUsername}
-                  </AppText>
-                ) : null}
-              </View>
-              {report.studentExamType ? (
-                <Chip label={report.studentExamType} tone="coach" />
-              ) : null}
-            </View>
-
-            <View style={styles.quickActions}>
-              {report.needsAttention || report.attendedAt ? (
-                <Button
-                  label={
-                    report.needsAttention
-                      ? t("mark_attended_cta")
-                      : t("unmark_attended_cta")
-                  }
-                  variant="secondary"
-                  loading={attentionMutation.isPending}
-                  onPress={() => attentionMutation.mutate(report.needsAttention)}
-                  style={{ flex: 1 }}
-                />
-              ) : null}
-              <Button
-                label={t("end_student_link_cta")}
-                variant="danger"
-                loading={endLinkMutation.isPending}
-                onPress={() => setConfirmEndOpen(true)}
-                style={{ flex: 1 }}
-              />
-            </View>
+            <CoachStudentHeader
+              report={report}
+              inRound={params.round === "1" && roundOrder.length > 0}
+              nextStudent={nextStudent}
+              marking={attentionMutation.isPending}
+              onAttention={() => attentionMutation.mutate(report.needsAttention)}
+              onMenu={() => setMenuOpen(true)}
+            />
 
             <SlidingTabs
               compact
@@ -159,16 +148,38 @@ export default function CoachStudentScreen() {
               accessibilityLabel={t("detail_tabs_label")}
             />
 
-            {tab === "overview" ? <CoachStudentOverviewTab report={report} /> : null}
-            {tab === "planning" ? <CoachStudentPlanningTab report={report} /> : null}
-            {tab === "followups" ? (
-              <CoachStudentFollowupsTab studentId={report.studentId} />
+            {tab === "overview" ? (
+              <>
+                <CoachStudentWeekHero
+                  report={report}
+                  onPlan={() => {
+                    setTab("planning");
+                    scroll.current?.scrollTo({ y: 0, animated: false });
+                  }}
+                  onNote={() => scroll.current?.scrollTo({
+                    y: overviewOffset.current + noteOffset.current,
+                    animated: false,
+                  })}
+                />
+                <View onLayout={(event) => { overviewOffset.current = event.nativeEvent.layout.y; }}>
+                  <CoachStudentOverviewTab report={report} onNoteLayout={(y) => { noteOffset.current = y; }} />
+                </View>
+              </>
             ) : null}
-            {tab === "weekly" ? <CoachStudentWeeklyTab studentId={report.studentId} /> : null}
+            {tab === "planning" ? <CoachStudentPlanningTab report={report} onClose={() => setTab("overview")} /> : null}
+            {tab === "followups" ? <CoachStudentFollowupsTab studentId={report.studentId} studentName={report.studentDisplayName} /> : null}
+            {tab === "weekly" ? <CoachStudentWeeklyTab studentId={report.studentId} studentName={report.studentDisplayName} onClose={() => setTab("overview")} /> : null}
           </>
         )}
       </ScrollView>
 
+      <ActionSheet
+        title={menuOpen ? copy("more_actions") : null}
+        actions={endLinkMutation.isPending ? [] : [
+          { label: t("end_student_link_cta"), tone: "danger", onPress: () => setConfirmEndOpen(true) },
+        ]}
+        onClose={() => setMenuOpen(false)}
+      />
       <ConfirmDialog
         visible={confirmEndOpen}
         title={t("end_student_confirm_title")}
@@ -191,14 +202,4 @@ export default function CoachStudentScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { flex: 1 },
-  metaBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  quickActions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
 });

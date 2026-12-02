@@ -243,7 +243,7 @@ export default function NotificationsScreen() {
                 onPress={() => void listQuery.fetchNextPage()}
               />
             </View>
-          ) : null
+          ) : undefined
         }
       />
 

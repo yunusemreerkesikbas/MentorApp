@@ -16,6 +16,7 @@ import {
   AppSupportCard, CoachScopeCard, GoogleAccountCard, LegalLinks, SocialFollowCard,
 } from "../../../components/settings/settings-cards.js";
 import { SettingsIdentity } from "../../../components/settings/settings-identity.js";
+import { PROFILE_AVATAR_SIZE } from "../../../components/settings/profile-avatar.js";
 import { Skeleton, StateView } from "../../../components/ui/index.js";
 import { tabBarClearance } from "../../../lib/layout.js";
 import { useAuth } from "../../../providers/auth-provider.js";
@@ -26,7 +27,7 @@ import { useThemeTokens } from "../../../providers/theme-provider.js";
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { user, setUserFromServer } = useAuth();
-  const { palette, space } = useThemeTokens();
+  const { mode, palette, space } = useThemeTokens();
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
   const [editing, setEditing] = useState(false);
@@ -45,11 +46,11 @@ export default function SettingsScreen() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
-      style={{ flex: 1, backgroundColor: palette.bg }}
+      style={{ flex: 1, backgroundColor: mode === "light" ? palette.surface : palette.bg }}
       contentContainerStyle={{
         paddingTop: space.lg,
         paddingBottom: tabBarClearance(insets.bottom),
-        paddingHorizontal: space.lg,
+        paddingHorizontal: space.xl,
         gap: space.xl,
       }}
     >
@@ -58,7 +59,7 @@ export default function SettingsScreen() {
           body={meQuery.error instanceof ApiClientError ? meQuery.error.body.message : tCommon("error_body")}
           actionLabel={tCommon("retry")} onAction={() => void meQuery.refetch()} />
       ) : !user ? (
-        <SettingsSkeleton coach={coach} />
+        <SettingsSkeleton />
       ) : (
         <>
           <SettingsIdentity user={user} onEdit={() => setEditing(true)} />
@@ -78,26 +79,27 @@ export default function SettingsScreen() {
   );
 }
 
-/** Mirrors the loaded layout: centred identity, then list cards (a coach gets no Kazanımlar block). */
-function SettingsSkeleton({ coach }: { coach: boolean }) {
-  const { space } = useThemeTokens();
+/** The role is unknown until the user loads. */
+function SettingsSkeleton() {
+  const { palette, radii, space, touchTargets } = useThemeTokens();
   const card = (rows: number) => (
-    <PanelCard style={{ padding: space.md, gap: space.sm }}>
+    <PanelCard style={{ padding: space.lg, borderColor: palette.playLine, gap: space.sm }}>
       <Skeleton width={112} height={12} />
-      {Array.from({ length: rows }, (_, row) => <Skeleton key={row} width="100%" height={36} />)}
+      {Array.from({ length: rows }, (_, row) => <Skeleton key={row} width="100%" height={touchTargets.min} />)}
     </PanelCard>
   );
   return (
     <View style={{ gap: space.xl }} accessibilityRole="progressbar">
       <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.sm }}>
-        <Skeleton width={112} height={112} borderRadius={56} />
+        <Skeleton width={PROFILE_AVATAR_SIZE} height={PROFILE_AVATAR_SIZE} borderRadius={radii.pill} />
         <Skeleton width={224} height={36} />
         <Skeleton width={240} height={16} />
+        <Skeleton width={128} height={20} />
       </View>
       {card(3)}
       {card(1)}
       {card(5)}
-      {coach ? null : card(3)}
+      {card(3)}
       {card(6)}
     </View>
   );

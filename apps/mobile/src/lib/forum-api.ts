@@ -1,5 +1,5 @@
 import { ApiClientError, http } from "@mentor/api-client";
-import type { AttachmentInput } from "@mentor/validation";
+import type { AttachmentInput, CreateForumTagSuggestion, UpdateForumThread } from "@mentor/validation";
 import type {
   AnswerView,
   BlockedUser,
@@ -13,7 +13,10 @@ import type {
   ForumHubView,
   ForumPollView,
   ForumSearchView,
+  ForumTagSuggestionView,
   ForumTagView,
+  ForumTrendScope,
+  ForumTrendsView,
   ForumZoneFeedView,
   ModerationTargetType,
   Paginated,
@@ -221,13 +224,37 @@ export async function getBookmarks(before?: string): Promise<SavedFeed> {
   return (await http<SavedFeed>(`/v1/forum/bookmarks${qs}`)) as SavedFeed;
 }
 
-export async function searchForum(q: string): Promise<ForumSearchView> {
+export async function searchForum(q: string, signal?: AbortSignal): Promise<ForumSearchView> {
   const qs = new URLSearchParams({ q: q.trim() });
-  return (await http<ForumSearchView>(`/v1/forum/search?${qs.toString()}`)) as ForumSearchView;
+  return (await http<ForumSearchView>(`/v1/forum/search?${qs.toString()}`, { signal })) as ForumSearchView;
+}
+
+export async function getForumTrends(scope: ForumTrendScope, limit: number): Promise<ForumTrendsView> {
+  const qs = new URLSearchParams({ scope, limit: String(limit) });
+  return (await http<ForumTrendsView>(`/v1/forum/trends?${qs.toString()}`)) as ForumTrendsView;
 }
 
 export async function listForumTags(): Promise<ForumTagView[]> {
   return (await http<ForumTagView[]>("/v1/forum/tags")) as ForumTagView[];
+}
+
+export async function suggestForumTag(input: CreateForumTagSuggestion): Promise<ForumTagSuggestionView> {
+  return (await http<ForumTagSuggestionView>("/v1/forum/tag-suggestions", {
+    method: "POST",
+    body: JSON.stringify(input),
+  })) as ForumTagSuggestionView;
+}
+
+export async function updateForumThread(threadId: string, patch: UpdateForumThread): Promise<void> {
+  await http(`/v1/forum/threads/${encodeURIComponent(threadId)}`, { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export async function updateForumPost(postId: string, body: string): Promise<void> {
+  await http(`/v1/forum/posts/${encodeURIComponent(postId)}`, { method: "PATCH", body: JSON.stringify({ body }) });
+}
+
+export async function setForumThreadPinned(threadId: string, pinned: boolean): Promise<void> {
+  await http(`/v1/forum/threads/${encodeURIComponent(threadId)}/pin`, { method: "POST", body: JSON.stringify({ pinned }) });
 }
 
 export async function createForumReport(input: {

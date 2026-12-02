@@ -16,14 +16,18 @@ import { newRequestId } from "../../../lib/request-id.js";
 import { useLocale, useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
 import { useToast } from "../../../providers/toast-provider.js";
-import { FormSheet, PanelCard, PanelCardTitle } from "../../panel/primitives.js";
+import { FormSheet, PanelCard } from "../../panel/primitives.js";
 import { AppText, Button, Chip, Skeleton, StateView, TextField } from "../../ui/index.js";
+
+import { MentorshipAction, MentorshipActions } from "../mentorship-action.js";
+import { useMentorshipParityTranslations } from "../mentorship-parity-copy.js";
 
 const PAGE_SIZE = 10;
 
-export function CoachStudentFollowupsTab({ studentId }: { studentId: string }) {
+export function CoachStudentFollowupsTab({ studentId, studentName }: { studentId: string; studentName: string }) {
   const t = useTranslations("students");
   const tCommon = useTranslations("common");
+  const copy = useMentorshipParityTranslations();
   const { locale } = useLocale();
   const toast = useToast();
   const { palette, radii, space } = useThemeTokens();
@@ -147,15 +151,15 @@ export function CoachStudentFollowupsTab({ studentId }: { studentId: string }) {
 
   return (
     <View style={{ gap: space.md }}>
-      <PanelCard style={{ gap: space.sm }}>
-        <View style={styles.headerRow}>
-          <PanelCardTitle>{t("followup_recent_title")}</PanelCardTitle>
-          <Button label={t("followup_new")} onPress={() => openCompose(null)} />
-        </View>
-        <AppText variant="caption" tone="secondary">
-          {t("followup_history_body")}
-        </AppText>
-      </PanelCard>
+      <View style={{ gap: space.sm }}>
+        <AppText accessibilityRole="header" variant="sectionHeading">{copy("followup_recent_title")}</AppText>
+        {data ? (
+          <AppText variant="caption" tone="secondary">
+            {copy(data.total === 1 ? "followup_panel_count_one" : "followup_panel_count", { name: studentName, count: data.total })}
+          </AppText>
+        ) : null}
+        <AppText variant="caption" tone="secondary">{t("followup_history_body")}</AppText>
+      </View>
 
       {loading && data === null ? (
         <Skeleton height={140} />
@@ -231,22 +235,19 @@ export function CoachStudentFollowupsTab({ studentId }: { studentId: string }) {
               ) : null}
 
               {item.status === "OPEN" ? (
-                <View style={styles.tagRow}>
-                  <Button
+                <MentorshipActions>
+                  <MentorshipAction
                     label={t("followup_complete")}
-                    variant="secondary"
                     disabled={busy}
                     onPress={() => void handleMutate(item, { status: "COMPLETED" })}
-                    style={{ flex: 1 }}
                   />
-                  <Button
+                  <MentorshipAction
                     label={t("followup_cancel")}
-                    variant="secondary"
+                    tone="quiet"
                     disabled={busy}
                     onPress={() => void handleMutate(item, { status: "CANCELLED" })}
-                    style={{ flex: 1 }}
                   />
-                </View>
+                </MentorshipActions>
               ) : (
                 <Button
                   label={t("followup_replace")}
@@ -279,9 +280,14 @@ export function CoachStudentFollowupsTab({ studentId }: { studentId: string }) {
         </View>
       ) : null}
 
+      {enabled ? (
+        <View style={styles.createAction}>
+          <Button label={copy("followup_create")} onPress={() => openCompose(null)} />
+        </View>
+      ) : null}
       <FormSheet
         visible={composeOpen}
-        title={t("followup_create")}
+        title={copy("followup_create")}
         closeLabel={tCommon("close")}
         closeDisabled={busy}
         onClose={() => setComposeOpen(false)}
@@ -350,12 +356,7 @@ export function CoachStudentFollowupsTab({ studentId }: { studentId: string }) {
 }
 
 const styles = StyleSheet.create({
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-  },
+  createAction: { alignItems: "flex-end" },
   tagRow: {
     flexDirection: "row",
     flexWrap: "wrap",

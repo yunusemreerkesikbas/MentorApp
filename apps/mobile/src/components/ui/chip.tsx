@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import { haptics } from "../../lib/haptics.js";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { PressableScale } from "./motion.js";
 import { AppText } from "./text.js";
 
 export interface ChipProps {
@@ -66,17 +66,15 @@ export function Chip({
   if (!onPress) return content;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{ selected }}
+      haptic="selection"
       hitSlop={6}
-      onPress={() => {
-        haptics.selection();
-        onPress();
-      }}
+      onPress={onPress}
     >
       {content}
-    </Pressable>
+    </PressableScale>
   );
 }
 

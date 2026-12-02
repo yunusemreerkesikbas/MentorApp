@@ -51,6 +51,16 @@ services:
         sync: false
       - key: GOOGLE_OAUTH_REDIRECT_URI
         sync: false
+      # Sign in with Apple (iOS). Client ids = bundle ids; the .p8 key trio exchanges codes and
+      # revokes the grant on account deletion (App Store 5.1.1(v)). Production refuses ids without the trio.
+      - key: APPLE_SIGN_IN_CLIENT_IDS
+        sync: false
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: APPLE_SIGN_IN_KEY_ID
+        sync: false
+      - key: APPLE_SIGN_IN_PRIVATE_KEY
+        sync: false
       - key: AI_PROVIDER
         value: openai
       - key: OPENAI_API_KEY

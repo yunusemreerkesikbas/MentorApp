@@ -11,16 +11,16 @@ import { haptics } from "../../lib/haptics.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { Button } from "../ui/index.js";
-import { PlayGridCard, PlayIconWell, PlayStepLayout, PuhuBubble, type PlayWell } from "../onboarding-play/index.js";
+import { PlayGridCard, PlayIconWell, PlayStepLayout, PuhuBubble } from "../onboarding-play/index.js";
 import { gridRows } from "../../lib/grid-rows.js";
 
-const MOTIVATIONS: readonly { key: OnboardingMotivationKey; Icon: typeof CaseIcon; well: PlayWell }[] = [
-  { key: "dream_job", Icon: CaseIcon, well: "blue" },
-  { key: "secure_future", Icon: ShieldCheckIcon, well: "peri" },
-  { key: "family", Icon: Home2Icon, well: "coral" },
-  { key: "prove_myself", Icon: FlagIcon, well: "violet" },
-  { key: "fresh_start", Icon: LeafIcon, well: "pink" },
-  { key: "other", Icon: MenuDotsIcon, well: "blue" },
+const MOTIVATIONS: readonly { key: OnboardingMotivationKey; Icon: typeof CaseIcon; }[] = [
+  { key: "dream_job", Icon: CaseIcon },
+  { key: "secure_future", Icon: ShieldCheckIcon },
+  { key: "family", Icon: Home2Icon },
+  { key: "prove_myself", Icon: FlagIcon },
+  { key: "fresh_start", Icon: LeafIcon },
+  { key: "other", Icon: MenuDotsIcon },
 ];
 
 /** The web's `WhyStep`. Nothing is saved here; the answer rides along with the field step's write. */
@@ -62,7 +62,7 @@ export function WhyStep({
               <PlayGridCard
                 key={item.key}
                 label={t(`why_options_${item.key}`)}
-                art={<PlayIconWell well={item.well} size={48}><item.Icon size={24} color={palette.main} /></PlayIconWell>}
+                art={<PlayIconWell size={48}><item.Icon size={24} color={palette.main} /></PlayIconWell>}
                 selected={selected === item.key}
                 onSelect={() => setSelected(item.key)}
               />

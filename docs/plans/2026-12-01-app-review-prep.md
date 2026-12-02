@@ -143,11 +143,10 @@ Veri **aktarımda şifreli** (HTTPS): Evet. Kullanıcı **silme isteyebilir**: E
 
 ## 7. Engelleme (2026-12-01, sahip onayıyla eklendi)
 
-- **DB:** `user_blocks` (migration `0144_user_blocks`). `forum_threads_read` / `forum_posts_read` politikaları
+- **DB:** `user_blocks` (migration `0146_user_blocks`). `forum_threads_read` / `forum_posts_read` politikaları
   engellenen yazarı atlar. Servis bağlamındaki keşif akışı (`listDiscoveryThreads`) aynı kuralı kodda uygular.
 - **API:** `GET /v1/forum/blocks`, `PUT|DELETE /v1/forum/blocks/:userId` (204, idempotent; kendini engelleme 400, olmayan üye 404).
 - **Mobil:** gönderi ve yanıt menüsünde "Kullanıcıyı engelle" + onay; Ayarlar → Engellenen kullanıcılar (engeli kaldır).
 - Arama sonuçları ve sabitlenen gönderiler de engeli uygular (`notBlockedBy`).
 - **Kapsam dışı (ponytail):** "haftanın destekçileri" ve oda katkıcıları listesi yalnız isim gösterir, engeli uygulamaz. Web'de engelleme yok (web topluluğu mobil incelemede görünmez). Gerekirse sonra eklenir.
-- **Migration numarası:** `feature/APP-142-mobile-parity` dalında da `0144_google_mobile_attempts` var. Hangisi ikinci
-  birleşirse kendi migration'ını `0145`'e taşır ve snapshot zincirini yeniden üretir.
+- **Migration numarası:** master'da `0144_google_mobile_attempts` ve `0145_apple_sign_in` vardı; engelleme `0146_user_blocks` oldu (2026-12-02).

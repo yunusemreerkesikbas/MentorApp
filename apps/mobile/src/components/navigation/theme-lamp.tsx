@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
+import { useReducedMotion } from "react-native-reanimated";
 import { art } from "../../lib/art.js";
 import { haptics } from "../../lib/haptics.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
@@ -24,16 +25,19 @@ const PULL_DISTANCE = 7;
 export function ThemeLamp() {
   const { mode, palette, setThemePreference } = useThemeTokens();
   const t = useTranslations("nav");
+  const reduced = useReducedMotion();
   const pull = useRef(new Animated.Value(0)).current;
   const [reaching, setReaching] = useState(false);
 
   const toggle = () => {
     haptics.selection();
-    setReaching(true);
-    Animated.sequence([
-      Animated.timing(pull, { toValue: 1, duration: 140, useNativeDriver: true }),
-      Animated.spring(pull, { toValue: 0, damping: 9, stiffness: 220, useNativeDriver: true }),
-    ]).start(() => setReaching(false));
+    if (!reduced) {
+      setReaching(true);
+      Animated.sequence([
+        Animated.timing(pull, { toValue: 1, duration: 140, useNativeDriver: true }),
+        Animated.spring(pull, { toValue: 0, damping: 9, stiffness: 220, useNativeDriver: true }),
+      ]).start(() => setReaching(false));
+    }
     setThemePreference(mode === "dark" ? "light" : "dark");
   };
 

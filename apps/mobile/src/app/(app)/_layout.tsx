@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Redirect, Stack, usePathname, useRouter } from "expo-router";
+import { useReducedMotion } from "react-native-reanimated";
 import {
   COACH_HOME,
   hasCompletedOnboarding,
@@ -37,6 +38,12 @@ export default function AuthenticatedAppLayout() {
     if (code && !isCoach(user)) router.push(`/davet/${code}` as never);
   }, [ready, user?.id]);
 
+  const reduced = useReducedMotion();
+
+  // Cold deep links land here before the stored session is restored: a screen mounted now sends its
+  // first request without a token, gets a 401 that is never retried, and sticks on its error state.
+  if (status === "loading") return null;
+
   if (status === "anonymous") {
     return <Redirect href="/(auth)/welcome" />;
   }
@@ -62,6 +69,7 @@ export default function AuthenticatedAppLayout() {
             screenOptions={{
               headerShown: false,
               contentStyle: { backgroundColor: palette.bg },
+              animation: reduced ? "fade" : "default",
             }}
           >
             {/* The paywall slides up over the screen that asked for it, like the web's sheet. */}

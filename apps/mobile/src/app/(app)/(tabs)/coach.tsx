@@ -1,13 +1,15 @@
-import { useRef, useState } from "react";
-import { ScrollView, View, type ScrollViewInstance } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiClientError } from "@mentor/api-client";
+import { CoachCommunitySource } from "../../../components/coach/coach-community-source.js";
 import { CoachMessageBubble } from "../../../components/coach/coach-message-bubble.js";
 import { CoachChatBackdrop, CoachComposer, CoachHistoryButton, CoachHistorySheet, CoachWelcome } from "../../../components/coach/coach-chat-chrome.js";
 import { useKeyboardOpen } from "../../../components/navigation/role-tab-bar.js";
 import {
+  AppText,
   Chip,
   ScreenLoadingSkeleton,
   StateView,
@@ -17,11 +19,12 @@ import {
   fetchCoachProfile,
   listCoachConversations,
   listCoachMessages,
-  sendCoachMessage,
 } from "../../../lib/coach-api.js";
-import { openCoachChat, type CoachChatRoute } from "../../../lib/coach-chat-state.js";
+import { afterConversationDelete, communityPlanTarget, openCoachChat, restoreDraft, settleAfterReply, type CoachChatRoute } from "../../../lib/coach-chat-state.js";
+import { getForumCoachBridge } from "../../../lib/forum-api.js";
 import { haptics } from "../../../lib/haptics.js";
 import { tabBarClearance } from "../../../lib/layout.js";
+import { CoachStreamError, streamCoachMessage, streamRegenerate } from "../../../lib/coach-stream.js";
 import { useAuth } from "../../../providers/auth-provider.js";
 import { useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
@@ -33,7 +36,7 @@ export default function CoachScreen() {
 
   return (
     <CoachChat
-      key={JSON.stringify([entry.seed, entry.contextMockExamId, entry.contextArticleSlug])}
+      key={JSON.stringify([entry.seed, entry.contextMockExamId, entry.contextArticleSlug, entry.contextCommunityThreadId])}
       entry={entry}
     />
   );
@@ -45,12 +48,15 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   const { palette, space } = useThemeTokens();
   const t = useTranslations("coach");
   const tCommon = useTranslations("common");
+  const tPuhu = useTranslations("puhu");
 
   const [chat, setChat] = useState(() => openCoachChat(entry));
   const [sending, setSending] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [ephemeralFollowUps, setEphemeralFollowUps] = useState<string[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
+  // The reply being written: `user` is the sent text (null on regenerate), `replacing` the reply it rewrites.
+  const [live, setLive] = useState<{ user: string | null; coach: string; replacing?: string } | null>(null);
   const keyboardOpen = useKeyboardOpen();
   const transcriptRef = useRef<ScrollViewInstance>(null);
 
@@ -72,7 +78,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
 
   const messagesQuery = useQuery({
     queryKey: ["coach", "messages", resolvedConversationId],
-    queryFn: () => listCoachMessages(resolvedConversationId!, 40),
+    queryFn: () => loadMessages(resolvedConversationId!),
     enabled: Boolean(resolvedConversationId),
   });
 
@@ -85,10 +91,29 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   const remainingMessages =
     accessQuery.data?.freeCoinMessagesRemainingToday ??
     accessQuery.data?.dailyMessagesRemaining;
-  const isInitialLoading =
+  // A new chat from a community question reads the bridge; an existing thread carries its source.
+  const pendingThreadId = chat.context.contextCommunityThreadId;
+  const bridgeQuery = useQuery({
+    queryKey: ["forum", "coach-bridge", pendingThreadId],
+    queryFn: () => getForumCoachBridge(pendingThreadId!),
+    enabled: Boolean(pendingThreadId),
+    retry: false,
+  });
+  const bridgeFailed = bridgeQuery.isError;
+  useEffect(() => {
+    // Web: a bridge the student can no longer read drops the context instead of sending it.
+    if (bridgeFailed) setChat(({ context: { contextCommunityThreadId: _dropped, ...context }, ...current }) => ({ ...current, context }));
+  }, [bridgeFailed]);
+  const communityCard = pendingThreadId
+    ? bridgeQuery.data ? { source: bridgeQuery.data } : null
+    : messagesQuery.data?.origin ? { source: messagesQuery.data.communitySource } : null;
+  const communityConversationId = communityPlanTarget(messagesQuery.data, resolvedConversationId);
+
+  const lastCoachId = [...chronologicalMessages].reverse().find((message) => message.role !== "USER")?.id ?? null;
+  const isInitialLoading = !live && (
     profileQuery.isPending ||
     (chat.conversationId === undefined && conversationsQuery.isPending) ||
-    messagesQuery.isLoading;
+    messagesQuery.isLoading);
 
   const refreshCoach = async (convId?: string | null) => {
     const targetId = convId ?? resolvedConversationId;
@@ -114,22 +139,72 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
     setSending(true);
     setErrorMessage(null);
     haptics.selection();
+    setLive({ user: text, coach: "" });
+    setEphemeralFollowUps([]);
+    // The text now lives in the sent bubble only (web), and comes back if the send fails.
+    setChat((current) => ({ ...current, draft: "" }));
     try {
-      const reply = await sendCoachMessage({
+      const reply = await streamCoachMessage({
         message: text,
         conversationId: resolvedConversationId ?? undefined,
         ...chat.context,
-      });
+      }, (delta) => setLive((current) => current && { ...current, coach: current.coach + delta }));
+      await settleReply(reply.conversationId);
       setChat(openCoachChat({}, reply.conversationId));
       setEphemeralFollowUps(reply.followUps ?? []);
       haptics.success();
-      await refreshCoach(reply.conversationId);
     } catch (err) {
-      setErrorMessage(
-        err instanceof ApiClientError ? err.body.message : tCommon("error_body"),
-      );
+      setChat((current) => ({ ...current, draft: restoreDraft(current.draft, text) }));
+      setErrorMessage(streamFailure(err));
+      void refreshAfterFailure();
     } finally {
+      setLive(null);
       setSending(false);
+    }
+  };
+
+  const handleRegenerate = async () => {
+    if (sending || !resolvedConversationId || !lastCoachId) return;
+    setSending(true);
+    setErrorMessage(null);
+    setEphemeralFollowUps([]);
+    setLive({ user: null, coach: "", replacing: lastCoachId });
+    try {
+      const reply = await streamRegenerate(resolvedConversationId,
+        (delta) => setLive((current) => current && { ...current, coach: current.coach + delta }));
+      await settleReply(reply.conversationId);
+      setEphemeralFollowUps(reply.followUps ?? []);
+    } catch (err) {
+      setErrorMessage(streamFailure(err));
+      void refreshAfterFailure();
+    } finally {
+      setLive(null);
+      setSending(false);
+    }
+  };
+
+  // The saved rows are in the cache before the live bubble goes, so the reply never blinks out.
+  const settleReply = (conversationId: string) => settleAfterReply(
+    () => queryClient.fetchQuery({ queryKey: ["coach", "messages", conversationId], queryFn: () => loadMessages(conversationId), staleTime: 0 }),
+    () => refreshCoach(conversationId),
+  );
+
+  // A broken stream may already have used quota or Coin (web refreshPremiumQuota + notifyEconomyChanged).
+  const refreshAfterFailure = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["coach", "access"] }),
+    queryClient.invalidateQueries({ queryKey: ["economy", "balance"] }),
+  ]).catch(() => undefined);
+
+  const streamFailure = (err: unknown) => err instanceof CoachStreamError
+    ? tPuhu("streamError")
+    : err instanceof ApiClientError ? err.body.message : tCommon("error_body");
+
+  const handleDeleted = (deletedId: string) => {
+    queryClient.removeQueries({ queryKey: ["coach", "messages", deletedId] });
+    if (afterConversationDelete(deletedId, resolvedConversationId) === "reset") {
+      setChat(openCoachChat({}, null));
+      setEphemeralFollowUps([]);
+      setErrorMessage(null);
     }
   };
 
@@ -145,6 +220,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
       <CoachChatBackdrop />
       <View style={{ paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs }}>
         <CoachHistoryButton onPress={() => setHistoryOpen(true)} />
+        {communityCard ? <View style={{ marginTop: space.sm }}><CoachCommunitySource source={communityCard.source} /></View> : null}
       </View>
       {isInitialLoading ? (
         <View style={{ flex: 1, overflow: "hidden" }}>
@@ -160,8 +236,8 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
             tone="error"
           />
         </View>
-      ) : chronologicalMessages.length === 0 ? (
-        <CoachWelcome />
+      ) : chronologicalMessages.length === 0 && !live ? (
+        <CoachWelcome compact={Boolean(communityCard)} />
       ) : (
         <ScrollView
           ref={transcriptRef}
@@ -176,20 +252,35 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
             gap: space.md,
           }}
         >
-          {chronologicalMessages.map((msg) => (
+          {chronologicalMessages.map((msg) => live?.replacing === msg.id && live.coach ? null : (
             <CoachMessageBubble
               key={msg.id}
               message={msg}
               onActionMutated={() => void refreshCoach()}
+              onRegenerate={msg.id === lastCoachId && !sending ? () => void handleRegenerate() : undefined}
+              communityConversationId={communityConversationId}
             />
           ))}
+          {live?.user ? <CoachMessageBubble message={{ id: "live-user", role: "USER", content: live.user, sources: [], feedback: null, createdAt: "" }}
+            onActionMutated={() => undefined} /> : null}
+          {live && (live.coach || !live.replacing) ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+              {/* Only "typing" is announced: a live region on the growing text re-reads every chunk in TalkBack. */}
+              {live.coach ? <AppText variant="body" tone="main" style={{ flex: 1 }}>{live.coach}</AppText> : (
+                <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                  <ActivityIndicator color={palette.secondary} />
+                  <AppText variant="caption" tone="secondary">{tPuhu("typing")}</AppText>
+                </View>
+              )}
+            </View>
+          ) : null}
         </ScrollView>
       )}
       <View style={{ paddingBottom: keyboardOpen ? space.xs : tabBarClearance(insets.bottom) - space.md }}>
         <CoachComposer value={chat.draft} busy={sending} canChat={canChat} error={errorMessage} keyboardOpen={keyboardOpen}
           remaining={remainingMessages}
           onChange={(draft) => setChat((current) => ({ ...current, draft }))} onSend={() => void handleSend()}>
-          {!isInitialLoading &&
+          {!isInitialLoading && !live &&
           !messagesQuery.isError &&
           (profileQuery.data?.calibrationStatus === "COMPLETED" ||
             profileQuery.data?.calibrationStatus === "SKIPPED") ? (
@@ -204,7 +295,9 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
         </CoachComposer>
       </View>
       {historyOpen ? <CoachHistorySheet open conversations={conversationsQuery.data ?? []}
-        selectedId={resolvedConversationId} onSelect={selectConversation} onClose={() => setHistoryOpen(false)} /> : null}
+        selectedId={resolvedConversationId} onSelect={selectConversation} onDeleted={handleDeleted} onClose={() => setHistoryOpen(false)} /> : null}
     </View>
   );
 }
+
+const loadMessages = (conversationId: string) => listCoachMessages(conversationId, 40);

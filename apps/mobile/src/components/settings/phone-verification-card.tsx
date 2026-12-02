@@ -14,7 +14,8 @@ import {
 import { haptics } from "../../lib/haptics.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
-import { AppText, Button, Card, Chip, TextField } from "../ui/index.js";
+import { AppText, Button, Chip, TextField } from "../ui/index.js";
+import { SettingsCard } from "./settings-row.js";
 
 export function PhoneVerificationCard() {
   const { space } = useThemeTokens();
@@ -132,19 +133,15 @@ export function PhoneVerificationCard() {
   const isVerifiedView = status.verified && !changing;
 
   return (
-    <Card style={{ gap: space.md }}>
-      <View style={styles.headerRow}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <AppText variant="sectionHeading">{t("phone_title")}</AppText>
-          <AppText variant="caption" tone="secondary">
-            {t("phone_hint")}
-          </AppText>
-        </View>
-        {status.verified ? (
+    <SettingsCard title={t("phone_title")}>
+      <AppText variant="caption" tone="secondary" style={{ paddingHorizontal: space.md, paddingBottom: space.sm }}>
+        {t("phone_hint")}
+      </AppText>
+      {status.verified ? (
+        <View style={{ alignItems: "flex-start", paddingBottom: space.sm }}>
           <Chip label={t("phone_verified_badge")} selected />
-        ) : null}
-      </View>
-
+        </View>
+      ) : null}
       {isVerifiedView ? (
         <View style={{ gap: space.sm }}>
           {status.maskedPhoneNumber ? (
@@ -253,17 +250,11 @@ export function PhoneVerificationCard() {
           ) : null}
         </View>
       )}
-    </Card>
+    </SettingsCard>
   );
 }
 
 const styles = StyleSheet.create({
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 12,
-  },
   actionsRow: {
     flexDirection: "row",
     flexWrap: "wrap",

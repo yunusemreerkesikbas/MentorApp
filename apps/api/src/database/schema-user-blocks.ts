@@ -4,7 +4,7 @@ import { users } from "./schema";
 
 /**
  * One member blocking another in the community (App Store guideline 1.2). The blocker stops seeing
- * the blocked member's threads and replies: the forum read policies (migration 0144) and the
+ * the blocked member's threads and replies: the forum read policies (migration 0146) and the
  * service-context feed queries both skip authors the viewer has blocked.
  */
 export const userBlocks = pgTable("user_blocks", {

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
-import { DAY_MINUTES, formatTimeRange, hhmmFromMinutes, isPastDate, layoutDayEvents } from "@mentor/core";
+import { DAY_MINUTES, formatDayNumber, formatTimeRange, hhmmFromMinutes, isPastDate, layoutDayEvents, todayIso } from "@mentor/core";
 import type { PublicHolidayDto } from "@mentor/types";
 import { mixHex } from "../../../lib/layout.js";
 import {
@@ -40,8 +40,15 @@ function PlanDayHours({ date, items, holiday, height, onOpenItem, onCreateAt }:
   const past = isPastDate(date);
   const divider = mixHex(palette.main, palette.surface, 0.08);
 
+  const today = date === todayIso();
   return (
     <View>
+      {/* Web day header: the date in a round badge over the hour column, filled when it is today. */}
+      <View style={[styles.dayHead, { borderBottomColor: divider }]}>
+        <View style={[styles.dayBadge, { backgroundColor: today ? palette.progress : palette.progressTrack }]}>
+          <AppText style={[styles.dayNumber, { color: today ? "#fff" : palette.main }]}>{formatDayNumber(date)}</AppText>
+        </View>
+      </View>
       {holiday || allDay.length > 0 ? (
         <View style={[styles.allDay, { borderBottomColor: divider }]}>
           <AppText tone="secondary" style={styles.hourLabel}>
@@ -138,6 +145,9 @@ function PlanDayHours({ date, items, holiday, height, onOpenItem, onCreateAt }:
 }
 
 const styles = StyleSheet.create({
+  dayHead: { flexDirection: "row", justifyContent: "center", paddingLeft: 48, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  dayBadge: { minWidth: 32, height: 32, paddingHorizontal: 6, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  dayNumber: { fontSize: 14, fontWeight: "700" },
   allDay: {
     flexDirection: "row",
     alignItems: "center",

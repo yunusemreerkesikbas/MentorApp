@@ -5,10 +5,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { ApiClientError } from "@mentor/api-client";
-import type { WeeklyRecapOfferDto, WeeklyRecapReportDto, WeeklyReviewDto } from "@mentor/types";
+import { ExamType, type WeeklyRecapOfferDto, type WeeklyRecapReportDto, type WeeklyReviewDto } from "@mentor/types";
 import { RecapAccessCard } from "../../components/recap/recap-access-card.js";
 import { RecapDeepAnalysis } from "../../components/recap/recap-deep-analysis.js";
-import { recapArchiveOfferAllowed, recapOpenStep } from "../../components/recap/recap-flow.js";
+import { recapArchiveOfferAllowed, recapOpenStep, resolveRecapExam } from "../../components/recap/recap-flow.js";
 import { RecapMessageState } from "../../components/recap/recap-message-state.js";
 import { RecapStory } from "../../components/recap/recap-story.js";
 import { Button } from "../../components/ui/button.js";
@@ -19,6 +19,7 @@ import {
   fetchWeeklyReview,
   openWeeklyRecap,
 } from "../../lib/coaching-api.js";
+import { fetchExamTaxonomy } from "../../lib/analysis-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { markRecapOpened } from "../../lib/recap-opened.js";
 import { newRequestId } from "../../lib/request-id.js";
@@ -43,7 +44,9 @@ export default function WeeklyRecapScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const examType = user?.examType ?? ExamType.YKS;
+  const examVariant = user?.examVariant ?? null;
   const t = useTranslations("recap");
   const { palette } = useThemeTokens();
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -78,8 +81,10 @@ export default function WeeklyRecapScreen() {
           if (!cancelled) setState({ kind: "story", review: report.review, examId: report.examId, report });
           return;
         }
-        if (typeof examId !== "string" || (recovering && typeof weekStart !== "string")) throw new Error(t("load_error"));
-        const offer = await loadOffer(examId, weekStart);
+        if (recovering && typeof weekStart !== "string") throw new Error(t("load_error"));
+        const exam = await resolveRecapExam(typeof examId === "string" ? examId : undefined,
+          async () => (await fetchExamTaxonomy(examType, examVariant)).exam.id);
+        const offer = await loadOffer(exam, weekStart);
         if (recovering && offer.reportId) {
           const report = await fetchOwnedWeeklyRecap(offer.reportId);
           if (!cancelled) setState({ kind: "story", review: report.review, examId: report.examId, report });
@@ -89,8 +94,8 @@ export default function WeeklyRecapScreen() {
           if (!cancelled) setState({ kind: "offer", offer });
           return;
         }
-        const review = await fetchWeeklyReview(examId);
-        if (!cancelled) setState({ kind: "story", review, examId });
+        const review = await fetchWeeklyReview(exam);
+        if (!cancelled) setState({ kind: "story", review, examId: exam });
       } catch (cause) {
         if (!cancelled) setState({ kind: "error", message: message(cause) });
       }
@@ -98,7 +103,7 @@ export default function WeeklyRecapScreen() {
     return () => {
       cancelled = true;
     };
-  }, [status, examId, weekStart, reportId, recovering, attempt, loadOffer, message, t]);
+  }, [status, examId, examType, examVariant, weekStart, reportId, recovering, attempt, loadOffer, message, t]);
 
   // Coin earned elsewhere or a membership bought on the web: the offer catches up on return.
   const shown = state.kind === "offer" ? state.offer : null;

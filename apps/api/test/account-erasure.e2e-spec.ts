@@ -282,6 +282,15 @@ describe("account erasure (e2e)", () => {
       );
     });
 
+    // --- Provider identities (Google + Apple with a revocable grant) --------
+    await svc(async (c) => {
+      await c.query(
+        `insert into user_auth_accounts (user_id, provider, provider_subject, provider_email, refresh_token, client_id)
+         values ($1,'google',$2,'erasure-a@gmail.test',null,null), ($1,'apple',$3,'erasure-a@icloud.test','apple-refresh','com.puhukoc.app')`,
+        [idA, `google-${RUN}`, `apple-${RUN}`],
+      );
+    });
+
     // --- Economy trace (must be RETAINED — legal/append-only) ---------------
     await svc(async (c) => {
       await c.query(
@@ -382,6 +391,10 @@ describe("account erasure (e2e)", () => {
   it("social: follows (both directions) and buddy pairs are gone", async () => {
     expect(await countRows("user_follows", "follower_id=$1 or followee_id=$1", [idA])).toBe(0);
     expect(await countRows("buddy_pairs", "requester_id=$1 or addressee_id=$1", [idA])).toBe(0);
+  });
+
+  it("identity: provider sign-ins (Google, Apple incl. refresh token) are gone", async () => {
+    expect(await countRows("user_auth_accounts", "user_id=$1", [idA])).toBe(0);
   });
 
   it("notifications: subscriptions, preferences, deliveries, inbox are gone", async () => {

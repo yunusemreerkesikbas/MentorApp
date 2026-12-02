@@ -4,16 +4,6 @@ import { Check } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { ReactNode } from "react";
 
-export type PlayWell = "blue" | "peri" | "violet" | "coral" | "pink";
-
-const WELL_BG: Record<PlayWell, string> = {
-  blue: "bg-[var(--play-well-blue)]",
-  peri: "bg-[var(--play-well-peri)]",
-  violet: "bg-[var(--play-well-violet)]",
-  coral: "bg-[var(--play-well-coral)]",
-  pink: "bg-[var(--play-well-pink)]",
-};
-
 /** Card press: 2px down while the 4px bottom edge shrinks to 2px. */
 const CARD =
   "rounded-[var(--play-radius)] border-2 border-b-4 outline-none transition-[transform,border-color,background-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] active:translate-y-0.5 active:border-b-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 disabled:active:border-b-4 motion-reduce:transition-none";
@@ -28,9 +18,9 @@ function labelInk(selected: boolean) {
   return selected ? "text-[var(--play-selected-ink)]" : "text-[var(--color-main)]";
 }
 
-export function PlayIconWell({ well, className = "size-11", children }: { well: PlayWell; className?: string; children: ReactNode }) {
+export function PlayIconWell({ className = "size-11", children }: { className?: string; children: ReactNode }) {
   return (
-    <span aria-hidden className={`flex shrink-0 items-center justify-center rounded-full text-[var(--color-main)] ${WELL_BG[well]} ${className}`}>
+    <span aria-hidden className={`flex shrink-0 items-center justify-center text-[var(--color-main)] ${className}`}>
       {children}
     </span>
   );

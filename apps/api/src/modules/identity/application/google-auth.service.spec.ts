@@ -48,6 +48,7 @@ describe("Google OAuth status", () => {
 
     await expect(service.status()).resolves.toEqual({
       enabled: false,
+      mobileEnabled: false,
       flagEnabled: false,
       configured: true,
     });
@@ -66,6 +67,7 @@ describe("Google OAuth status", () => {
 
     await expect(service.status()).resolves.toEqual({
       enabled: false,
+      mobileEnabled: false,
       flagEnabled: true,
       configured: false,
     });
@@ -84,6 +86,7 @@ describe("Google OAuth status", () => {
 
     await expect(service.status()).resolves.toEqual({
       enabled: true,
+      mobileEnabled: true,
       flagEnabled: true,
       configured: true,
     });

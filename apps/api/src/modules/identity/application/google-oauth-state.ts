@@ -8,10 +8,15 @@ const commonState = {
   expiresAt: z.number().finite(),
 };
 
+const authenticationState = {
+  ...commonState,
+  mobileAttemptId: z.string().uuid().optional(),
+};
+
 const stateSchema = z.discriminatedUnion("mode", [
-  z.object({ ...commonState, mode: z.literal("login"), kvkkAccepted: z.boolean() }),
+  z.object({ ...authenticationState, mode: z.literal("login"), kvkkAccepted: z.boolean() }),
   z.object({
-    ...commonState,
+    ...authenticationState,
     mode: z.literal("signup"),
     kvkkAccepted: z.boolean(),
     termsAccepted: z.boolean(),
@@ -27,6 +32,7 @@ const stateSchema = z.discriminatedUnion("mode", [
 
 export type GoogleOAuthState = z.infer<typeof stateSchema>;
 export type GoogleLinkState = Extract<GoogleOAuthState, { mode: "link" }>;
+export type GoogleSignInState = Exclude<GoogleOAuthState, GoogleLinkState>;
 
 export function signGoogleOAuthState(state: GoogleOAuthState, secret: string): string {
   const body = Buffer.from(JSON.stringify(state)).toString("base64url");

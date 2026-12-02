@@ -14,6 +14,8 @@ import { FormSheet, PanelCard, PanelCardTitle } from "../panel/primitives.js";
 import { AppText, Button, Chip, Skeleton, TextField } from "../ui/index.js";
 import { NotebookFan } from "../notebooks/notebook-fan.js";
 import { NotebookLightbox } from "../notebooks/notebook-canvas.js";
+import { stuckOffer } from "../notebooks/notebook-ask-flow.js";
+import { NotebookAskPanel } from "../notebooks/notebook-ask-panel.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { AnalysisLink } from "./analysis-link.js";
 import { EntryPhotoField, NotebookEntryEditForm, type StagedPhoto } from "./mistake-entry-forms.js";
@@ -49,7 +51,10 @@ export function MistakeNotebookView({ examId, addExamId, subjects, initial, onCl
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState(initial.entryId ?? null);
   const [revealed, setRevealed] = useState<string | null>(null);
-  const request = useRef<{ id: string; solved: boolean; reviewId: string } | null>(null);
+  const tNotebooks = useTranslations("notebooks");
+  const [asking, setAsking] = useState<{ entry: NotebookEntryDto; intro: boolean } | null>(null);
+  const [askPosting, setAskPosting] = useState(false);
+  const request = useRef<{ id: string; solved: boolean; reviewId: string; before: NotebookEntryDto } | null>(null);
 
   const entries = useInfiniteQuery({
     queryKey: ["notebook", "entries", examId, initial.scope, reviewing, early],
@@ -68,8 +73,9 @@ export function MistakeNotebookView({ examId, addExamId, subjects, initial, onCl
   const items = reviewing ? allItems.filter(item => !completed.includes(item.id)) : allItems;
   const review = useMutation({
     mutationFn: ({ id, solved, reviewId }: NonNullable<typeof request.current>) => reviewNotebookEntry(id, solved, reviewId),
-    onSuccess: async entry => {
+    onSuccess: async (entry, sent) => {
       setCompleted(old => [...old, entry.id]);
+      if (stuckOffer(sent.before, entry, sent.solved)) setAsking({ entry, intro: true });
       haptics.success();
       request.current = null;
       await onRefresh();
@@ -80,21 +86,24 @@ export function MistakeNotebookView({ examId, addExamId, subjects, initial, onCl
   });
 
   const active = selected ? details.data : reviewing ? items.find(e => e.id === focus) : null;
-  const shownTitle = reviewing ? tMistakes("cta_review")
+  const shownTitle = asking ? tNotebooks("stuckAsk") : reviewing ? tMistakes("cta_review")
     : selected ? editing ? t("entry_edit") : tReview("entry_title") : adding ? t("add_mistake_title") : tMistakes("open_notebook");
   const showIndex = () => { setSelected(null); setReviewing(false); setAdding(false); setEditing(false); setFocus(null); };
   const answer = (entry: NotebookEntryDto, solved: boolean) => {
     if (review.isPending) return;
     if (request.current?.id !== entry.id || request.current?.solved !== solved) {
-      request.current = { id: entry.id, solved, reviewId: newRequestId() };
+      request.current = { id: entry.id, solved, reviewId: newRequestId(), before: entry };
     }
     review.mutate(request.current);
   };
   const state = selected ? details : entries;
 
   return (
-    <FormSheet visible title={shownTitle} closeLabel={tCommon("close")} onClose={onClose} closeDisabled={review.isPending}>
-      {adding && addExamId ? (
+    <FormSheet visible title={shownTitle} closeLabel={tCommon("close")} onClose={onClose} closeDisabled={review.isPending || askPosting}>
+      {asking ? (
+        <NotebookAskPanel key={asking.entry.id} entry={asking.entry} intro={asking.intro}
+          onSkip={() => setAsking(null)} onPosted={() => { setAsking(null); onClose(); }} onPostingChange={setAskPosting} />
+      ) : adding && addExamId ? (
         <NotebookAddForm examId={addExamId} subjects={subjects} scope={initial.scope}
           onBack={showIndex} onSaved={async () => { await onRefresh(); showIndex(); }} />
       ) : state.isPending ? <Skeleton height={84} /> : state.isError ? (
@@ -125,6 +134,8 @@ export function MistakeNotebookView({ examId, addExamId, subjects, initial, onCl
             <View style={{ gap: space.sm }}>
               {active.status === "ACTIVE" ? <Button label={tMistakes("cta_review")} onPress={() => setReviewing(true)} /> : null}
               {selected ? <Button variant="secondary" label={t("entry_edit")} onPress={() => setEditing(true)} /> : null}
+              {selected && !active.communityThreadId ? <Button variant="secondary" label={tNotebooks("stuckAsk")}
+                onPress={() => setAsking({ entry: active, intro: false })} /> : null}
               <AnalysisLink label={tReview("back_index")} onPress={showIndex} />
             </View>
           )}

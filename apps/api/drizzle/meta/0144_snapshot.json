@@ -1,5 +1,5 @@
 {
-  "id": "63d61a6b-a65e-4eec-91cf-8afe0d73aa71",
+  "id": "5eb10918-efc5-4cd9-acce-936cb920e27c",
   "prevId": "5c98f569-5cee-4cb2-a72d-e84c5accec02",
   "version": "7",
   "dialect": "postgresql",
@@ -15285,6 +15285,94 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
+    "public.google_mobile_attempts": {
+      "name": "google_mobile_attempts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "verifier_hash": {
+          "name": "verifier_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nonce": {
+          "name": "nonce",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signed_state": {
+          "name": "signed_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "callback_claimed_at": {
+          "name": "callback_claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "google_mobile_attempts_expiry_idx": {
+          "name": "google_mobile_attempts_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "google_mobile_attempts_service": {
+          "name": "google_mobile_attempts_service",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "current_setting('app.role', true) = 'SERVICE'",
+          "withCheck": "current_setting('app.role', true) = 'SERVICE'"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
     "public.push_delivery_claims": {
       "name": "push_delivery_claims",
       "schema": "",
@@ -17328,105 +17416,6 @@
         }
       },
       "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.user_blocks": {
-      "name": "user_blocks",
-      "schema": "",
-      "columns": {
-        "blocker_id": {
-          "name": "blocker_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "blocked_id": {
-          "name": "blocked_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "user_blocks_blocked_idx": {
-          "name": "user_blocks_blocked_idx",
-          "columns": [
-            {
-              "expression": "blocked_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "user_blocks_blocker_id_users_id_fk": {
-          "name": "user_blocks_blocker_id_users_id_fk",
-          "tableFrom": "user_blocks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "blocker_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "user_blocks_blocked_id_users_id_fk": {
-          "name": "user_blocks_blocked_id_users_id_fk",
-          "tableFrom": "user_blocks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "blocked_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "user_blocks_blocker_id_blocked_id_pk": {
-          "name": "user_blocks_blocker_id_blocked_id_pk",
-          "columns": [
-            "blocker_id",
-            "blocked_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "user_blocks_owner": {
-          "name": "user_blocks_owner",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"user_blocks\".\"blocker_id\"::text = current_setting('app.user_id', true) OR current_setting('app.role', true) = 'SERVICE'",
-          "withCheck": "\"user_blocks\".\"blocker_id\"::text = current_setting('app.user_id', true) OR current_setting('app.role', true) = 'SERVICE'"
-        }
-      },
-      "checkConstraints": {
-        "user_blocks_not_self": {
-          "name": "user_blocks_not_self",
-          "value": "\"user_blocks\".\"blocker_id\" <> \"user_blocks\".\"blocked_id\""
-        }
-      },
       "isRLSEnabled": true
     }
   },

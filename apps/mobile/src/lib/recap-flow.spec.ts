@@ -9,6 +9,7 @@ import {
   recapArchiveParams,
   recapOpenStep,
   recapPuhuNote,
+  resolveRecapExam,
 } from "../components/recap/recap-flow.ts";
 
 describe("weekly recap open step", () => {
@@ -140,5 +141,22 @@ describe("weekly recap archive navigation", () => {
     assert.equal(recapArchiveOfferAllowed({ ...owned, mode: "PREMIUM" }), false);
     assert.equal(recapArchiveOfferAllowed({ ...owned, cost: 2 }), false);
     assert.equal(recapArchiveOfferAllowed({ ...owned, enabled: false, reportId: "report-1" }), true);
+  });
+});
+
+describe("recap exam", () => {
+  it("uses the exam in the link without asking", async () => {
+    let asked = false;
+    assert.equal(await resolveRecapExam("e1", async () => { asked = true; return "x"; }), "e1");
+    assert.equal(asked, false);
+  });
+
+  it("falls back to the student's own exam, like the web", async () => {
+    assert.equal(await resolveRecapExam(undefined, async () => "e2"), "e2");
+    assert.equal(await resolveRecapExam("", async () => "e3"), "e3");
+  });
+
+  it("fails when there is no exam at all", async () => {
+    await assert.rejects(resolveRecapExam(undefined, async () => null), /no-exam/);
   });
 });
