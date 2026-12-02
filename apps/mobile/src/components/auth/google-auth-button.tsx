@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable } from "react-native";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import { openAuthSessionAsync } from "expo-web-browser";
 import { useQuery } from "@tanstack/react-query";
@@ -7,8 +7,6 @@ import Svg, { Path } from "react-native-svg";
 import { http } from "@mentor/api-client";
 import type { AuthSession, GoogleMobileStartResponse } from "@mentor/types";
 import type { GoogleMobileStartInput } from "@mentor/validation";
-import { authFormEn } from "../../i18n/auth-en.js";
-import { authFormTr } from "../../i18n/auth-tr.js";
 import { getApiBaseUrl } from "../../lib/env.js";
 import { GOOGLE_AUTH_CALLBACK, googleAuthBrowserUrl } from "../../lib/google-auth-flow.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
@@ -23,18 +21,27 @@ type Props = {
   onPendingChange?: (pending: boolean) => void;
   onSession: (session: AuthSession) => Promise<void>;
   onError: (error: unknown) => void;
+  /** Full-width labelled pill, used next to the Apple button so both read as equals. */
+  wide?: boolean;
+  /** Signup without consents: the tap asks for them instead of starting. */
+  onNeedConsent?: () => void;
 };
 
-export function GoogleAuthButton({ mode, disabled, kvkkAccepted, termsAccepted, onPendingChange, onSession, onError }: Props) {
+export const GOOGLE_STATUS_QUERY = {
+  queryKey: ["auth", "google-status"],
+  queryFn: () => http<{ mobileEnabled?: boolean }>("/v1/auth/google/status"),
+};
+
+export function googleAuthSupported(): boolean {
+  return Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+}
+
+export function GoogleAuthButton({ mode, disabled, kvkkAccepted, termsAccepted, onPendingChange, onSession, onError, wide, onNeedConsent }: Props) {
   const { locale } = useLocale();
   const t = useTranslations("auth");
   const { palette, radii, space, touchTargets } = useThemeTokens();
-  const supported = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
-  const { data } = useQuery({
-    queryKey: ["auth", "google-status"],
-    queryFn: () => http<{ mobileEnabled?: boolean }>("/v1/auth/google/status"),
-    enabled: supported,
-  });
+  const supported = googleAuthSupported();
+  const { data } = useQuery({ ...GOOGLE_STATUS_QUERY, enabled: supported });
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const needsConsent = mode === "signup" && (!kvkkAccepted || !termsAccepted);
@@ -68,33 +75,27 @@ export function GoogleAuthButton({ mode, disabled, kvkkAccepted, termsAccepted, 
     }
   };
 
-  const isDisabled = disabled || needsConsent || pending;
-  const rule = { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: palette.playLine };
+  const isDisabled = disabled || pending;
 
   return (
-    <View style={{ gap: space.md }}>
-      <View aria-hidden style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-        <View style={rule} />
-        <AppText variant="caption" tone="secondary">{(locale === "en" ? authFormEn : authFormTr).or}</AppText>
-        <View style={rule} />
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t("google_continue")}
-        accessibilityState={{ disabled: isDisabled, busy: pending }}
-        disabled={isDisabled}
-        onPress={() => void start()}
-        style={({ pressed }) => ({
-          width: touchTargets.comfortable, height: touchTargets.comfortable, borderRadius: radii.pill,
-          borderWidth: 1, borderColor: palette.playLine,
-          backgroundColor: pressed ? palette.surfaceAlt : palette.surface,
-          alignSelf: "center", alignItems: "center", justifyContent: "center",
-          opacity: isDisabled && !pending ? 0.55 : 1,
-        })}
-      >
-        {pending ? <ActivityIndicator size="small" color={palette.playSelectedInk} /> : <GoogleLogo />}
-      </Pressable>
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t("google_continue")}
+      accessibilityState={{ disabled: isDisabled, busy: pending }}
+      disabled={isDisabled}
+      onPress={() => (needsConsent && onNeedConsent ? onNeedConsent() : void start())}
+      style={({ pressed }) => ({
+        width: wide ? "100%" : touchTargets.comfortable, height: touchTargets.comfortable, borderRadius: radii.pill,
+        borderWidth: 1, borderColor: palette.playLine,
+        backgroundColor: pressed ? palette.surfaceAlt : palette.surface,
+        alignSelf: "center", alignItems: "center", justifyContent: "center",
+        flexDirection: "row", gap: space.sm,
+        opacity: isDisabled && !pending ? 0.55 : 1,
+      })}
+    >
+      {pending ? <ActivityIndicator size="small" color={palette.playSelectedInk} /> : <GoogleLogo />}
+      {wide ? <AppText style={{ fontWeight: "600" }}>{t("google_continue")}</AppText> : null}
+    </Pressable>
   );
 }
 

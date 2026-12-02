@@ -7,6 +7,7 @@ import { isCoach } from "@mentor/core";
 import { EXAM_CATALOG, EXAM_TYPES, type AuthUser, type ExamType, type ExamVariant } from "@mentor/types";
 import { haptics } from "../../lib/haptics.js";
 import { errorText } from "../../lib/plan-view.js";
+import { forgetCachedPushToken } from "../../lib/push-notifications.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
@@ -73,6 +74,8 @@ export function AccountCard({ user }: { user: AuthUser }) {
       toast.show(errorText(error, t("delete_account_error")));
       return;
     }
+    // Without the cached token, logout skips the push-token DELETE that would 401 on the revoked session.
+    await forgetCachedPushToken();
     await logout().catch(() => undefined);
     router.replace("/(auth)/welcome" as never);
   }
