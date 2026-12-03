@@ -71,7 +71,7 @@ export function ThreadItem({
   // Twitter-style row: the whole post navigates to its detail; interactive children stop propagation.
   const open = () => router.push(detailHref);
   const onRowKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Enter" || e.key === " ") {
+    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault();
       open();
     }
@@ -164,6 +164,8 @@ export function ThreadItem({
             <span onClick={(e) => e.stopPropagation()}>
               <ThreadMenu
                 targetId={thread.id}
+                authorId={thread.authorId}
+                authorName={thread.authorName}
                 isPinned={thread.isPinned}
                 canEdit={thread.capabilities?.canEdit}
                 canDelete={thread.capabilities?.canDelete}

@@ -1269,6 +1269,7 @@ export const enMessages: TranslationCatalog = {
     hub_tags: "Popular tags",
     hub_open_feed: "Go to the feed",
     hub_lend_hand: "Lend a hand",
+    hub_waiting_title: "Questions waiting for an answer",
     feed_sort_trending: "Featured",
     feed_sort_recent: "Newest",
     feed_scope_following: "Following",

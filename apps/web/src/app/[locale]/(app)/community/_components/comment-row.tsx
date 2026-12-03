@@ -57,7 +57,7 @@ export function CommentRow({
   } as const;
   const open = () => router.push(rowHref ?? href);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Enter" || e.key === " ") {
+    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault();
       open();
     }
@@ -100,7 +100,8 @@ export function CommentRow({
             · {relativeTime(comment.createdAt, locale)}
           </span>
           <span className="ml-auto flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-            <ThreadMenu targetId={comment.id} targetType={ModerationTargetType.POST} />
+            <ThreadMenu targetId={comment.id} targetType={ModerationTargetType.POST}
+              authorId={comment.authorId} authorName={comment.authorName} />
           </span>
         </div>
 

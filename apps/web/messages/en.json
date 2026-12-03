@@ -889,6 +889,12 @@
     "hub_focusing_now": "{count, plural, one {# person is} other {# people are}} studying with you right now",
     "hub_join_table": "Join a table",
     "hub_waiting_title": "Questions waiting for an answer",
+    "block_user": "Block member",
+    "block_user_title": "Block {name}?",
+    "block_user_body": "Their posts and replies will be hidden. You can unblock them in Settings.",
+    "block_user_confirm": "Block",
+    "block_user_cancel": "Cancel",
+    "block_user_failed": "We couldn't block this member. Try again in a moment.",
     "hub_lend_hand": "Lend a hand",
     "hub_open_feed": "Go to the feed",
     "hub_featured_eyebrow": "Featured",
@@ -1180,6 +1186,18 @@
     }
   },
   "profile": {
+    "blocked_users": {
+      "title": "Blocked members",
+      "loading": "Loading blocked members",
+      "empty": "You haven't blocked anyone.",
+      "unnamed": "A member",
+      "unblock": "Unblock",
+      "unblock_name": "Unblock: {name}",
+      "unblocking": "Unblocking",
+      "load_error": "We couldn't load the list.",
+      "unblock_error": "We couldn't unblock this member. Try again in a moment.",
+      "retry": "Try again"
+    },
     "google_account": {
       "section_title": "Connected accounts",
       "title": "Your Google account",

@@ -61,6 +61,14 @@
 
 ## 4. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-03 — APP-142 Community smoke test follow-up.** Android Community → Discover shows up to three
+  recent unanswered questions. Open a row for its question or choose **Lend a hand** to open the existing
+  unanswered feed. The card stays hidden when the list is empty. On web, use a post or reply action to
+  block another member, then use **Settings → Blocked members** to undo it. Both clients use the same
+  block list and existing forum endpoints. Local databases need migration `0146_user_blocks`.
+  Related files include `community-hub-waiting-questions.tsx`, `block-member-control.tsx`, and
+  `blocked-users-list.tsx`.
+
 - **2026-11-30 — APP-142 Android forum visual parity.** Filters sit above the compact feed composer. Search uses a single input bar,
   flat result groups and row-shaped loading placeholders. Visit a room's About tab for its description and pinned posts.
   Thread and comment details place the composer with the replies. The edit sheet explains the title length rule without changing

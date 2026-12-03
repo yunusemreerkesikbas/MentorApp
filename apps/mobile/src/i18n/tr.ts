@@ -1272,6 +1272,7 @@ export const trMessages = {
     hub_tags: "Popüler etiketler",
     hub_open_feed: "Akışa git",
     hub_lend_hand: "El uzat",
+    hub_waiting_title: "Cevap bekleyen sorular",
     feed_sort_trending: "Öne çıkan",
     feed_sort_recent: "En yeni",
     feed_scope_following: "Takip",

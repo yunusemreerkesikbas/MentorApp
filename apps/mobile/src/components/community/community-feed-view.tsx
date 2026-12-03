@@ -20,6 +20,7 @@ import { CommunityTrendRail } from "./community-trends.js";
 import { FeedPostCard } from "./feed-post-card.js";
 
 export function CommunityFeedView({
+  initialContentFilter,
   selectedTag,
   onClearTag,
   onSelectTag,
@@ -28,6 +29,7 @@ export function CommunityFeedView({
   onOpenThread,
   onOpenMember,
 }: {
+  initialContentFilter: CommunityFeedContent;
   selectedTag: string | null;
   onClearTag: () => void;
   onSelectTag: (slug: string) => void;
@@ -42,7 +44,7 @@ export function CommunityFeedView({
   const t = useTranslations("community");
   const copy = useCommunityCopy();
   const [sortTab, setSortTab] = useState<CommunityFeedRank>("featured");
-  const [contentFilter, setContentFilter] = useState<CommunityFeedContent>("all");
+  const [contentFilter, setContentFilter] = useState(initialContentFilter);
   const queryParams = communityFeedQuery(sortTab, contentFilter, selectedTag);
 
   const feedQuery = useInfiniteQuery({

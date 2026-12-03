@@ -21,6 +21,7 @@ import { FormError } from "@/components/form";
 import { useMentorToast } from "@/lib/mentor-toast";
 import { isReauthenticationRequired } from "@/lib/account-security";
 import { useAccountSecurity } from "@/lib/use-account-security";
+import { BlockedUsersList } from "./blocked-users-list";
 
 export function ListRow({
   children,
@@ -140,6 +141,7 @@ export function AccountLinksCard({
 }) {
   const t = useTranslations("profile");
   const tAccount = useTranslations("profile.account");
+  const tBlocks = useTranslations("profile.blocked_users");
   const tExam = useTranslations("profile.exam_settings");
   const tMentorship = useTranslations("mentorship");
   const locale = useLocale();
@@ -147,7 +149,7 @@ export function AccountLinksCard({
   const availability = useAppAvailability();
   const signInAgain = useAccountSecurity();
   const router = useRouter();
-  const { actionSheet } = useMentorBottomSheet();
+  const { actionSheet, show } = useMentorBottomSheet();
   const toast = useMentorToast();
   const { confirm } = useMentorDialog();
   const [deleting, setDeleting] = useState(false);
@@ -297,6 +299,9 @@ export function AccountLinksCard({
           href="/subscription"
         >
           {tAccount("subscription")}
+        </ListRow>
+        <ListRow onClick={() => show({ title: tBlocks("title"), layout: "filter", children: <BlockedUsersList /> })}>
+          {tBlocks("title")}
         </ListRow>
         {/* The only way into the mentorship flow. /my-coach answers both states on its own: no
             coach yet -> the invite-code screen, linked -> the data-scope contract. A student
