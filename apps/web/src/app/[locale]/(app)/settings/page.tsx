@@ -1,4 +1,5 @@
 import { setRequestLocale } from "@/i18n/locale";
+import { ACCOUNT_DELETION_SECTION } from "@/lib/account-security";
 
 import { ProfileShell } from "../profile/_components/profile-shell";
 
@@ -11,5 +12,5 @@ export default async function SettingsPage({
 }) {
   const [{ locale }, { section }] = await Promise.all([params, searchParams]);
   setRequestLocale(locale);
-  return <ProfileShell openProfileEditor={section === "profile"} />;
+  return <ProfileShell openProfileEditor={section === "profile"} focusAccountDeletion={section === ACCOUNT_DELETION_SECTION} />;
 }

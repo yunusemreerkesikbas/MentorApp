@@ -127,9 +127,49 @@ test("Gönderi detayı: doğrudan açılan kendi gönderisini silen odasına dö
   await expect(page.getByText(own.body)).toBeVisible();
 
   await page.getByRole("button", { name: "İşlemler" }).click();
+  await expect(page.getByRole("menuitem", { name: "Kullanıcıyı engelle" })).toHaveCount(0);
   await page.getByRole("menuitem", { name: "Sil" }).click();
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Sil" }).click();
   await expect(page).toHaveURL(/\/topluluk\/genel-sohbet$/);
+});
+
+test("Topluluk üyesi onayla engellenir ve Ayarlar'dan engeli kaldırılır", async ({ page }) => {
+  await mockApi(page);
+  let blocked = false;
+  await page.route("**/v1/forum/blocks**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: { ...corsHeaders(route), "access-control-allow-methods": "GET, PUT, DELETE, OPTIONS" } });
+    }
+    if (path === "/v1/forum/blocks" && request.method() === "GET") {
+      return json(route, blocked ? [{ userId: solver.id, displayName: solver.name, username: solver.username, avatarUrl: null }] : []);
+    }
+    expect(path).toBe(`/v1/forum/blocks/${solver.id}`);
+    expect(request.method()).toBe(blocked ? "DELETE" : "PUT");
+    blocked = !blocked;
+    return json(route, null, 204);
+  });
+  await page.goto("/topluluk/mesaj/t1");
+  const menu = page.getByRole("button", { name: "İşlemler", exact: true }).first();
+  const block = page.getByRole("menuitem", { name: "Kullanıcıyı engelle" });
+  const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+  await menu.click();
+  await block.click();
+  await dialog.getByRole("button", { name: "Vazgeç", exact: true }).click();
+  expect(blocked).toBe(false);
+  await menu.click();
+  await block.click();
+  await dialog.getByRole("button", { name: "Engelle", exact: true }).click();
+  await expect(page).toHaveURL(/\/topluluk\/uyeler\/panel$/);
+  expect(blocked).toBe(true);
+
+  await page.goto("/ayarlar");
+  await page.getByRole("button", { name: "Engellenen kullanıcılar", exact: true }).click();
+  await expect(dialog.getByRole("listitem")).toContainText(solver.name);
+  await dialog.getByRole("button", { name: `Engeli kaldır: ${solver.name}` }).click();
+  await expect(dialog.getByText("Engellediğin kimse yok.")).toBeVisible();
+  expect(blocked).toBe(false);
 });
 
 const questionTitle = "Deneme sınavında zaman yönetimi için önerin ne?";
@@ -193,6 +233,12 @@ async function mockApi(page: Page): Promise<void> {
     if (method === "OPTIONS") return json(route, null, 204);
     if (method === "POST" && path === "/v1/auth/refresh") return json(route, { accessToken: "test-token", expiresIn: 3600, user });
     if (method === "GET" && path === "/v1/users/me") return json(route, user);
+    if (method === "GET" && path === "/v1/users/me/auth-accounts/google") {
+      return json(route, { enabled: false, linked: false, providerEmail: null, canLink: false });
+    }
+    if (method === "GET" && path === "/v1/users/me/phone") {
+      return json(route, { verified: false, maskedPhoneNumber: null, available: false, reauthenticationRequired: false });
+    }
     if (method === "GET" && path === "/v1/forum/zones") {
       return json(route, { items: [chatZone, qaZone], page: 1, pageSize: 100, total: 2 });
     }

@@ -80,15 +80,15 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
     @Req() req?: Request,
   ): Promise<AuthSession> {
-    return this.finish(await this.auth.signup(dto), res, REFRESH_COOKIE, REFRESH_COOKIE_PATH, isMobileClient(req));
+    return this.finish(await this.auth.signup(dto, req), res, REFRESH_COOKIE, REFRESH_COOKIE_PATH, isMobileClient(req));
   }
 
   /** Public waitlist: the same 204 for new, duplicate, existing-user and open-mode requests. */
   @Post("waitlist")
   @HttpCode(204)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  async joinWaitlist(@Body() dto: JoinWaitlistDto): Promise<void> {
-    await this.waitlist.join(dto);
+  async joinWaitlist(@Body() dto: JoinWaitlistDto, @Req() req?: Request): Promise<void> {
+    await this.waitlist.join(dto, req);
   }
 
   @Post("login")
@@ -99,7 +99,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
     @Req() req?: Request,
   ): Promise<AuthSession> {
-    return this.finish(await this.auth.login(dto), res, REFRESH_COOKIE, REFRESH_COOKIE_PATH, isMobileClient(req));
+    return this.finish(await this.auth.login(dto, req), res, REFRESH_COOKIE, REFRESH_COOKIE_PATH, isMobileClient(req));
   }
 
   @Post("admin/login")
@@ -260,8 +260,8 @@ export class AuthController {
   @Post("forgot-password")
   @HttpCode(200)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ ok: true }> {
-    await this.auth.forgotPassword(dto);
+  async forgotPassword(@Body() dto: ForgotPasswordDto, @Req() req?: Request): Promise<{ ok: true }> {
+    await this.auth.forgotPassword(dto, req);
     return { ok: true }; // always 200 — no user enumeration
   }
 

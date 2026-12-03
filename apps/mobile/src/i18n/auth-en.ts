@@ -27,4 +27,9 @@ export const authFormEn = {
   termsStatement: "I accept the {link} and I am 13 or older.",
   waitlistLoginPrompt: "Already have an account?",
   waitlistEditPrompt: "Need to fix the address?",
+  waitlistInvitePrompt: "Received an invite email?",
+  waitlistInviteLink: "Continue to sign up",
+  reauthNotice: "Sign in again for security.",
+  emailChangedNotice: "Your email was updated. Sign in with your new address and verify it from the email we sent.",
+  pilotInviteSubtitle: "If you received an invite email, accept the terms below and continue with Google or Apple.",
 } satisfies typeof authFormTr;

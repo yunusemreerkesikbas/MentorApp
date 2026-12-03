@@ -1,4 +1,9 @@
 import type { PlanDto, SubscriptionView } from "@mentor/types";
+import type { UseQueryResult } from "@tanstack/react-query";
+
+export function storeQueryNeedsRetry(query: Pick<UseQueryResult, "data" | "isError" | "isPaused">): boolean {
+  return query.data === undefined && (query.isError || query.isPaused);
+}
 
 /**
  * What the Premium screen shows. Pure: the backend's subscription view decides Premium, the store

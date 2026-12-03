@@ -40,11 +40,11 @@ export default function StudyRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTranslations("sessionRoom");
   const router = useRouter();
-  const { availability } = useAppAvailability();
+  const { availability, isLoading: availabilityLoading } = useAppAvailability();
   const room = useQuery({
     queryKey: ["study-rooms", "detail", id],
     queryFn: () => getStudyRoom(id),
-    enabled: Boolean(id) && availability.studyRooms,
+    enabled: Boolean(id) && Boolean(availability?.studyRooms),
     refetchInterval: 30_000,
   });
 
@@ -53,9 +53,9 @@ export default function StudyRoomScreen() {
     else router.replace("/(app)/study-session");
   };
 
-  if (!availability.studyRooms || room.isError) {
+  if ((!availabilityLoading && !availability?.studyRooms) || room.isError) {
     const status = room.error instanceof ApiClientError ? room.error.status : 0;
-    const notFound = !availability.studyRooms || status === 404 || status === 403;
+    const notFound = (!availabilityLoading && !availability?.studyRooms) || status === 404 || status === 403;
     return (
       <SessionStage phase="idle" theme={null}>
         <View style={styles.center}>

@@ -16,6 +16,7 @@ import { LeaderboardView } from "../../../components/community/leaderboard-view.
 import { SessionRoomsCard } from "../../../components/session/session-rooms-card.js";
 import { SessionStage } from "../../../components/session/session-stage.js";
 import { AppText, SlidingTabs, StateView } from "../../../components/ui/index.js";
+import type { CommunityFeedContent } from "../../../lib/community-discovery.js";
 import type { CommunityPostModel } from "../../../lib/community-view.js";
 import { listForumZones } from "../../../lib/forum-api.js";
 import { haptics } from "../../../lib/haptics.js";
@@ -43,6 +44,7 @@ export default function CommunityScreen() {
       : "hub",
   );
   const [selectedTag, setSelectedTag] = useState<string | null>(params.tag ?? null);
+  const [initialFeedContent, setInitialFeedContent] = useState<CommunityFeedContent>("all");
   const [selectedZoneSlug, setSelectedZoneSlug] = useState<string | null>(
     params.zoneSlug ?? null,
   );
@@ -54,6 +56,7 @@ export default function CommunityScreen() {
 
   useEffect(() => {
     if (params.tab && VALID_TABS.has(params.tab as CommunityTab)) {
+      if (params.tab === "feed") setInitialFeedContent("all");
       setTab(params.tab as CommunityTab);
     }
     if (params.zoneSlug) {
@@ -62,6 +65,7 @@ export default function CommunityScreen() {
     }
     if (params.tag) {
       setSelectedTag(params.tag);
+      setInitialFeedContent("all");
       setTab("feed");
     }
   }, [params.tab, params.tag, params.zoneSlug]);
@@ -69,7 +73,7 @@ export default function CommunityScreen() {
   const zonesQuery = useQuery({
     queryKey: ["forum", "zones"],
     queryFn: listForumZones,
-    enabled: availability.forum,
+    enabled: Boolean(availability?.forum),
   });
 
   const handleOpenComposer = useCallback(
@@ -109,6 +113,7 @@ export default function CommunityScreen() {
 
   const handleOpenFeedWithTag = useCallback((slug: string) => {
     setSelectedTag(slug);
+    setInitialFeedContent("all");
     setTab("feed");
   }, []);
 
@@ -168,6 +173,7 @@ export default function CommunityScreen() {
             value={tab}
             onChange={(next) => {
               haptics.selection();
+              if (next === "feed" && tab !== "feed") setInitialFeedContent("all");
               setTab(next);
             }}
             items={[
@@ -199,7 +205,15 @@ export default function CommunityScreen() {
         {tab === "hub" ? (
           <CommunityHubView
             onCompose={(mode) => handleOpenComposer(mode)}
-            onOpenFeed={() => setTab("feed")}
+            onOpenFeed={() => {
+              setInitialFeedContent("all");
+              setTab("feed");
+            }}
+            onOpenWaitingFeed={() => {
+              setSelectedTag(null);
+              setInitialFeedContent("waiting");
+              setTab("feed");
+            }}
             onOpenFeedWithTag={handleOpenFeedWithTag}
             onOpenTables={() => setTab("rooms")}
             onOpenZone={handleOpenZone}
@@ -210,6 +224,7 @@ export default function CommunityScreen() {
 
         {tab === "feed" ? (
           <CommunityFeedView
+            initialContentFilter={initialFeedContent}
             selectedTag={selectedTag}
             onClearTag={() => setSelectedTag(null)}
             onSelectTag={handleOpenFeedWithTag}
@@ -231,7 +246,7 @@ export default function CommunityScreen() {
           />
         ) : null}
 
-        {tab === "rooms" ? (availability.studyRooms ? (
+        {tab === "rooms" ? (availability?.studyRooms ? (
           <SessionStage phase="idle" theme={null}><SessionRoomsCard /></SessionStage>
         ) : <StateView title={t("soon_title")} body={t("soon_desc")} />) : null}
 

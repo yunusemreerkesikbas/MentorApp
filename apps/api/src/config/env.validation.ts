@@ -101,6 +101,8 @@ const envSchema = z.object({
   TURNSTILE_EXPECTED_HOSTNAME: z.string().max(253).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/).optional(),
   TURNSTILE_EXPECTED_ACTION: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("signup"),
   TURNSTILE_VERIFY_TIMEOUT_MS: z.coerce.number().int().min(100).max(15_000).default(5_000),
+  /** Native mobile bot-protection mode when bypassing browser Turnstile (rate_limit_only | enforced). */
+  MOBILE_ATTESTATION_MODE: z.enum(["rate_limit_only", "enforced"]).default("rate_limit_only"),
   /** Cloudflare Access issuer and application audience protecting /v1/admin/**. */
   CLOUDFLARE_ACCESS_TEAM_DOMAIN: z.string().url().optional(),
   CLOUDFLARE_ACCESS_AUD: z.string().min(8).max(256).optional(),

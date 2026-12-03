@@ -13,7 +13,7 @@ import { useAppAvailability } from "../../providers/availability-provider.js";
 export function useGhostNarration(analysis: CoachingAnalysisDto | undefined, examId: string | undefined): string | null {
   const subscription = useSubscriptionView();
   const { availability } = useAppAvailability();
-  const allowed = availability.aiCoach && isPremiumFeatureAvailable(subscription, "ghost.narration");
+  const allowed = Boolean(availability?.aiCoach) && isPremiumFeatureAvailable(subscription, "ghost.narration");
   const latestId = analysis?.ghost?.latest.id ?? null;
   const cached = analysis?.ghost?.aiNarration ?? null;
   const [written, setWritten] = useState<{ id: string; text: string } | null>(null);
@@ -26,6 +26,6 @@ export function useGhostNarration(analysis: CoachingAnalysisDto | undefined, exa
     fetchGhostNarration(examId!).then(({ narration }) => setWritten({ id: latestId!, text: narration }), () => undefined);
   }, [allowed, cached, examId, latestId]);
 
-  if (!availability.aiCoach) return null;
+  if (!availability?.aiCoach) return null;
   return cached ?? (written?.id === latestId ? written.text : null);
 }

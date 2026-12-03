@@ -90,7 +90,7 @@ export function AnswerItem({
           <SendButton href={shareHref} publicUrl={sharePublicUrl} />
           <BookmarkButton bookmarked={answer.myBookmarked} onToggle={onToggleBookmark} />
           {accept}
-          <span className="ml-auto">{report}</span>
+          <div className="ml-auto">{report}</div>
         </div>
       </div>
     </article>

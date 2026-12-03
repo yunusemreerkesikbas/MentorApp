@@ -85,7 +85,7 @@ export function ForumZonesView({
   const zonesQuery = useQuery({
     queryKey: ["forum", "zones"],
     queryFn: listForumZones,
-    enabled: availability.forum,
+    enabled: Boolean(availability?.forum),
   });
 
   const grouped = useMemo(
@@ -108,7 +108,7 @@ export function ForumZonesView({
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => getZoneFeed(activeZone!.slug, sort, pageParam),
     getNextPageParam: (last) => last.feed.nextCursor ?? undefined,
-    enabled: Boolean(activeZone) && availability.forum,
+    enabled: Boolean(activeZone) && Boolean(availability?.forum),
   });
 
   const posts = useMemo(() => {
@@ -152,7 +152,7 @@ export function ForumZonesView({
     }
   }
 
-  if (!availability.forum || isForumDisabled(zonesQuery.error)) {
+  if (!availability?.forum || isForumDisabled(zonesQuery.error)) {
     return <StateView title={t("soon_title")} body={t("soon_desc")} />;
   }
 

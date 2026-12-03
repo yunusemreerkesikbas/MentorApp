@@ -8,7 +8,7 @@ import { AuthFormField } from "../../components/auth/auth-form-field.js";
 import { AuthFormLink, AuthFormScreen, type AuthFormPose } from "../../components/auth/auth-form-screen.js";
 import { SocialAuthButtons } from "../../components/auth/social-auth-buttons.js";
 import { SignupConsent } from "../../components/auth/signup-consent.js";
-import { Button, AppText } from "../../components/ui/index.js";
+import { Button, AppText, Skeleton } from "../../components/ui/index.js";
 import { authFormEn } from "../../i18n/auth-en.js";
 import { authFormTr } from "../../i18n/auth-tr.js";
 import { haptics } from "../../lib/haptics.js";
@@ -21,10 +21,10 @@ import { useThemeTokens } from "../../providers/theme-provider.js";
 
 export default function SignupScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ role?: string }>();
+  const params = useLocalSearchParams<{ role?: string; davet?: string }>();
   const { signup, acceptSession } = useAuth();
-  const { availability } = useAppAvailability();
-  const { space, touchTargets } = useThemeTokens();
+  const { availability, isLoading: availabilityLoading } = useAppAvailability();
+  const { palette, space, touchTargets } = useThemeTokens();
   const { locale } = useLocale();
   const copy = locale === "en" ? authFormEn : authFormTr;
   const t = useTranslations("auth");
@@ -45,7 +45,20 @@ export default function SignupScreen() {
 
   useEffect(() => setIntent(routeIntent), [routeIntent]);
 
-  if (isWaitlistOn(availability)) {
+  if (availabilityLoading && !availability) {
+    return (
+      <View style={{ flex: 1, backgroundColor: palette.bg, padding: space.lg, justifyContent: "center", gap: space.md }}>
+        <Skeleton height={32} />
+        <Skeleton height={48} />
+        <Skeleton height={48} />
+      </View>
+    );
+  }
+
+  const waitlistOn = isWaitlistOn(availability);
+  const pilotInvite = waitlistOn && params.davet === "1";
+
+  if (waitlistOn && !pilotInvite) {
     const target =
       intent === "COACH" ? "/(auth)/waitlist?role=coach" : "/(auth)/waitlist";
     return <Redirect href={target as never} />;
@@ -114,39 +127,43 @@ export default function SignupScreen() {
 
   return (
     <AuthFormScreen title={t(isCoachIntent ? "signup_title_coach" : "signup_title")}
-      subtitle={isCoachIntent ? t("signup_coach_intro") : undefined} pose={pose}>
-      <AuthFormField
-        label={t("name_label")}
-        value={displayName}
-        onChangeText={setDisplayName}
-        autoCapitalize="words"
-        onFocus={() => setPose("lookDown")}
-        onBlur={() => setPose("rest")}
-        autoComplete="name"
-      />
-      <AuthFormField
-        label={t("email_label")}
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        onFocus={() => setPose("lookDown")}
-        onBlur={() => setPose("rest")}
-        autoComplete="email"
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
-      <AuthFormField
-        label={copy.signupPassword}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        revealPassword
-        onFocus={() => setPose("cover")}
-        onBlur={() => setPose("rest")}
-        autoComplete="new-password"
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
+      subtitle={pilotInvite ? copy.pilotInviteSubtitle : isCoachIntent ? t("signup_coach_intro") : undefined} pose={pose}>
+      {!pilotInvite ? (
+        <>
+          <AuthFormField
+            label={t("name_label")}
+            value={displayName}
+            onChangeText={setDisplayName}
+            autoCapitalize="words"
+            onFocus={() => setPose("lookDown")}
+            onBlur={() => setPose("rest")}
+            autoComplete="name"
+          />
+          <AuthFormField
+            label={t("email_label")}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            onFocus={() => setPose("lookDown")}
+            onBlur={() => setPose("rest")}
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <AuthFormField
+            label={copy.signupPassword}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            revealPassword
+            onFocus={() => setPose("cover")}
+            onBlur={() => setPose("rest")}
+            autoComplete="new-password"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </>
+      ) : null}
 
       <View style={{ gap: space.xs }}>
         <SignupConsent
@@ -177,17 +194,19 @@ export default function SignupScreen() {
         </AppText>
       ) : null}
 
-      <Button
-        label={t("signup_submit")}
-        loading={submitting}
-        disabled={socialSubmitting}
-        style={{ minHeight: touchTargets.comfortable + space.md }}
-        onPress={() => {
-          void handleSubmit();
-        }}
-        variant="primary"
-      />
-      {!isCoachIntent ? (
+      {!pilotInvite ? (
+        <Button
+          label={t("signup_submit")}
+          loading={submitting}
+          disabled={socialSubmitting}
+          style={{ minHeight: touchTargets.comfortable + space.md }}
+          onPress={() => {
+            void handleSubmit();
+          }}
+          variant="primary"
+        />
+      ) : null}
+      {!isCoachIntent || pilotInvite ? (
         <SocialAuthButtons mode="signup" disabled={submitting}
           kvkkAccepted={kvkkAccepted} termsAccepted={termsAccepted} onNeedConsent={askConsent}
           onPendingChange={(pending) => {
@@ -204,7 +223,7 @@ export default function SignupScreen() {
         <AppText tone="secondary">{t("login_prompt")}</AppText>
         <AuthFormLink label={t("login_link")} onPress={() => router.push("/(auth)/login")} />
       </View>
-      {STUDENT_CORE_ONLY ? null : (
+      {STUDENT_CORE_ONLY || pilotInvite ? null : (
         <View style={{ alignItems: "center" }}>
           <AuthFormLink label={t(isCoachIntent ? "coach_switch_student" : "coach_switch_coach")}
             onPress={() => { if (!submitting && !socialSubmitting) setIntent(isCoachIntent ? "STUDENT" : "COACH"); }} />

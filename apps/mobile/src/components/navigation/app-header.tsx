@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -8,9 +8,11 @@ import { BellIcon } from "@solar-icons/react-native/linear/bell";
 import { UserIcon } from "@solar-icons/react-native/bold/user";
 import { greetingKeyForHour, isCoach } from "@mentor/core";
 import { fetchEconomyBalance } from "../../lib/coaching-api.js";
+import { shouldShowHeaderCoin } from "../../lib/celebration-policy.js";
 import { APP_HEADER_HEIGHT, mixHex } from "../../lib/layout.js";
 import { listNotifications } from "../../lib/notifications-api.js";
 import { PREMIUM_MASK_EYES, PREMIUM_MASK_OUTLINE, useIsPremium } from "../../lib/premium.js";
+import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
@@ -25,8 +27,10 @@ const AVATAR_SIZE = 44;
  */
 export function AppHeader() {
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuth();
+  const { availability } = useAppAvailability();
   const { palette, space } = useThemeTokens();
   const compact = useWindowDimensions().width <= 380;
   const t = useTranslations("nav");
@@ -34,11 +38,13 @@ export function AppHeader() {
   const premium = useIsPremium();
 
   const coachRole = isCoach(user);
+  const economyEnabled = Boolean(availability?.economy);
+  const showCoin = shouldShowHeaderCoin(pathname, economyEnabled, coachRole);
 
   const balanceQuery = useQuery({
     queryKey: ["economy", "balance"],
     queryFn: fetchEconomyBalance,
-    enabled: Boolean(user) && !coachRole,
+    enabled: Boolean(user) && !coachRole && economyEnabled,
   });
   const unreadQuery = useQuery({
     queryKey: ["notifications", "unread"],
@@ -107,14 +113,16 @@ export function AppHeader() {
         </View>
 
         <View style={styles.actions}>
-          {!coachRole && balance ? (
+          {!coachRole && economyEnabled && balance ? (
             <View accessibilityLabel={t("earned_rights_label")} style={[styles.pills, compact && { flexDirection: "column", alignItems: "flex-end", gap: 2 }]}>
-              <Pill
-                value={balance.coinConfirmed}
-                background={mixHex(palette.progressTrack, palette.surface, 0.4)}
-                ink={palette.main}
-                icon={<CoinsGlyph color={palette.progress} />}
-              />
+              {showCoin ? (
+                <Pill
+                  value={balance.coinConfirmed}
+                  background={mixHex(palette.progressTrack, palette.surface, 0.4)}
+                  ink={palette.main}
+                  icon={<CoinsGlyph color={palette.progress} />}
+                />
+              ) : null}
               <Pill
                 value={balance.xp}
                 background={mixHex(palette.star, palette.surface, 0.3)}

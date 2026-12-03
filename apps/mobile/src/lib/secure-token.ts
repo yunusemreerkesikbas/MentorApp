@@ -23,24 +23,34 @@ export function createSecureTokenStore(driver: {
   setItemAsync: (key: string, value: string) => Promise<void>;
   deleteItemAsync: (key: string) => Promise<void>;
 }): SecureTokenStorePort {
+  let hydrated = false;
+  let lastWrite = Promise.resolve();
+
+  function writeInOrder(write: () => Promise<void>) {
+    const pending = lastWrite.then(write);
+    lastWrite = pending.catch(() => {});
+    return pending;
+  }
+
   return {
     async getRefreshToken(): Promise<string | null> {
-      try {
-        const value = await driver.getItemAsync(REFRESH_TOKEN_STORAGE_KEY);
+      if (hydrated) return cachedRefreshToken;
+      const value = await driver.getItemAsync(REFRESH_TOKEN_STORAGE_KEY).catch(() => null);
+      if (!hydrated) {
         cachedRefreshToken = value;
-        return value;
-      } catch {
-        cachedRefreshToken = null;
-        return null;
+        hydrated = true;
       }
+      return cachedRefreshToken;
     },
     async setRefreshToken(token: string): Promise<void> {
+      hydrated = true;
       cachedRefreshToken = token;
-      await driver.setItemAsync(REFRESH_TOKEN_STORAGE_KEY, token);
+      await writeInOrder(() => driver.setItemAsync(REFRESH_TOKEN_STORAGE_KEY, token));
     },
     async clearRefreshToken(): Promise<void> {
+      hydrated = true;
       cachedRefreshToken = null;
-      await driver.deleteItemAsync(REFRESH_TOKEN_STORAGE_KEY).catch(() => {});
+      await writeInOrder(() => driver.deleteItemAsync(REFRESH_TOKEN_STORAGE_KEY)).catch(() => {});
     },
   };
 }

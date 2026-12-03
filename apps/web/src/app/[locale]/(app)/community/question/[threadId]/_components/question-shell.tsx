@@ -20,6 +20,7 @@ import { parseCommunityReturnContext } from "@/lib/community-coach-bridge";
 import { questionUrl } from "@/lib/forum-public";
 import { relativeTime } from "@/lib/relative-time";
 import { ReportButton } from "../../../_components/report-button";
+import { BlockMemberControl } from "../../../_components/block-member-control";
 import { AttachmentGallery } from "../../../_components/attachment-gallery";
 import { AuthorAvatar } from "../../../_components/author-avatar";
 import { AuthorLink } from "../../../_components/author-link";
@@ -103,7 +104,12 @@ export function QuestionShell({ threadId }: { threadId: string }) {
           <AcceptButton threadId={threadId} postId={a.id} onAccepted={() => void load()} />
         ) : undefined
       }
-      report={<ReportButton targetType={ModerationTargetType.POST} targetId={a.id} />}
+      report={
+        <div className="flex flex-wrap items-center gap-x-2">
+          <ReportButton targetType={ModerationTargetType.POST} targetId={a.id} />
+          <BlockMemberControl authorId={a.authorId} authorName={a.authorName} />
+        </div>
+      }
     />
   );
 
@@ -173,9 +179,10 @@ export function QuestionShell({ threadId }: { threadId: string }) {
               />
               <SendButton href={shareHref} publicUrl={sharePublicUrl} />
               <BookmarkButton bookmarked={question.myBookmarked} onToggle={onToggleQuestionBookmark} />
-              <span className="ml-auto">
+              <div className="ml-auto flex flex-wrap items-center gap-x-2">
                 <ReportButton targetType={ModerationTargetType.THREAD} targetId={question.id} />
-              </span>
+                <BlockMemberControl authorId={question.authorId} authorName={question.authorName} />
+              </div>
             </div>
           </article>
 

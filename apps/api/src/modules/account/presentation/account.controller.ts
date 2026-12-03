@@ -10,10 +10,10 @@ import {
 import { AccountErasureService } from "../application/account-erasure.service";
 
 /**
- * Self-service KVKK erasure ("hesabımı sil"). Irreversible: cancels the subscription, erases every
- * module's behavioral data, anonymizes the identity row (status DELETED → the `status !== ACTIVE`
+ * Self-service KVKK erasure ("hesabımı sil"). Cancels web billing, erases every module's behavioral
+ * data, anonymizes the identity row (status DELETED → the `status !== ACTIVE`
  * login gate blocks any future sign-in) and revokes all sessions. Payment/invoice records are kept
- * (legal retention). The client is expected to confirm before calling this.
+ * (legal retention). Clients confirm before calling this and direct store renewals to the store.
  */
 @ApiTags("account")
 @ApiBearerAuth()

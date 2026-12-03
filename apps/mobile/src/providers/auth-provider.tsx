@@ -20,6 +20,7 @@ import {
   authControllerSignup,
   configureApiClient,
 } from "@mentor/api-client";
+import { createAuthSessionScope } from "../lib/auth-session-scope.js";
 import { mobileMediaImageSource, type MobileMediaImageSource } from "../lib/media-image-source.js";
 import { getApiBaseUrl } from "../lib/env.js";
 import { unregisterCachedPushToken } from "../lib/push-notifications.js";
@@ -84,8 +85,11 @@ const secureTokenStore = createSecureTokenStore(SecureStore);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [sessionScope] = useState(createAuthSessionScope);
   const accessTokenRef = useRef<string | null>(null);
-  const refreshInFlightRef = useRef<Promise<AuthSession | null> | null>(null);
+  const activeUserIdRef = useRef<string | null>(null);
+  const installingVersionRef = useRef<number | null>(null);
+  const logoutInFlightRef = useRef<Promise<void> | null>(null);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const silentRefreshRef = useRef<() => Promise<AuthSession | null>>(async () => null);
   const { locale } = useLocale();
@@ -99,34 +103,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       baseUrl: getApiBaseUrl(),
       clientPlatform: "mobile",
       getAccessToken: () => accessTokenRef.current,
+      getSessionVersion: sessionScope.getVersion,
       getRefreshToken: () => getCachedRefreshToken(),
       getLocale: () => localeRef.current,
       // The refresh timer does not run in the background; this catches the requests on return.
       refreshAccessToken: async () => (await silentRefreshRef.current()) !== null,
     });
-  }, []);
+  }, [sessionScope]);
 
   const clearSession = useCallback(async () => {
+    sessionScope.invalidate();
     accessTokenRef.current = null;
+    activeUserIdRef.current = null;
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
-    await secureTokenStore.clearRefreshToken();
+    const tokenCleared = secureTokenStore.clearRefreshToken();
     // Everything cached belongs to the account that just left; the next one must not see it.
     queryClient.clear();
     // A running session kept for "come back to it" is this account's too; gone before anyone else signs in.
     setActiveSessionOwner(null);
-    await clearActiveSession();
     setUser(null);
     setStatus("anonymous");
-  }, [queryClient]);
+    await Promise.all([tokenCleared, clearActiveSession()]);
+  }, [queryClient, sessionScope]);
 
-  const applySession = useCallback(async (session: AuthSession) => {
-    accessTokenRef.current = session.accessToken;
-    setActiveSessionOwner(session.user.id);
-    // Someone who has signed in has met the app: after a sign-out the welcome opens on its last slide.
-    markWelcomeSeen();
+  const applySession = useCallback(async (session: AuthSession, version: number) => {
+    if (sessionScope.getVersion() !== version) return false;
     if (session.refreshToken) {
       await secureTokenStore.setRefreshToken(session.refreshToken);
     }
+    if (sessionScope.getVersion() !== version) return false;
+    accessTokenRef.current = session.accessToken;
+    activeUserIdRef.current = session.user.id;
+    setActiveSessionOwner(session.user.id);
+    // Someone who has signed in has met the app: after a sign-out the welcome opens on its last slide.
+    markWelcomeSeen();
     setUser(session.user);
     setStatus("authenticated");
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
@@ -134,13 +144,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       () => void silentRefreshRef.current(),
       Math.max((session.expiresIn - 60) * 1000, 30_000),
     );
-  }, []);
+    return true;
+  }, [sessionScope]);
 
   const silentRefresh = useCallback(async (): Promise<AuthSession | null> => {
-    if (refreshInFlightRef.current) return refreshInFlightRef.current;
-    const task = (async () => {
+    if (logoutInFlightRef.current || installingVersionRef.current === sessionScope.getVersion()) return null;
+    return sessionScope.refresh(async (version) => {
       try {
         const storedRefresh = await secureTokenStore.getRefreshToken();
+        if (sessionScope.getVersion() !== version) return null;
         if (!storedRefresh) {
           await clearSession();
           return null;
@@ -149,9 +161,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           authControllerRefresh(),
           RESTORE_TIMEOUT_MS,
         )) as unknown as AuthSession;
-        await applySession(session);
-        return session;
+        return (await applySession(session, version)) ? session : null;
       } catch (error) {
+        if (sessionScope.getVersion() !== version) return null;
         if (isSessionRejected(error)) {
           await clearSession();
           return null;
@@ -168,13 +180,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStatus("unreachable");
         }
         return null;
-      } finally {
-        refreshInFlightRef.current = null;
       }
-    })();
-    refreshInFlightRef.current = task;
-    return task;
-  }, [applySession, clearSession]);
+    });
+  }, [applySession, clearSession, sessionScope]);
 
   useEffect(() => {
     silentRefreshRef.current = silentRefresh;
@@ -188,6 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [silentRefresh]);
 
   const setUserFromServer = useCallback((next: AuthUser) => {
+    if (next.id !== activeUserIdRef.current || logoutInFlightRef.current) return;
     // Settings re-seeds the user from this query; a stale copy (or a fetch still in flight) would undo the save.
     void queryClient.cancelQueries({ queryKey: ["users", "me"] });
     queryClient.setQueryData(["users", "me"], next);
@@ -196,10 +205,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const acceptSession = useCallback(async (session: AuthSession) => {
+    if (logoutInFlightRef.current) await logoutInFlightRef.current.catch(() => {});
+    const version = sessionScope.invalidate();
+    installingVersionRef.current = version;
+    accessTokenRef.current = null;
+    activeUserIdRef.current = null;
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
     queryClient.clear();
-    await applySession(session);
-    return session.user;
-  }, [applySession, queryClient]);
+    try {
+      if (!(await applySession(session, version))) throw new Error("Session superseded");
+      return session.user;
+    } finally {
+      if (installingVersionRef.current === version) installingVersionRef.current = null;
+    }
+  }, [applySession, queryClient, sessionScope]);
+
+  const logout = useCallback(() => {
+    if (logoutInFlightRef.current) return logoutInFlightRef.current;
+    sessionScope.invalidate();
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    const task = (async () => {
+      try {
+        await unregisterCachedPushToken().catch(() => {});
+        await authControllerLogout();
+      } finally {
+        try {
+          await clearSession();
+        } finally {
+          logoutInFlightRef.current = null;
+        }
+      }
+    })();
+    logoutInFlightRef.current = task;
+    return task;
+  }, [clearSession, sessionScope]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -223,17 +262,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const session = (await authControllerSignup(input)) as unknown as AuthSession;
         return acceptSession(session);
       },
-      logout: async () => {
-        try {
-          await unregisterCachedPushToken().catch(() => {});
-          await authControllerLogout();
-        } finally {
-          await clearSession();
-        }
-      },
+      logout,
       setUserFromServer,
     }),
-    [status, user, acceptSession, clearSession, setUserFromServer],
+    [status, user, acceptSession, logout, setUserFromServer],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

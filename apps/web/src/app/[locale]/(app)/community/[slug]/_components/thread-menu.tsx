@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { ModerationTargetType, ReportReason } from "@mentor/types";
 import { PopoverMenu, PopoverMenuItem } from "@/components/popover-menu";
 import { createReport } from "@/lib/forum";
+import { BlockMemberControl } from "../../_components/block-member-control";
 
 const REASONS: { value: ReportReason; key: string }[] = [
   { value: ReportReason.SPAM, key: "report_spam" },
@@ -20,6 +21,8 @@ const REASONS: { value: ReportReason; key: string }[] = [
  */
 export function ThreadMenu({
   targetId,
+  authorId,
+  authorName,
   targetType = ModerationTargetType.THREAD,
   isPinned = false,
   canEdit,
@@ -30,6 +33,8 @@ export function ThreadMenu({
   onDelete,
 }: {
   targetId: string;
+  authorId?: string | null;
+  authorName?: string | null;
   targetType?: ModerationTargetType;
   isPinned?: boolean;
   canEdit?: boolean;
@@ -106,6 +111,7 @@ export function ThreadMenu({
               {t("report")}
             </PopoverMenuItem>
           ) : null}
+          <BlockMemberControl authorId={authorId} authorName={authorName} menuItem />
           {canDelete ? (
             <PopoverMenuItem danger onClick={() => onDelete?.()}>
               {t("delete")}

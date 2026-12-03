@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { PlanDto, SubscriptionDto, SubscriptionView } from "@mentor/types";
 import {
   classifyPurchaseError,
   matchStorePackages,
+  storeQueryNeedsRetry,
   storeScreenMode,
 } from "./store-purchase-view.ts";
 
@@ -38,6 +40,39 @@ const sub = (over: Partial<SubscriptionDto> = {}): SubscriptionDto => ({
 
 const view = (subscription: SubscriptionDto | null, isPremium = false): SubscriptionView =>
   ({ subscription, entitlement: { tier: isPremium ? "PREMIUM" : "FREE", isPremium, validUntil: null, reason: "" } }) as unknown as SubscriptionView;
+
+describe("store screen data", () => {
+  it("retries an unavailable subscription by itself and keeps its last good value on a later error", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    const paidView = view(sub(), true);
+    let subscriptionUnavailable = true;
+    const subscription = new QueryObserver(client, {
+      queryKey: ["subscription"],
+      queryFn: async () => {
+        if (subscriptionUnavailable) throw new Error("Subscription request failed");
+        return paidView;
+      },
+    });
+    const plans = new QueryObserver(client, { queryKey: ["plans"], queryFn: async () => [plan()] });
+
+    const [failedSubscription, loadedPlans] = await Promise.all([subscription.refetch(), plans.refetch()]);
+    assert.equal(storeQueryNeedsRetry(failedSubscription), true);
+    assert.equal(storeQueryNeedsRetry(loadedPlans), false);
+
+    subscriptionUnavailable = false;
+    const recovered = await subscription.refetch();
+    assert.equal(storeQueryNeedsRetry(recovered), false);
+    assert.ok(recovered.data);
+    assert.ok(loadedPlans.data);
+    assert.equal(storeScreenMode(recovered.data, loadedPlans.data, true), "web");
+
+    subscriptionUnavailable = true;
+    const refreshError = await subscription.refetch();
+    assert.equal(refreshError.isError, true);
+    assert.deepEqual(refreshError.data, paidView);
+    assert.equal(storeQueryNeedsRetry(refreshError), false);
+  });
+});
 
 describe("store screen mode", () => {
   it("sells when the student channel is on and the build has a store key", () => {

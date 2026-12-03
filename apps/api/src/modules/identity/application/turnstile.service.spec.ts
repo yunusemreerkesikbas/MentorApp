@@ -70,4 +70,12 @@ describe("TurnstileService", () => {
     await expect(service({ NODE_ENV: "development", TURNSTILE_SECRET_KEY: undefined }).assertValid(undefined)).resolves.toBeUndefined();
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it("bypasses Turnstile only when mobileBypass is explicitly true", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(service().assertValid(undefined, "login", { mobileBypass: true })).resolves.toBeUndefined();
+    await expect(service().assertValid(undefined, "login", { mobileBypass: false })).rejects.toMatchObject({ code: "AUTH_TURNSTILE_FAILED" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

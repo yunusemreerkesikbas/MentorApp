@@ -16,6 +16,7 @@ import { AppleAuthService } from "./application/apple-auth.service";
 import { AppleAuthController } from "./presentation/apple-auth.controller";
 import { TokenService } from "./application/token.service";
 import { TurnstileService } from "./application/turnstile.service";
+import { MobileClientShieldService } from "./application/mobile-client-shield.service";
 import { UsersService } from "./application/users.service";
 import { FollowService } from "./application/follow.service";
 import { BuddyService } from "./application/buddy.service";
@@ -65,6 +66,7 @@ import { NetgsmSmsAdapter } from "./infrastructure/netgsm-sms.adapter";
     AppleAuthService,
     TokenService,
     TurnstileService,
+    MobileClientShieldService,
     UsersService,
     FollowService,
     BuddyService,

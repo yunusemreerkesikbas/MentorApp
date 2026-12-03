@@ -25,7 +25,7 @@ context helpers (`withUserContext` / `withServiceContext`).
   - When `signup.enabled=true` and `signup.pilot.enabled=true`, public signup admits only emails with an `invited` row in `signup_invitations`; visitors without an invite join the waitlist (`POST /v1/auth/waitlist`, `WaitlistModal` in energetic **Puhu** register).
   - Admin approval (`/v1/admin/waitlist`, serialized under `pg_advisory_xact_lock`) sends the `identity.signup-invitation` email (`/kayit?davet=1`). Invitations expire after 6 months (`invited_at` window enforced at read time and purged by daily cron).
 - **Full-Scope KVKK Erasure (`DELETE /v1/account`):**
-  - Anonymizes `users` (`deleted+<id>@anonymized.local`, `"Silinmiş Kullanıcı"`, status `BANNED`), deletes `signup_invitations` and mutable personal records across Coaching/AI/Notifications/Economy, and redacts Forum posts in place while retaining immutable financial/ledger audit trails.
+  - Anonymizes `users` (`deleted+<id>@anonymized.local`, `"Silinmiş Kullanıcı"`, status `DELETED` for self-service), deletes `signup_invitations` and mutable personal records across Coaching/AI/Notifications/Economy, and redacts Forum posts in place while retaining immutable financial/ledger audit trails. App Store and Google Play subscribers manage renewal in their store.
 
 ---
 
@@ -104,3 +104,16 @@ context helpers (`withUserContext` / `withServiceContext`).
   framed avatar, email status and grouped cards. The Premium student mark and coach data-scope notice follow their role.
   Use the pencil to edit a profile, Appearance to choose a theme, and the account exam row to choose the exam and KPSS level.
   Account deletion uses a separate confirmation sheet. See the mobile Settings route and `apps/mobile/src/components/settings/`.
+
+- **2026-12-03 · APP-142 account deletion and iOS sign-in.** Open `/hesap-silme` or `/en/account-deletion`
+  from a browser to read the deletion instructions and continue to **Delete my account** after sign-in.
+  The action still requires explicit confirmation and recent authentication. In mobile Settings, store subscribers
+  can open their store's subscription management from the confirmation sheet and delete their account immediately.
+  Google is offered on iOS only while the device and API can also offer Apple sign-in.
+  See the web account deletion route, mobile `account-card.tsx` and `social-auth-buttons.tsx`.
+
+- **2026-12-03 · APP-142 mobile session refresh and sign-out.** Sign out from Settings before handing
+  off a device. The app discards earlier refresh results after sign-out or account replacement,
+  orders SecureStore token writes and deletes, and retries expired requests only within the same
+  session. See `apps/mobile/src/providers/auth-provider.tsx`, `apps/mobile/src/lib/secure-token.ts`,
+  and `packages/api-client/src/http.ts`.

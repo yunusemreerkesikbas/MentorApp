@@ -243,10 +243,10 @@ function StudentPlanScreen() {
       >
         {/* The week card needs no data, so it stays up while a week loads or fails: a second
             arrow tap is never lost, and a failed background refetch keeps the cached week. */}
-        {calendarMode || availability.aiCoach ? (
+        {calendarMode || availability?.aiCoach ? (
           <View style={calendarMode ? styles.calendarNav : undefined}>
             {calendarMode ? <PlanCalendarBack changeMode={changeMode} /> : null}
-            {availability.aiCoach ? (
+            {availability?.aiCoach ? (
               <PlanPuhuAction
                 ref={puhuRef}
                 knownWeek={summarizePendingWeek(weekTasks)}

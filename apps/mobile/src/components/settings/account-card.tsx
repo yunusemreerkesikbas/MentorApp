@@ -6,8 +6,11 @@ import { ApiClientError, http, usersControllerUpdateMe } from "@mentor/api-clien
 import { isCoach } from "@mentor/core";
 import { EXAM_CATALOG, EXAM_TYPES, type AuthUser, type ExamType, type ExamVariant } from "@mentor/types";
 import { haptics } from "../../lib/haptics.js";
+import { setAuthNotice } from "../../lib/auth-notice.js";
 import { errorText } from "../../lib/plan-view.js";
+import { useSubscriptionView } from "../../lib/premium.js";
 import { forgetCachedPushToken } from "../../lib/push-notifications.js";
+import { openStoreSubscriptions } from "../../lib/store-purchases.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
@@ -36,12 +39,13 @@ export function AccountCard({ user }: { user: AuthUser }) {
   const coach = isCoach(user);
   const [examSheet, setExamSheet] = useState<"type" | ExamType | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const subscriptionStore = useSubscriptionView()?.subscription?.store;
   const [deleting, setDeleting] = useState(false);
   const [savingExam, setSavingExam] = useState(false);
   const signupOpen = useQuery({
     queryKey: ["coach-signup", "status"],
     queryFn: async () => ((await http<{ open?: boolean }>("/v1/auth/coach-signup/status")) as { open?: boolean }).open === true,
-    enabled: availability.coachRegistration && !coach,
+    enabled: Boolean(availability?.coachRegistration) && !coach,
   }).data === true;
 
   const variantLabel = (variant: ExamVariant) => tOnboarding(`kpss_variant_${variant}`);
@@ -73,6 +77,12 @@ export function AccountCard({ user }: { user: AuthUser }) {
       await http<void>("/v1/account", { method: "DELETE" });
     } catch (error) {
       setDeleting(false);
+      if (error instanceof ApiClientError && error.status === 403 && error.body.code === "AUTH_REAUTHENTICATION_REQUIRED") {
+        setAuthNotice({ reason: "reauth", message: error.message });
+        await logout().catch(() => undefined);
+        router.replace("/(auth)/login" as never);
+        return;
+      }
       toast.show(errorText(error, t("delete_account_error")));
       return;
     }
@@ -86,14 +96,14 @@ export function AccountCard({ user }: { user: AuthUser }) {
     <SettingsCard title={t("account_section")}>
       <SettingsRow label={t(coach ? "exam_row_coach" : "exam_row")} description={examSummary} onPress={savingExam ? undefined : () => setExamSheet("type")} />
       <SettingsRow label={t("member_since")} description={joined} />
-      {availability.humanCoaching && !coach ? (
+      {availability?.humanCoaching && !coach ? (
         <SettingsRow label={t("my_coach")} onPress={() => router.push("/(app)/my-coach" as never)} />
       ) : null}
-      {availability.coachRegistration && signupOpen && !coach ? (
+      {availability?.coachRegistration && signupOpen && !coach ? (
         <SettingsRow label={t("become_coach")} description={t("become_coach_hint")}
           onPress={() => router.push("/(app)/coach-application" as never)} />
       ) : null}
-      {availability.forum ? (
+      {availability?.forum ? (
         <SettingsRow label={tBlocks("list_title")} onPress={() => router.push("/(app)/blocked-users" as never)} />
       ) : null}
       <SettingsRow label={t("logout_cta")} chevron={false}
@@ -126,6 +136,15 @@ export function AccountCard({ user }: { user: AuthUser }) {
       {deleteOpen ? (
         <FormSheet visible title={t("delete_account_title")} closeLabel={t("delete_account_cancel")} onClose={() => setDeleteOpen(false)}>
           <AppText variant="body" tone="secondary">{t("delete_account_body")}</AppText>
+          {subscriptionStore ? (
+            <Button
+              label={t("delete_account_manage_store")}
+              variant="secondary"
+              onPress={() => void openStoreSubscriptions(subscriptionStore, user.id).catch(() => {
+                toast.show(t("delete_account_store_open_error"));
+              })}
+            />
+          ) : null}
           <View style={{ gap: space.sm }}>
             <Button label={t("delete_account_cancel")} variant="secondary" onPress={() => setDeleteOpen(false)} />
             <Button label={t("delete_account_confirm")} variant="danger" onPress={() => void deleteAccount()} />

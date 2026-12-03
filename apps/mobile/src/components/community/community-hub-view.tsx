@@ -17,12 +17,14 @@ import { PanelCard } from "../panel/primitives.js";
 import { AppText, Button, Chip, ScreenLoadingSkeleton, StateView } from "../ui/index.js";
 import { CommunityAvatar } from "./community-avatar.js";
 import { useCommunityCopy } from "./community-copy.js";
+import { CommunityHubWaitingQuestions } from "./community-hub-waiting-questions.js";
 import type { ComposerMode } from "./community-composer-sheet.js";
 import { CommunityPuhuNote, CommunityTextLink } from "./community-surface.js";
 
 export function CommunityHubView({
   onCompose,
   onOpenFeed,
+  onOpenWaitingFeed,
   onOpenFeedWithTag,
   onOpenTables,
   onOpenZone,
@@ -31,6 +33,7 @@ export function CommunityHubView({
 }: {
   onCompose: (mode: ComposerMode) => void;
   onOpenFeed: () => void;
+  onOpenWaitingFeed: () => void;
   onOpenFeedWithTag: (slug: string) => void;
   onOpenTables: () => void;
   onOpenZone: (slug: string) => void;
@@ -48,7 +51,7 @@ export function CommunityHubView({
   const hubQuery = useQuery({
     queryKey: ["forum", "hub"],
     queryFn: getForumHub,
-    enabled: availability.forum,
+    enabled: Boolean(availability?.forum),
   });
 
   const focusingQuery = useQuery({
@@ -70,7 +73,7 @@ export function CommunityHubView({
     }
   }
 
-  if (!availability.forum || isForumDisabled(hubQuery.error)) {
+  if (!availability?.forum || isForumDisabled(hubQuery.error)) {
     return (
       <PanelCard style={styles.disabledCard}>
         <Image source={art.puhuDefault} style={styles.disabledMascot} resizeMode="contain" />
@@ -138,6 +141,12 @@ export function CommunityHubView({
           </Pressable>
         ) : null}
       </PanelCard>
+
+      <CommunityHubWaitingQuestions
+        snapshotItems={hub.adContext?.waitingQuestions}
+        onOpenFeed={onOpenWaitingFeed}
+        onOpenThread={onOpenThread}
+      />
 
       {discussions.length > 0 ? (
         <PanelCard style={{ padding: space.xl }}>

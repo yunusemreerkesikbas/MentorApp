@@ -109,7 +109,7 @@ export function SessionDoneView({
       await onSubmitFeedback(mood, note.trim() || undefined);
       setStatus("saved");
       // Puhu's reflection is a Premium extra; a free account sees the Premium nudge instead.
-      if (session && premium && availability.aiCoach) {
+      if (session && premium && availability?.aiCoach) {
         setReflecting(true);
         http<SessionReflectionDto>("/v1/coach/session-reflection", { method: "POST", body: JSON.stringify({ sessionId: session.id }) })
           .then((res) => setReflection((res as SessionReflectionDto).reflection.replace(DANGLING_MARKER, "").trimEnd() || null))

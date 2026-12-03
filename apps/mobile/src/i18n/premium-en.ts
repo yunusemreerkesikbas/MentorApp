@@ -26,6 +26,8 @@ export const premiumEn: Record<keyof typeof premiumTr, string> = {
   failed: "The purchase did not go through. You can try again in a moment.",
   loadFailed: "Plans could not be loaded right now.",
   loadFailedBody: "You can try again once your connection is back.",
+  subscriptionLoadFailed: "Your subscription status couldn't be loaded.",
+  subscriptionLoadFailedBody: "You can try again in a moment.",
   retry: "Try again",
   storePastDue: "{store} could not take the last payment. You can update the payment method in the store.",
   manage: "Manage subscription",

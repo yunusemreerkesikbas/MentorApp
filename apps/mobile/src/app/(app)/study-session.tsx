@@ -239,8 +239,8 @@ function SessionBody({
         <>
           <SessionTodayCard focusGoal={today.isError ? null : today.data?.focusGoal} />
           {/* Web rail order: today, the student's tables, then the study buddy. */}
-          {params.roomId || !availability.studyRooms ? null : <SessionRoomsCard />}
-          {availability.social ? <SessionBuddyCard /> : null}
+          {params.roomId || !availability?.studyRooms ? null : <SessionRoomsCard />}
+          {availability?.social ? <SessionBuddyCard /> : null}
         </>
       )}
     </ScrollView>

@@ -117,6 +117,14 @@ export default function WaitlistScreen() {
           }} />
         )}
       </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: space.xs }}>
+        <AppText tone="secondary">{copy.waitlistInvitePrompt}</AppText>
+        <AuthFormLink label={copy.waitlistInviteLink} onPress={() => {
+          if (!submitting) {
+            router.replace((role === "coach" ? "/(auth)/signup?davet=1&role=coach" : "/(auth)/signup?davet=1") as never);
+          }
+        }} />
+      </View>
     </WaitlistSheet>
   );
 }
