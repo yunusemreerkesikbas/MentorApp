@@ -112,6 +112,7 @@
   "ADS_NOT_ELIGIBLE": "Bu reklam görevi şu anda kullanılamıyor.",
   "ADS_SESSION_NOT_FOUND": "Reklam oturumu bulunamadı.",
   "ADS_SESSION_EXPIRED": "Reklam oturumunun süresi doldu.",
+  "ADS_SSV_REJECTED": "Reklam doğrulaması reddedildi.",
   "PROMOTION_DISABLED": "Kampanyalar şu anda kullanılamıyor.",
   "PROMOTION_NOT_FOUND": "Bu kupon kodunu bulamadık.",
   "PROMOTION_NOT_ELIGIBLE": "Bu kampanya senin için geçerli değil.",

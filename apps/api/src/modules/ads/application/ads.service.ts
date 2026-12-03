@@ -259,6 +259,7 @@ export class AdsService {
       rewardCoin,
       dailyRemaining: Math.max(0, dailyLimit - rewardedToday),
       cooldownEndsAt: cooldownEndsAt?.toISOString() ?? null,
+      verification: "CLIENT_EVENT",
     };
   }
 

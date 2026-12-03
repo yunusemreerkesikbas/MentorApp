@@ -14,6 +14,10 @@ export type AdPlacementId = (typeof AdPlacementId)[keyof typeof AdPlacementId];
 export const AdAudienceTreatment = { NONE: "NONE", CHILD: "CHILD", TEEN: "TEEN" } as const;
 export type AdAudienceTreatment = (typeof AdAudienceTreatment)[keyof typeof AdAudienceTreatment];
 
+export type AdProvider = "GOOGLE_AD_MANAGER" | "ADMOB";
+export type AdRewardVerification = "SSV" | "CLIENT_EVENT";
+export type AdClientPlatform = "IOS" | "ANDROID";
+
 export type AdEligibilityReason =
   | "ELIGIBLE"
   | "GLOBAL_DISABLED"
@@ -29,14 +33,15 @@ export type AdEligibilityReason =
   | "CONTEXT_UNVERIFIED"
   | "DAILY_LIMIT_REACHED"
   | "COOLDOWN_ACTIVE"
-  | "ACTIVE_SESSION_EXISTS";
+  | "ACTIVE_SESSION_EXISTS"
+  | "STUDY_REQUIRED";
 
 export interface AdPlacementView {
   id: AdPlacementId;
   format: "DISPLAY" | "REWARDED";
   enabled: boolean;
   reason: AdEligibilityReason;
-  provider: "GOOGLE_AD_MANAGER";
+  provider: AdProvider;
   adUnitPath: string | null;
   audienceTreatment: AdAudienceTreatment;
   limitedAds: true;
@@ -125,6 +130,7 @@ export interface AdRewardOfferView extends AdPlacementView {
   rewardCoin: number;
   dailyRemaining: number;
   cooldownEndsAt: string | null;
+  verification: AdRewardVerification;
 }
 
 export interface AdRewardSessionView {
@@ -136,4 +142,8 @@ export interface AdRewardSessionView {
 
 export interface AdRewardCompletionView extends AdRewardSessionView {
   balance: number;
+}
+
+export interface AdRewardSessionStatusView extends AdRewardSessionView {
+  balance: number | null;
 }

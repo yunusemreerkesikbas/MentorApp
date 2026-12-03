@@ -40,6 +40,7 @@ export const adPlacementQuerySchema = z.object({
 });
 export const createAdRewardSessionSchema = z.object({
   placementId: z.literal("dashboard.rewarded.coin"),
+  platform: z.enum(["IOS", "ANDROID"]).optional(),
 });
 /*
  * There was an `adIdempotencyHeadersSchema` here, wired to `@Headers() dto: AdIdempotencyHeadersDto`.

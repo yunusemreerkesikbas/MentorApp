@@ -112,6 +112,7 @@
   "ADS_NOT_ELIGIBLE": "This ad task is not available right now.",
   "ADS_SESSION_NOT_FOUND": "The ad session was not found.",
   "ADS_SESSION_EXPIRED": "The ad session has expired.",
+  "ADS_SSV_REJECTED": "The ad verification was rejected.",
   "PROMOTION_DISABLED": "Promotions are unavailable right now.",
   "PROMOTION_NOT_FOUND": "We could not find that coupon code.",
   "PROMOTION_NOT_ELIGIBLE": "This promotion does not apply to you.",
