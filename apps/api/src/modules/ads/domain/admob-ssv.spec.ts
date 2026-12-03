@@ -19,7 +19,8 @@ describe("parseAdmobSsv", () => {
     const raw = `${message}&signature=abc_DEF-123&key_id=3335741209`;
     const parsed = parseAdmobSsv(raw);
     expect(parsed).not.toBeNull();
-    expect(parsed?.message).toBe(message);
+    expect(parsed?.message).toBe(decodeURIComponent(message));
+    expect(parsed?.message).toContain("reward_item=Coin ödül");
     expect(parsed).toMatchObject({
       signature: "abc_DEF-123",
       keyId: "3335741209",
@@ -28,6 +29,34 @@ describe("parseAdmobSsv", () => {
       userId: USER,
       transactionId: "tx-1",
     });
+  });
+
+  it("verifies a signature made over the decoded text", () => {
+    const { privateKey, publicPem } = keyPair();
+    const decoded = decodeURIComponent(message);
+    const sig = sign("sha256", Buffer.from(decoded), privateKey).toString("base64url");
+    const parsed = parseAdmobSsv(`${message}&signature=${sig}&key_id=1`);
+    expect(parsed).not.toBeNull();
+    expect(verifyAdmobSignature(parsed!.message, parsed!.signature, publicPem)).toBe(true);
+  });
+
+  it("returns null for a duplicate key inside the signed part", () => {
+    expect(parseAdmobSsv(`${message}&ad_unit=999&signature=abc&key_id=1`)).toBeNull();
+  });
+
+  it("returns null when a field exists only after the signature", () => {
+    const without = message.replace(`custom_data=${CUSTOM}&`, "");
+    expect(parseAdmobSsv(`${without}&signature=abc&key_id=1&custom_data=X`)).toBeNull();
+  });
+
+  it("never lets a re-encoded ampersand swap a field", () => {
+    const attack = `ad_network=N%26ad_unit%3DATT&custom_data=S&ad_unit=OURS&transaction_id=t&user_id=u&signature=abc&key_id=1`;
+    const parsed = parseAdmobSsv(attack);
+    expect(parsed === null || parsed.adUnit !== "OURS").toBe(true);
+  });
+
+  it("returns null for a malformed percent escape", () => {
+    expect(parseAdmobSsv(`${message}&x=%E0%A4%A&signature=abc&key_id=1`)).toBeNull();
   });
 
   it("returns null when signature, key_id or custom_data is missing", () => {

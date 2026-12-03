@@ -37,6 +37,29 @@ describe("AdmobSsvKeys", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it("shares one fetch between parallel cold-start lookups", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => {
+      await Promise.resolve();
+      return okResponse([{ keyId: 1, pem: "PEM-1" }]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const keys = new AdmobSsvKeys();
+    const [a, b] = await Promise.all([keys.publicKeyPem("1"), keys.publicKeyPem("1")]);
+    expect([a, b]).toEqual(["PEM-1", "PEM-1"]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a failed fetch after about five seconds", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
+    const keys = new AdmobSsvKeys();
+    expect(await keys.publicKeyPem("1")).toBeNull();
+    const ok = vi.fn().mockResolvedValue(okResponse([{ keyId: 1, pem: "PEM-1" }]));
+    vi.stubGlobal("fetch", ok);
+    vi.advanceTimersByTime(6_000);
+    expect(await keys.publicKeyPem("1")).toBe("PEM-1");
+    expect(ok).toHaveBeenCalledTimes(1);
+  });
+
   it("returns null when the fetch fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
     const keys = new AdmobSsvKeys();
