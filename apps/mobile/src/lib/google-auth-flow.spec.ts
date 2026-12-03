@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { googleAuthBrowserUrl } from "./google-auth-flow.ts";
+import { canOfferGoogleSignIn, googleAuthBrowserUrl } from "./google-auth-flow.ts";
+
+test("offers Google on iOS only while Apple is available, independent of Android", () => {
+  assert.equal(canOfferGoogleSignIn("ios", true, false), false);
+  assert.equal(canOfferGoogleSignIn("ios", true, true), true);
+  assert.equal(canOfferGoogleSignIn("ios", false, true), false);
+  assert.equal(canOfferGoogleSignIn("android", true, false), true);
+  assert.equal(canOfferGoogleSignIn("android", false, false), false);
+});
 
 test("opens only the current attempt on the configured API", () => {
   const origin = "https://api.example.com";

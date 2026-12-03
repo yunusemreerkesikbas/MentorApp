@@ -36,8 +36,10 @@ type LoadState =
  */
 export function ProfileShell({
   openProfileEditor = false,
+  focusAccountDeletion = false,
 }: {
   openProfileEditor?: boolean;
+  focusAccountDeletion?: boolean;
 }) {
   const t = useTranslations("profile");
   const { user: authUser, setUserFromServer } = useAuth();
@@ -179,6 +181,7 @@ export function ProfileShell({
           <motion.div variants={reduceMotion ? undefined : staggerItemVariants}>
             <AccountLinksCard
               user={user}
+              focusAccountDeletion={focusAccountDeletion}
               onSaved={(next) => {
                 handleUserSaved(next);
                 setEconomyRefreshKey((k) => k + 1);

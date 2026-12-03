@@ -10,9 +10,9 @@ Agent R · Durak 6. Konsol işlerini **sahip** yapar; bu belge ne yazılacağın
 | 3.1.2 Abonelik bilgisi: ad, süre, fiyat, otomatik yenileme, Koşullar + Gizlilik linki | ✅ | `components/premium/paywall-view.tsx` (alt bilgi + iki link) |
 | 3.1.1 Satın alımları geri yükle | ✅ | paywall alt satırı + Premium ekranı |
 | 3.1.1 Uygulama dışı ödemeye yönlendirme yok | ✅ | Web abonesine yalnız düz metin; koç hesabına "Web'de aç" (satış yok, yalnız koç paneli) |
-| 5.1.1(v) Uygulama içinden hesap silme | ✅ | Ayarlar → Hesabımı sil |
-| 5.1.2(i) Yapay zekâya veri gönderimi açıkça söyleniyor | ✅ | Puhu sohbetinin altında not + Gizlilik linki; kayıtta onaylar |
-| 4.8 Apple ile giriş | Bu dalda gerekmez | Bu dalda yalnız e-posta + şifre. **Dikkat:** `feature/APP-142-mobile-parity` mobil girişe Google ekliyor; o iOS sürümüne girerse Sign in with Apple da şart (§2) |
+| 5.1.1(v) Uygulama içinden hesap silme | Kod hazır | Ayarlar → Hesabımı sil. App Store veya Google Play aboneliği olan kullanıcı hesabını hemen silebilir ve yenilemeyi mağazada yönetebilir. İmzalı build’de doğrulanacak. |
+| 5.1.2(i) Üçüncü taraf yapay zekâya veri aktarımı | İnceleme bekliyor | Sohbette açıklama ve gizlilik bağlantısı var. Sağlayıcıya iletilen serbest metinde kişisel veri kalıp kalmadığı ve gerekiyorsa aktarım öncesi açık izin, inceleme öncesi doğrulanacak. |
+| 4.8 Apple ile giriş | Kod hazır | iOS, Google girişini yalnızca Apple girişi de sunulabildiğinde gösterir. İki sağlayıcı imzalı build’de doğrulanacak. |
 | 1.2 Kullanıcı içeriği: şikâyet | ✅ | Gönderi/yanıt → Diğer işlemler → Şikâyet et; admin gizler, kullanıcıyı askıya alır/yasaklar |
 | 1.2 Kullanıcı içeriği: kullanıcı engelleme | ✅ (2026-12-01) | Gönderi/yanıt → Diğer işlemler → Kullanıcıyı engelle; Ayarlar → Engellenen kullanıcılar |
 | 1.2 Kötü içerik için kullanım koşulları | ✅ | Kullanım Koşulları "taciz edici, hukuka aykırı içerik paylaşamaz… kaldırılabilir" |
@@ -23,9 +23,8 @@ Agent R · Durak 6. Konsol işlerini **sahip** yapar; bu belge ne yazılacağın
 
 ## 2. İncelemeden önce kapanması gerekenler
 
-1. **Google ile giriş ve Apple (4.8).** Bu dal mobilde yalnız e-posta + şifre sunuyor. `feature/APP-142-mobile-parity`
-   mobil giriş ve kayda Google ekliyor. O kod iOS build'ine girerse Apple "Sign in with Apple" da ister, yoksa reddeder.
-   Seçenekler: iOS'ta Google düğmesini gizlemek ya da Sign in with Apple eklemek. Sahip karar verir.
+1. **Google ile giriş ve Apple (4.8).** İmzalı iOS build’inde giriş ve kayıtta Apple ile Google’ı
+   test et. Apple kullanılamadığında Google düğmesi gizlenir. Android’de Google bağımsız çalışır.
 2. **Satın alma açık olmalı.** İnceleme sırasında production'da `payments.mobile.enabled = true` olmalı.
    Kapalıysa Premium ekranı "satın alınamıyor" der ve Apple IAP'yi göremeyip reddeder (2.1).
 3. **Abonelik ürünü sürümle birlikte gönderilir.** İlk abonelik, uygulama sürümüyle aynı incelemeye girer:
@@ -113,7 +112,7 @@ Contact: destek@puhukoc.com
 | News app | Hayır |
 | Health / Financial features | Hayır |
 | Government app | Hayır |
-| Account deletion URL | `https://puhukoc.com/ayarlar` (giriş sonrası Hesabımı sil) + uygulama içinden |
+| Account deletion URL | `https://puhukoc.com/hesap-silme` (public instructions and sign-in return to the delete action) + in-app deletion |
 | Privacy policy | `https://puhukoc.com/yasal/gizlilik-politikasi` |
 
 ### Data safety
@@ -134,7 +133,7 @@ Veri **aktarımda şifreli** (HTTPS): Evet. Kullanıcı **silme isteyebilir**: E
 
 ## 6. Sahibin sırası
 
-1. §2'deki Google girişi kararı (iOS).
+1. §2'deki Apple ve Google giriş yapılandırmasını doğrula (iOS).
 2. Web + API deploy; production'da `payments.mobile.enabled = true` (inceleme günü).
 3. Production demo hesabı.
 4. `eas build -p ios --profile production` → TestFlight'ta kendin dene (satın alma, geri yükleme, davet linki).

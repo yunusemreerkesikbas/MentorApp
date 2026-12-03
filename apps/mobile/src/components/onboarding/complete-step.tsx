@@ -41,7 +41,8 @@ export function CompleteStep({
   const { palette, space, radii } = useThemeTokens();
   const insets = useSafeAreaInsets();
   const leaving = useRef(false);
-  const destination = availableAppDestination(homePathForUser(user), user, availability) ?? homePathForUser(user);
+  const destination =
+    availableAppDestination(homePathForUser(user), user, availability) ?? "/(app)/(tabs)/settings";
 
   const rows = readySummaryRows({
     role: audience,

@@ -25,6 +25,8 @@ export const premiumTr = {
   failed: "Satın alma tamamlanamadı. Biraz sonra yeniden deneyebilirsin.",
   loadFailed: "Paketler şu an yüklenemedi.",
   loadFailedBody: "Bağlantın düzelince yeniden deneyebilirsin.",
+  subscriptionLoadFailed: "Abonelik durumun şu an yüklenemedi.",
+  subscriptionLoadFailedBody: "Biraz sonra yeniden deneyebilirsin.",
   retry: "Yeniden dene",
   storePastDue: "{store} son ödemeyi alamadı. Ödeme yöntemini mağazadan güncelleyebilirsin.",
   manage: "Aboneliği yönet",

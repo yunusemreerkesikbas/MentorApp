@@ -1,5 +1,6 @@
-import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import type { Request } from "express";
 import type { Paginated } from "@mentor/types";
 import { DomainError } from "../../../common/errors/domain-error";
 import { ErrorCode } from "../../../common/errors/error-code";
@@ -15,6 +16,7 @@ import {
   type SignupInvitationRow,
 } from "../infrastructure/signup-invitation.repository";
 import { UsersRepository } from "../infrastructure/users.repository";
+import { MobileClientShieldService, verifyHumanChallenge } from "./mobile-client-shield.service";
 import { TurnstileService } from "./turnstile.service";
 
 export interface JoinWaitlistInput {
@@ -76,10 +78,11 @@ export class WaitlistService {
     private readonly registry: ConfigRegistryService,
     @Inject(JOB_QUEUE_PORT) private readonly queue: JobQueuePort,
     private readonly config: ConfigService<Env, true>,
+    @Optional() private readonly mobileShield?: MobileClientShieldService,
   ) {}
 
-  async join(input: JoinWaitlistInput): Promise<void> {
-    await this.turnstile.assertValid(input.turnstileToken, "waitlist");
+  async join(input: JoinWaitlistInput, req?: Request): Promise<void> {
+    await verifyHumanChallenge(this.turnstile, this.mobileShield, input.turnstileToken, "waitlist", "waitlist", req);
     const email = input.email.trim().toLowerCase();
     const [enabled, pilot] = await Promise.all([
       this.registry.get(FeatureFlag.SIGNUP_ENABLED),

@@ -3,6 +3,34 @@ import { completeCaptcha, expectSecurityPageHealthy, mockSecurity, user, type Ca
 
 test.afterEach(async ({ page }) => expectSecurityPageHealthy(page));
 
+test("the Turkish Play listing link exposes account deletion without signing in", async ({ page }) => {
+  await mockSecurity(page);
+  await page.goto("/hesap-silme");
+  await expect(page.getByRole("heading", { name: "PuhuKoç hesabını sil" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Hesap silmeye devam et" })).toHaveAttribute(
+    "href", "/ayarlar?section=delete-account",
+  );
+});
+
+test("the public account deletion link returns an anonymous user to the delete action after sign-in", async ({ page }) => {
+  const calls = await mockSecurity(page);
+  await page.goto("/en/account-deletion");
+  await expect(page.getByRole("heading", { name: "Delete your PuhuKoç account" })).toBeVisible();
+  await page.getByRole("link", { name: "Continue to account deletion" }).click();
+  await expect(page).toHaveURL(/\/en\/login\?next=/);
+  await page.locator('input[name="email"]').fill(user.email);
+  await page.locator('input[name="password"]').fill("safe-password");
+  await completeCaptcha(page);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect.poll(() => calls.login.length).toBe(1);
+  await expect(page).toHaveURL(/\/en\/settings\?section=delete-account$/, { timeout: 20_000 });
+  const deletion = page.getByRole("button", { name: "Delete my account", exact: true });
+  await expect(deletion).toBeFocused();
+  await deletion.click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Delete permanently" })).toBeVisible();
+  expect(calls.deletes).toBe(0);
+});
+
 for (const form of ["login", "forgot-password"] as const) {
   test(`${form} fails closed on missing, expired and failed CAPTCHA, then resets after API errors`, async ({ page }) => {
     test.skip(!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY, "Build with a Turnstile site key to exercise CAPTCHA");

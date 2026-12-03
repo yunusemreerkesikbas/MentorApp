@@ -23,8 +23,8 @@ export function EconomyCard() {
   const router = useRouter();
   const { availability } = useAppAvailability();
   const [sheet, setSheet] = useState<Sheet>(null);
-  const questsQuery = useQuery({ queryKey: ["economy", "quests"], queryFn: fetchDailyQuests, enabled: availability.economy });
-  if (!availability.economy) return null;
+  const questsQuery = useQuery({ queryKey: ["economy", "quests"], queryFn: fetchDailyQuests, enabled: Boolean(availability?.economy) });
+  if (!availability?.economy) return null;
 
   const goFromQuest = (destination: QuestDestination) => {
     setSheet(destination === "invite" ? "invite" : null);

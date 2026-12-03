@@ -4,6 +4,8 @@ export interface ApiClientConfig {
   baseUrl: string;
   /** Returns the in-memory access token (set by the auth provider); null when logged out. */
   getAccessToken?: () => string | null;
+  /** Changes on sign-out or account replacement, but stays stable across token rotation. */
+  getSessionVersion?: () => number;
   /** Returns the current locale (e.g. "tr", "en"); used for Accept-Language header. */
   getLocale?: () => string;
   /** Identifies client surface (`"mobile"` enables SecureStore refresh token header flow). */
@@ -78,10 +80,12 @@ export async function http<T>(url: string, init?: RequestInit): Promise<T> {
  * `fetchImpl` lets React Native pass `expo/fetch`, whose response body streams.
  */
 export async function httpRaw(url: string, init?: RequestInit, fetchImpl: typeof fetch = fetch): Promise<Response> {
+  const sessionVersion = config.getSessionVersion?.();
   const sentToken = config.getAccessToken?.() ?? null;
   const res = await send(url, init, sentToken, fetchImpl);
   if (res.status !== 401 || !sentToken || !config.refreshAccessToken) return res;
   const body: unknown = await res.clone().json().catch(() => undefined);
+  if (sessionVersion !== config.getSessionVersion?.()) return res;
   const code = (body as Partial<ApiError> | undefined)?.code;
   const current = config.getAccessToken?.() ?? null;
   if (code !== "AUTH_TOKEN_EXPIRED") {
@@ -93,7 +97,9 @@ export async function httpRaw(url: string, init?: RequestInit, fetchImpl: typeof
   // The auth guard rejected it before any handler ran, so resending (even a POST) is safe.
   // Another request's refresh may have landed while this one was in flight: then just resend.
   const renewed = (current !== null && current !== sentToken) || (await config.refreshAccessToken());
-  return renewed ? send(url, init, config.getAccessToken?.() ?? null, fetchImpl) : res;
+  return renewed && sessionVersion === config.getSessionVersion?.()
+    ? send(url, init, config.getAccessToken?.() ?? null, fetchImpl)
+    : res;
 }
 
 function send(url: string, init: RequestInit | undefined, token: string | null, fetchImpl: typeof fetch = fetch): Promise<Response> {

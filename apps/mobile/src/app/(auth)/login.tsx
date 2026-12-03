@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { isWaitlistOn, opensWaitlist } from "@mentor/core";
 import { ApiClientError } from "@mentor/api-client";
 import { loginSchema } from "@mentor/validation";
@@ -8,17 +8,23 @@ import { AuthFormField } from "../../components/auth/auth-form-field.js";
 import { AuthFormLink, AuthFormScreen, type AuthFormPose } from "../../components/auth/auth-form-screen.js";
 import { SocialAuthButtons } from "../../components/auth/social-auth-buttons.js";
 import { Button, AppText } from "../../components/ui/index.js";
+import { authFormEn } from "../../i18n/auth-en.js";
+import { authFormTr } from "../../i18n/auth-tr.js";
+import { consumeAuthNotice, peekAuthNotice, type AuthNotice } from "../../lib/auth-notice.js";
 import { haptics } from "../../lib/haptics.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useAuth } from "../../providers/auth-provider.js";
-import { useTranslations } from "../../providers/i18n-provider.js";
+import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 
 export default function LoginScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ reason?: string }>();
   const { login, acceptSession } = useAuth();
   const { availability } = useAppAvailability();
-  const { space, touchTargets } = useThemeTokens();
+  const { palette, radii, space, touchTargets } = useThemeTokens();
+  const { locale } = useLocale();
+  const copy = locale === "en" ? authFormEn : authFormTr;
   const t = useTranslations("auth");
   const tCommon = useTranslations("common");
 
@@ -28,6 +34,20 @@ export default function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [socialSubmitting, setSocialSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<AuthNotice | null>(() => {
+    const queued = consumeAuthNotice();
+    if (queued) return queued;
+    if (params.reason === "reauth" || params.reason === "emailchanged") return { reason: params.reason };
+    return null;
+  });
+
+  useEffect(() => {
+    if (peekAuthNotice()) {
+      setNotice(consumeAuthNotice());
+    } else if (params.reason === "reauth" || params.reason === "emailchanged") {
+      setNotice({ reason: params.reason });
+    }
+  }, [params.reason]);
 
   const showAuthError = (error: unknown) => {
     haptics.error();
@@ -67,8 +87,27 @@ export default function LoginScreen() {
     ? "/(auth)/waitlist"
     : "/(auth)/signup";
 
+  const noticeText = notice
+    ? notice.message ?? (notice.reason === "emailchanged" ? copy.emailChangedNotice : copy.reauthNotice)
+    : null;
+
   return (
     <AuthFormScreen title={t("login_title")} pose={pose}>
+      {noticeText ? (
+        <View
+          accessibilityLiveRegion="polite"
+          style={{
+            paddingHorizontal: space.md,
+            paddingVertical: space.sm,
+            borderRadius: radii.inner,
+            backgroundColor: palette.surfaceAlt,
+            borderWidth: 1,
+            borderColor: palette.border,
+          }}
+        >
+          <AppText variant="caption" tone="secondary">{noticeText}</AppText>
+        </View>
+      ) : null}
       <AuthFormField
         label={t("email_label")}
         keyboardType="email-address"

@@ -30,7 +30,7 @@ export function PremiumLockNudge({ feature, label, color }: {
   const { availability } = useAppAvailability();
   const view = useSubscriptionView();
   const paywall = usePaywall();
-  if (!paywall.canSell || !premiumLocked(availability.aiCoach, view, feature)) return null;
+  if (!paywall.canSell || !premiumLocked(Boolean(availability?.aiCoach), view, feature)) return null;
   const copy = locale === "en" ? premiumEn : premiumTr;
   const text = copy[label];
   const ink = color ?? palette.playSelectedInk;

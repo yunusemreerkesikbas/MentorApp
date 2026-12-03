@@ -52,7 +52,7 @@ export function CommunityFeedView({
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => getForumFeed({ ...queryParams, cursor: pageParam }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    enabled: availability.forum,
+    enabled: Boolean(availability?.forum),
   });
 
   const items = useMemo(
@@ -60,7 +60,7 @@ export function CommunityFeedView({
     [feedQuery.data],
   );
 
-  if (!availability.forum || isForumDisabled(feedQuery.error)) {
+  if (!availability?.forum || isForumDisabled(feedQuery.error)) {
     return <StateView title={t("soon_title")} body={t("soon_desc")} />;
   }
 

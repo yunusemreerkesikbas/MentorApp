@@ -31,7 +31,7 @@ export default function CommunityCommentScreen() {
   const detail = useQuery({
     queryKey: ["forum", "comment", postId],
     queryFn: () => getCommentDetail(postId),
-    enabled: Boolean(postId) && availability.forum,
+    enabled: Boolean(postId) && Boolean(availability?.forum),
   });
   const comment = detail.data?.comment;
 
@@ -61,7 +61,7 @@ export default function CommunityCommentScreen() {
       </View>
 
       <ScrollView style={styles.screen} contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled">
-        {!availability.forum || isForumDisabled(detail.error) ? (
+        {!availability?.forum || isForumDisabled(detail.error) ? (
           <StateView title={t("soon_title")} body={t("soon_desc")} />
         ) : !postId ? (
           <StateView title={t("error_title")} body={t("profile_not_found")} />

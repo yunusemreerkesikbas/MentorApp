@@ -73,7 +73,7 @@ export default function CommunityScreen() {
   const zonesQuery = useQuery({
     queryKey: ["forum", "zones"],
     queryFn: listForumZones,
-    enabled: availability.forum,
+    enabled: Boolean(availability?.forum),
   });
 
   const handleOpenComposer = useCallback(
@@ -246,7 +246,7 @@ export default function CommunityScreen() {
           />
         ) : null}
 
-        {tab === "rooms" ? (availability.studyRooms ? (
+        {tab === "rooms" ? (availability?.studyRooms ? (
           <SessionStage phase="idle" theme={null}><SessionRoomsCard /></SessionStage>
         ) : <StateView title={t("soon_title")} body={t("soon_desc")} />) : null}
 

@@ -20,7 +20,7 @@ export function GoalCard({ vision, onOpenGoal, onOpenBoard, onOpenDesk }: {
   const t = useTranslations("visionBoard");
   const subscription = useSubscriptionView();
   const { availability } = useAppAvailability();
-  const noteEnabled = availability.aiCoach && isPremiumFeatureAvailable(subscription, "vision.note");
+  const noteEnabled = Boolean(availability?.aiCoach) && isPremiumFeatureAvailable(subscription, "vision.note");
   const panel = useTranslations("panel");
   const { space } = useThemeTokens();
   const queryClient = useQueryClient();

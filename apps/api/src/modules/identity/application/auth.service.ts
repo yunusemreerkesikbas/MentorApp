@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { IdentityEventTopic } from "../domain/identity.events";
-import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import type { Request } from "express";
 import { I18nContext } from "nestjs-i18n";
 import * as argon2 from "argon2";
 import { ADMIN_PANEL_ROLES, UserRole, type AuthUser } from "@mentor/types";
@@ -32,6 +33,7 @@ import { EmailTokenRepository } from "../infrastructure/email-token.repository";
 import { UsersRepository, type UserRow } from "../infrastructure/users.repository";
 import { hashToken, TokenService, type IssuedTokens } from "./token.service";
 import { TurnstileService } from "./turnstile.service";
+import { MobileClientShieldService, verifyHumanChallenge } from "./mobile-client-shield.service";
 import { AuthRateLimitService } from "./auth-rate-limit.service";
 import { assertSignupAdmission } from "./signup-admission";
 import { SignupInvitationRepository } from "../infrastructure/signup-invitation.repository";
@@ -62,10 +64,11 @@ export class AuthService {
     private readonly events: EventEmitter2,
     private readonly rates: AuthRateLimitService,
     private readonly invitations: SignupInvitationRepository,
+    @Optional() private readonly mobileShield?: MobileClientShieldService,
   ) {}
 
-  async signup(input: SignupInput): Promise<AuthResult> {
-    await this.turnstile.assertValid(input.turnstileToken);
+  async signup(input: SignupInput, req?: Request): Promise<AuthResult> {
+    await verifyHumanChallenge(this.turnstile, this.mobileShield, input.turnstileToken, undefined, "signup", req);
     await assertSignupAdmission(this.configRegistry, this.invitations, input.email, false);
     const coach = input.intent === "COACH";
 
@@ -134,8 +137,8 @@ export class AuthService {
     return { open: await this.configRegistry.get(FeatureFlag.MENTORSHIP_APPLICATIONS_OPEN) };
   }
 
-  async login(input: LoginInput): Promise<AuthResult> {
-    await this.turnstile.assertValid(input.turnstileToken, "login");
+  async login(input: LoginInput, req?: Request): Promise<AuthResult> {
+    await verifyHumanChallenge(this.turnstile, this.mobileShield, input.turnstileToken, "login", "login", req);
     return this.loginWithRoleGate(input, false);
   }
 
@@ -253,8 +256,8 @@ export class AuthService {
   }
 
   /** Always resolves 200 — whether the email exists is never revealed. */
-  async forgotPassword(input: ForgotPasswordInput): Promise<void> {
-    await this.turnstile.assertValid(input.turnstileToken, "forgot-password");
+  async forgotPassword(input: ForgotPasswordInput, req?: Request): Promise<void> {
+    await verifyHumanChallenge(this.turnstile, this.mobileShield, input.turnstileToken, "forgot-password", "forgot", req);
     if (!(await this.rates.consumeAccount("forgot", input.email)).allowed) return;
     const user = await this.usersRepo.findByEmailService(input.email);
     if (!user) return;

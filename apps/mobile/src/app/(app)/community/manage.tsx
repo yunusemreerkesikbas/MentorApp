@@ -20,7 +20,7 @@ export default function ForumManagementScreen() {
   const { availability } = useAppAvailability();
   const { palette, space, touchTargets } = useThemeTokens();
   const t = useTranslations("community");
-  const enabled = !STUDENT_CORE_ONLY && availability.forum;
+  const enabled = !STUDENT_CORE_ONLY && Boolean(availability?.forum);
   const zone = useQuery({
     queryKey: ["forum", "zone", roomSlug],
     queryFn: () => getForumZone(roomSlug),

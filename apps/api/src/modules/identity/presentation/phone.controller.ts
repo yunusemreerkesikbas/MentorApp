@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Req } from "@nestjs/common";
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
+import type { Request } from "express";
 import { CurrentUser, type RequestUser } from "../../../common/auth/current-user";
 import { PhoneVerificationService } from "../application/phone-verification.service";
 import { PhoneStatusResponseDto, PhoneVerificationConfirmDto, PhoneVerificationParamsDto,
@@ -20,8 +21,8 @@ export class PhoneController {
   @Post("verifications")
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiCreatedResponse({ type: PhoneVerificationResponseDto })
-  requestVerification(@CurrentUser() user: RequestUser, @Body() input: PhoneVerificationRequestDto) {
-    return this.phone.requestVerification(user, input);
+  requestVerification(@CurrentUser() user: RequestUser, @Body() input: PhoneVerificationRequestDto, @Req() req?: Request) {
+    return this.phone.requestVerification(user, input, req);
   }
 
   @Post("verifications/:challengeId/confirm")

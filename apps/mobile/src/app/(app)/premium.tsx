@@ -15,9 +15,9 @@ import { premiumTr } from "../../i18n/premium-tr.js";
 import { PaywallView } from "../../components/premium/paywall-view.js";
 import { SubscriptionCard } from "../../components/premium/subscription-card.js";
 import { readPaywallFeature, readPaywallLimit } from "../../lib/paywall.js";
-import { useSubscriptionView } from "../../lib/premium.js";
+import { useSubscriptionQuery } from "../../lib/premium.js";
 import { awaitStoreConfirmation, isAwaitingStore, subscribeStoreAwait } from "../../lib/store-confirmation.js";
-import { classifyPurchaseError, matchStorePackages, storeScreenMode } from "../../lib/store-purchase-view.js";
+import { classifyPurchaseError, matchStorePackages, storeQueryNeedsRetry, storeScreenMode } from "../../lib/store-purchase-view.js";
 import {
   buyStorePackage,
   loadStorePackages,
@@ -59,12 +59,15 @@ export default function PremiumScreen() {
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
   const awaiting = useSyncExternalStore(subscribeStoreAwait, isAwaitingStore);
 
-  const view = useSubscriptionView();
+  const subscriptionQuery = useSubscriptionQuery();
+  const view = subscriptionQuery.data;
   const plansQuery = useQuery({
     queryKey: ["plans"],
     queryFn: async () => (await http<PlanDto[]>("/v1/plans")) as PlanDto[],
     staleTime: 5 * 60_000,
   });
+  const retrySubscription = storeQueryNeedsRetry(subscriptionQuery);
+  const retryPlans = storeQueryNeedsRetry(plansQuery);
   const mode = view && plansQuery.data ? storeScreenMode(view, plansQuery.data, storePurchasesConfigured) : null;
   const packagesQuery = useQuery({
     queryKey: ["store-packages", user?.id],
@@ -202,13 +205,16 @@ export default function PremiumScreen() {
 
       <ScrollView contentContainerStyle={{ padding: space.md, paddingBottom: insets.bottom + 24, gap: 12 }}>
         {!mode || !view ? (
-          plansQuery.isError ? (
+          retrySubscription || retryPlans ? (
             <StateView
               tone="error"
-              title={t("loadFailed")}
-              body={t("loadFailedBody")}
+              title={t(retrySubscription ? "subscriptionLoadFailed" : "loadFailed")}
+              body={t(retrySubscription ? "subscriptionLoadFailedBody" : "loadFailedBody")}
               actionLabel={t("retry")}
-              onAction={() => void plansQuery.refetch()}
+              onAction={() => {
+                if (retrySubscription) void subscriptionQuery.refetch();
+                if (retryPlans) void plansQuery.refetch();
+              }}
             />
           ) : (
             <ScreenLoadingSkeleton />

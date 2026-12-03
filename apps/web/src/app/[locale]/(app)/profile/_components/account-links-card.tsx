@@ -3,7 +3,7 @@ import { AltArrowRightIcon as ChevronRight } from "@solar-icons/react/linear/alt
 
 import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
-import { useEffect, useState, type ComponentProps, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactElement, type Ref } from "react";
 import { EXAM_CATALOG, EXAM_TYPES, type AuthUser, type ExamType, type ExamVariant } from "@mentor/types";
 import {
   ApiClientError,
@@ -19,11 +19,12 @@ import { useMentorBottomSheet } from "@/lib/mentor-bottom-sheet";
 import { useMentorDialog } from "@/lib/mentor-dialog";
 import { FormError } from "@/components/form";
 import { useMentorToast } from "@/lib/mentor-toast";
-import { isReauthenticationRequired } from "@/lib/account-security";
+import { ACCOUNT_DELETION_SECTION, isReauthenticationRequired } from "@/lib/account-security";
 import { useAccountSecurity } from "@/lib/use-account-security";
 import { BlockedUsersList } from "./blocked-users-list";
 
 export function ListRow({
+  buttonRef,
   children,
   description,
   externalHref,
@@ -34,6 +35,7 @@ export function ListRow({
   trailing,
   danger = false,
 }: {
+  buttonRef?: Ref<HTMLButtonElement>;
   children: string;
   danger?: boolean;
   description?: number | string;
@@ -124,7 +126,7 @@ export function ListRow({
   }
 
   return (
-    <button type="button" onClick={onClick} className={className} style={style}>
+    <button ref={buttonRef} type="button" onClick={onClick} className={className} style={style}>
       {label}
       {end}
     </button>
@@ -135,9 +137,11 @@ export function ListRow({
 export function AccountLinksCard({
   onSaved,
   user,
+  focusAccountDeletion = false,
 }: {
   onSaved: (user: AuthUser) => void;
   user: AuthUser;
+  focusAccountDeletion?: boolean;
 }) {
   const t = useTranslations("profile");
   const tAccount = useTranslations("profile.account");
@@ -154,7 +158,12 @@ export function AccountLinksCard({
   const { confirm } = useMentorDialog();
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deletionButton = useRef<HTMLButtonElement>(null);
   const [coachSignupOpen, setCoachSignupOpen] = useState(false);
+
+  useEffect(() => {
+    if (focusAccountDeletion) deletionButton.current?.focus();
+  }, [focusAccountDeletion]);
 
   useEffect(() => {
     let active = true;
@@ -256,7 +265,7 @@ export function AccountLinksCard({
       router.replace("/");
     } catch (err) {
       if (isReauthenticationRequired(err)) {
-        await signInAgain("reauth");
+        await signInAgain("reauth", focusAccountDeletion ? `/settings?section=${ACCOUNT_DELETION_SECTION}` : undefined);
         return;
       }
       setDeleteError(
@@ -336,6 +345,7 @@ export function AccountLinksCard({
         </ListRow>
         <ListRow
           danger
+          buttonRef={deletionButton}
           onClick={() => void deleteAccount()}
           showChevron={false}
         >

@@ -32,10 +32,15 @@ function configure(refreshAccessToken?: () => Promise<boolean>) {
 describe("http on an expired access token", () => {
   it("refreshes once and retries with the new token", async () => {
     let refreshes = 0;
-    configure(async () => {
-      refreshes += 1;
-      token = "new";
-      return true;
+    configureApiClient({
+      baseUrl: "",
+      getAccessToken: () => token,
+      getSessionVersion: () => 0,
+      refreshAccessToken: async () => {
+        refreshes += 1;
+        token = "new";
+        return true;
+      },
     });
     replies = [expired(), json(200, { ok: true })];
     assert.deepEqual(await http("/v1/x"), { ok: true });
@@ -67,6 +72,43 @@ describe("http on an expired access token", () => {
     replies = [expired()];
     await assert.rejects(http("/v1/x"), (e: unknown) => e instanceof ApiClientError && e.status === 401);
     assert.equal(sent.length, 1);
+  });
+
+  it("never retries an expired request with credentials from a different account", async () => {
+    let version = 0;
+    configureApiClient({
+      baseUrl: "",
+      getAccessToken: () => token,
+      getSessionVersion: () => version,
+      refreshAccessToken: async () => assert.fail("must not refresh the new account"),
+    });
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      sent.push(new Headers(init.headers).get("authorization"));
+      token = "other-account";
+      version += 1;
+      return expired();
+    }) as typeof fetch;
+
+    await assert.rejects(http("/v1/example", { method: "POST" }), ApiClientError);
+    assert.deepEqual(sent, ["Bearer old"]);
+  });
+
+  it("never retries if the account changes while waiting on refresh", async () => {
+    let version = 0;
+    configureApiClient({
+      baseUrl: "",
+      getAccessToken: () => token,
+      getSessionVersion: () => version,
+      refreshAccessToken: async () => {
+        version += 1;
+        token = "other-account";
+        return true;
+      },
+    });
+    replies = [expired()];
+
+    await assert.rejects(http("/v1/example", { method: "POST" }), ApiClientError);
+    assert.deepEqual(sent, ["Bearer old"]);
   });
 
   it("leaves other 401s and clients without a refresh hook alone", async () => {

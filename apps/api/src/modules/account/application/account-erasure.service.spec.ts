@@ -100,6 +100,14 @@ describe("AccountErasureService", () => {
     expect(eraseAi).toHaveBeenCalledWith(USER);
   });
 
+  it("lets users delete their accounts when the store controls subscription renewal", async () => {
+    cancel.mockRejectedValue(new DomainError("PAYMENT_STORE_MANAGED", 409));
+
+    await expect(service.eraseAccount(USER, "DELETED")).resolves.toBeDefined();
+    expect(anonymizeAccount).toHaveBeenCalledWith(USER, "DELETED");
+    expect(revokeAllForUser).toHaveBeenCalledWith(USER);
+  });
+
   it("propagates a real cancel failure instead of erasing a still-billing account", async () => {
     cancel.mockRejectedValue(new Error("iyzico down"));
 

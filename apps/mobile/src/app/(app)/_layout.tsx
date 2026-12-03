@@ -9,6 +9,7 @@ import {
   isStudentOnlyPath,
 } from "@mentor/core";
 import { PremiumMomentsHost } from "../../components/premium/premium-moments-host.js";
+import { peekAuthNotice } from "../../lib/auth-notice.js";
 import { consumePendingReferral } from "../../lib/pending-referral.js";
 import { STUDENT_CORE_ONLY } from "../../lib/release-scope.js";
 import { useAuth } from "../../providers/auth-provider.js";
@@ -45,7 +46,7 @@ export default function AuthenticatedAppLayout() {
   if (status === "loading") return null;
 
   if (status === "anonymous") {
-    return <Redirect href="/(auth)/welcome" />;
+    return <Redirect href={peekAuthNotice() ? "/(auth)/login" : "/(auth)/welcome"} />;
   }
 
   if (user && !hasCompletedOnboarding(user)) {

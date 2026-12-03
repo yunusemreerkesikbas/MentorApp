@@ -51,7 +51,7 @@ export function CommunityHubView({
   const hubQuery = useQuery({
     queryKey: ["forum", "hub"],
     queryFn: getForumHub,
-    enabled: availability.forum,
+    enabled: Boolean(availability?.forum),
   });
 
   const focusingQuery = useQuery({
@@ -73,7 +73,7 @@ export function CommunityHubView({
     }
   }
 
-  if (!availability.forum || isForumDisabled(hubQuery.error)) {
+  if (!availability?.forum || isForumDisabled(hubQuery.error)) {
     return (
       <PanelCard style={styles.disabledCard}>
         <Image source={art.puhuDefault} style={styles.disabledMascot} resizeMode="contain" />

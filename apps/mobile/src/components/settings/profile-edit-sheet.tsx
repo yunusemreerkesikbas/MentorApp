@@ -9,6 +9,7 @@ import { updateMeSchema, usernameSchema } from "@mentor/validation";
 import { cardShadow } from "../../lib/layout.js";
 import { AVATAR_MAX_BYTES, AVATAR_TYPES, AvatarUploadError, uploadAvatar } from "../../lib/avatar-upload.js";
 import { devicePhotoSize, pickDevicePhoto, type DevicePhoto } from "../../lib/device-photo.js";
+import { setAuthNotice, type AuthNoticeReason } from "../../lib/auth-notice.js";
 import { haptics } from "../../lib/haptics.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
@@ -60,10 +61,10 @@ export function ProfileEditSheet({ user, onClose }: { user: AuthUser; onClose: (
     }
   }
 
-  async function signInAgain(message: string) {
+  async function signInAgain(reason: AuthNoticeReason, message: string) {
+    setAuthNotice({ reason, message });
     onClose();
     await logout().catch(() => undefined);
-    toast.show(message);
     router.replace("/(auth)/login" as never);
   }
 
@@ -97,7 +98,7 @@ export function ProfileEditSheet({ user, onClose }: { user: AuthUser; onClose: (
       }
       const updated = (await usersControllerUpdateMe(payload)) as unknown as AuthUser;
       if (emailChanged) {
-        await signInAgain(t("edit_email_changed"));
+        await signInAgain("emailchanged", t("edit_email_changed"));
         return;
       }
       setUserFromServer(updated);
@@ -106,7 +107,7 @@ export function ProfileEditSheet({ user, onClose }: { user: AuthUser; onClose: (
       onClose();
     } catch (err) {
       if (isReauthRequired(err)) {
-        await signInAgain(t("edit_reauth"));
+        await signInAgain("reauth", t("edit_reauth"));
         return;
       }
       haptics.error();

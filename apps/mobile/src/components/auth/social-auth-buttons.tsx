@@ -6,6 +6,7 @@ import { http } from "@mentor/api-client";
 import type { AuthSession } from "@mentor/types";
 import { authFormEn } from "../../i18n/auth-en.js";
 import { authFormTr } from "../../i18n/auth-tr.js";
+import { canOfferGoogleSignIn } from "../../lib/google-auth-flow.js";
 import { useLocale } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "../ui/text.js";
@@ -48,8 +49,12 @@ export function SocialAuthButtons({ mode, disabled, kvkkAccepted, termsAccepted,
     queryFn: () => http<{ enabled?: boolean }>("/v1/auth/apple/status"),
     enabled: appleDevice,
   });
-  const showGoogle = supported && Boolean(google.data?.mobileEnabled);
-  const showApple = appleDevice && Boolean(apple.data?.enabled);
+  const showApple = appleDevice && !apple.isError && Boolean(apple.data?.enabled);
+  const showGoogle = canOfferGoogleSignIn(
+    Platform.OS,
+    supported && Boolean(google.data?.mobileEnabled),
+    showApple,
+  );
   if (!showGoogle && !showApple) return null;
 
   const busy = (value: boolean) => {

@@ -43,6 +43,7 @@ export const routing = defineRouting({
       en: "/forgot-password",
     },
     "/reset-password": { tr: "/sifre-sifirla", en: "/reset-password" },
+    "/account-deletion": { tr: "/hesap-silme", en: "/account-deletion" },
     "/onboarding": { tr: "/baslangic", en: "/onboarding" },
     "/cookie-preferences": {
       tr: "/cerez-tercihleri",

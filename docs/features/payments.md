@@ -53,6 +53,17 @@
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-03 · APP-142 mobile Premium loading recovery.** If the subscription or plan request fails
+  before it has data, open Premium and tap **Try again** to retry the unavailable request. A failed
+  background refresh keeps the last loaded data. See `apps/mobile/src/app/(app)/premium.tsx` and
+  `apps/mobile/src/lib/premium.ts`.
+
+- **2026-12-03 · APP-142 store subscriptions and account erasure.** `DELETE /v1/account` proceeds when
+  App Store or Google Play owns renewal. Members manage renewal in the store. Web billing cancellation
+  still precedes erasure and genuine cancellation failures stop it. The standalone subscription cancellation
+  and admin refund endpoints still return `PAYMENT_STORE_MANAGED` for store purchases.
+  See `apps/api/src/modules/account/application/account-erasure.service.ts`.
+
 - **2026-11-23 — App Store / Google Play via RevenueCat (`APP-142` Faz 5):** `POST /v1/webhooks/revenuecat` + `POST /v1/subscription/store/sync` (snapshot re-read under the account lock), `APP_STORE` / `PLAY_STORE` rows, `PAYMENT_STORE_MANAGED`, sandbox lock, mobile `/premium` purchase + restore, `/abonelik` store-managed state. Unverified on a device until the store, RevenueCat and Expo accounts exist (see `docs/standards/mobile.md` § Store release).
 - **2026-10-25..11-04 — Puhu Hero Mask (`PremiumIdentityMark`), Zero-CLS Paywall Polish & `INVITED` Promotion Seam:** Replaced the crown icon with Puhu's night-blue domino mask (`0140`/DESIGN §7), added `PaywallCheckoutSkeleton` and open/close choreography to `PremiumPaywallModal`, updated paywall copy to name **Puhu** (`yapay zekâ`), and wired `InviteSignalRegistry` + `findInviteOffer` / `previewInviteOffer` for friend-invite discounts.
 - **2026-10-02..15 — Serialized Checkout Reservations, Automatic Web Trials & Phone-Optional Trial Switch (`0120–0126`):** Serialized paid/trial reservations under account locks, removed the manual trial/paid toggle (eligible accounts automatically start with the 7-day trial), aligned paywall benefit rows with live web features, and added `payments.trial.phone_verification_required`.

@@ -25,4 +25,9 @@ export const authFormTr = {
   termsStatement: "{link} kabul ediyorum, 13 yaşını doldurdum.",
   waitlistLoginPrompt: "Hesabın var mı?",
   waitlistEditPrompt: "Adresinde hata mı var?",
+  waitlistInvitePrompt: "Davet e-postası aldın mı?",
+  waitlistInviteLink: "Kayıta geç",
+  reauthNotice: "Güvenlik için yeniden giriş yap.",
+  emailChangedNotice: "E-postan güncellendi. Yeni adresinle giriş yap ve doğrulama bağlantısını kullan.",
+  pilotInviteSubtitle: "Davet e-postanı aldıysan aşağıdaki koşulları onaylayıp Google veya Apple ile devam edebilirsin.",
 };

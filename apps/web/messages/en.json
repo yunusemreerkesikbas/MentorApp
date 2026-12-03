@@ -1287,7 +1287,11 @@
     },
     "delete_account": {
       "title": "Delete my account",
-      "description": "Your account and data are permanently deleted: chats with Puhu, notes, goal board and uploaded photos. An active subscription is cancelled. Invoice records are kept as required by law. This cannot be undone.",
+      "description": "Your account, chats with Puhu, notes, goal board and uploaded photos are permanently deleted. Any web subscription is cancelled. An App Store or Google Play subscription keeps renewing until you cancel it in that store. You can delete your account right away. Invoice records are kept as required by law.",
+      "public_title": "Delete your PuhuKoç account",
+      "public_steps": "Sign in and choose Delete my account. Deletion starts after you confirm.",
+      "public_continue": "Continue to account deletion",
+      "public_support": "Contact support if you can't access your account",
       "cta": "Delete my account",
       "confirm_cta": "Delete permanently",
       "deleting": "Deleting…",

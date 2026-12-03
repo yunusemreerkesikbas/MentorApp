@@ -28,12 +28,12 @@ export function SessionRoomsCard() {
   const rooms = useQuery({
     queryKey: ["study-rooms", "list"],
     queryFn: listStudyRooms,
-    enabled: availability.studyRooms,
+    enabled: Boolean(availability?.studyRooms),
     refetchInterval: 30_000,
   });
 
   // A failed refetch keeps the cached list (and an open sheet); only a first-load failure hides the card.
-  if (!availability.studyRooms || (rooms.isError && !rooms.data)) return null;
+  if (!availability?.studyRooms || (rooms.isError && !rooms.data)) return null;
 
   const open = (id: string) => {
     setSheet(null);

@@ -12,10 +12,10 @@ import { useThemeTokens } from "../providers/theme-provider.js";
  */
 export default function EntryGateScreen() {
   const { status, user } = useAuth();
-  const { availability } = useAppAvailability();
+  const { availability, isLoading: availabilityLoading } = useAppAvailability();
   const { palette, space } = useThemeTokens();
 
-  if (status === "loading") {
+  if (status === "loading" || (availabilityLoading && !availability)) {
     return (
       <View style={{ flex: 1, backgroundColor: palette.bg, padding: space.lg, justifyContent: "center" }}>
         <ScreenLoadingSkeleton />
@@ -31,6 +31,6 @@ export default function EntryGateScreen() {
     return <Redirect href="/(onboarding)" />;
   }
 
-  const destination = availableAppDestination(homePathForUser(user), user, availability);
+  const destination = availableAppDestination(homePathForUser(user), user, availability) ?? "/(app)/(tabs)/settings";
   return <Redirect href={destination as never} />;
 }

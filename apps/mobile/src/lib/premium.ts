@@ -10,23 +10,19 @@ import { useAuth } from "../providers/auth-provider.js";
  * only on `/premium` (`store-purchases.ts`), and only while the backend opens the student store
  * channel (`PlanDto.storePurchaseEnabled`) and the build carries a RevenueCat key.
  */
-async function fetchSubscription(): Promise<SubscriptionView | null> {
-  try {
-    return (await http<SubscriptionView>("/v1/subscription")) as SubscriptionView;
-  } catch {
-    return null;
-  }
-}
-
-/** The signed-in user's subscription view; null while it loads, on failure and when signed out. */
-export function useSubscriptionView(): SubscriptionView | null {
+export function useSubscriptionQuery() {
   const { user } = useAuth();
-  const { data } = useQuery({
+  return useQuery({
     queryKey: ["subscription"],
-    queryFn: fetchSubscription,
+    queryFn: () => http<SubscriptionView>("/v1/subscription"),
     staleTime: 60_000,
     enabled: Boolean(user),
   });
+}
+
+/** The last known subscription view for surfaces that only need the user's Premium standing. */
+export function useSubscriptionView(): SubscriptionView | null {
+  const { data } = useSubscriptionQuery();
   return data ?? null;
 }
 

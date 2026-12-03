@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { NotFoundError } from "../../../common/errors/domain-error";
+import { DomainError, NotFoundError } from "../../../common/errors/domain-error";
+import { ErrorCode } from "../../../common/errors/error-code";
 import { STORAGE_PORT, type StoragePort } from "../../../shared/ports/storage.port";
 import { AiErasureService } from "../../ai/application/ai-erasure.service";
 import { AdsErasureService } from "../../ads/application/ads-erasure.service";
@@ -27,7 +28,7 @@ export interface AccountErasureResult {
  * identity is foundational (everyone imports it), so putting the orchestration there would create a
  * cycle. Each module still erases its OWN tables (workstreams §2) — this only sequences them.
  *
- * Order matters: fence new work, then cancel billing before scrubbing personal data.
+ * Order matters: fence new work, then cancel web billing before scrubbing personal data.
  * Steps 1-3 throw on failure (a half-done erasure must not be reported as success); the whole flow is
  * idempotent, so the caller can safely retry. Storage cleanup is best-effort — the DB scrub already
  * landed and a storage hiccup must not undo it.
@@ -88,6 +89,8 @@ export class AccountErasureService {
     // 1. Stop the money first — an erased account must not keep renewing.
     await this.subscriptions.cancel(userId).catch((err: unknown) => {
       if (err instanceof NotFoundError) return; // no open subscription — nothing to cancel
+      // Store renewals are owned by Apple or Google and cannot block account erasure.
+      if (err instanceof DomainError && err.code === ErrorCode.PAYMENT_STORE_MANAGED) return;
       throw err;
     });
 
