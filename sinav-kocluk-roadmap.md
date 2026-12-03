@@ -11,7 +11,11 @@
 > ilk pozitif başarılı tahsilatında davet edene bir kez 20 Coin verir; deneme, ücretsiz/sponsor
 > erişimi ve yenileme ödül vermez. Yalnız kaynak ödemenin iadesi ilgili ödülü geri alır.
 > Sohbet mesajı 5 Coin, haftalık derin analiz 25 Coin; bedeller merkezi ayarlardan okunur.
-> Coin ile seri kurtarma ve reklamla Coin lansmanda kapalı; ücretsiz dondurma kuralları korunur.
+> Coin ile seri kurtarma lansmanda kapalı; ücretsiz dondurma kuralları korunur. **Reklamla Coin (2026-12-03 kararı):**
+> yalnız mobilde, AdMob rewarded reklamı + sunucu doğrulaması (SSV) ile; 25 Coin × İstanbul gününde 4 kez, yalnız
+> öğrencinin o gün odak seansı ya da plan görevi bitirdiği günde, genel Coin tavanının dışında. Bu Coin yalnız bugünkü
+> Coin harcamalarında kullanılır; yeni özellik hakkı açmaz. Web'de reklamla Coin kapalı kalır. Reklamlar uygulamanın
+> ilk mağaza sürümünden sonraki ilk güncellemeyle gelir; ilk sürüm reklamsızdır.
 > XP miktarları, eşikler, kazanım tavanları ve AI bütçe/günlük sınırları korunur. Eski bakiyeler ve
 > ledger silinmez; geçmiş kaçırılmış ödüllere toplu ödeme yapılmaz. Forum Coin onayı ve çoklu
 > cihaz canlı eşitlemesi kapsam dışıdır. Ayrıntılar: [Economy](docs/features/economy.md).
@@ -450,6 +454,12 @@ Ek gelir             → sponsorlu/öne-çıkarma (Faz 2-3, dikkatli)
   tarayıcıya gerçek öğrenci hesabı/verisi verilmez. Premium/STAFF reklamsızlığı korunur.
   Sponsor kampanyaları ileride aynı Ad Manager birimleri üzerinden sunulabilir; bu adım ayrı
   sponsor sistemi, kozmetik satış veya reklam karşılığı AI/özellik hakkı içermez.
+- **Mobil reklamlar (2026-12-03):** Rewarded reklam → Coin (25 Coin × günde 4, yalnız çalışılan günde, Coin tavanı dışında,
+  yalnız mobil, AdMob SSV; Coin yalnız bugünkü Coin harcamalarında geçer). Blog (bilgi merkezi) ve Topluluk
+  ekranlarında web'deki gibi tek AdMob banner; Keşfet, mobil merkez tüm anlık görüntüyü çizene kadar dışarıda. Reklamlar
+  kişiselleştirilmez (non-personalized); LGS/YKS öğrencilerine CHILD/TEEN muamelesi ve G/PG içerik sınırı uygulanır.
+  Premium, koç ve STAFF reklamsızdır. Reklamlar ilk mağaza sürümünde yoktur, ilk uygulama güncellemesiyle gelir.
+  Mağaza beyanları: [reklam güncellemesi kontrol listesi](docs/plans/2026-12-03-ads-update-store-declarations.md).
 - **İlk gelir pilotu (2026-10-09):** Türkiye'deki anonim ve Free okuyuculara KPSS/YKS/LGS blog
   yazılarının sonunda tek Google limited reklam. Analitikten bağımsız reklam verisi tercihi kabul
   edilmeden etiket yüklenmez; Premium ve STAFF reklamsız kalır. Kişiselleştirme kapalıdır.
