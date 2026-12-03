@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { ApiClientError } from "@mentor/api-client";
@@ -67,9 +67,13 @@ export function StreakRescueSheet({
 
   // A rewarded ad paid Coin: the shown offer catches up, so the sheet turns into the buy sheet.
   // A failed refresh keeps the old offer and asks to try again: the Coin may already be there.
+  const refreshSeq = useRef(0);
   const refreshOffer = () => {
+    const seq = ++refreshSeq.current;
     setRefreshFailed(false);
     void fetchStreakRescue().then((fresh) => {
+      // Only the newest refresh may write: a slow older failure must not bring the warning back.
+      if (seq !== refreshSeq.current) return;
       if (!fresh) return setRefreshFailed(true);
       setShown((now) => (now && fresh.eligible && fresh.date === now.date ? fresh : now));
     });
