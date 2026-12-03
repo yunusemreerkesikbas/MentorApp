@@ -7,7 +7,7 @@ export const adsTr = {
   quest_study_cta: "Oturuma başla",
   quest_done: "Bugünkü reklam hakların bitti, yarın yenileri gelir!",
   watching: "Coin geliyor…",
-  pending: "Coin doğrulanıyor, birkaç dakika içinde hesabına geçer.",
+  pending: "Son reklamın kontrol ediliyor. Sayılırsa Coin birkaç dakika içinde hesabına geçer.",
   rewarded_toast: "{coin} Coin hesabına geçti!",
   not_completed: "Reklam tamamlanmadı, Coin eklenmedi.",
   not_ready: "Reklam şu an hazır değil, biraz sonra tekrar dene.",

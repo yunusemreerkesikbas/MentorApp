@@ -86,7 +86,7 @@ These decisions **override** three recorded lines; update them when this ships:
 | Cost/revenue tuning | One setting (Coin per ad) | Ratio per feature | Riskiest: unbounded AI for 24 h |
 | Premium value | Premium stays "no waiting, no ads" | Similar | Eaten the most |
 
-A won: every unlock already runs on Coin, ad Coin sits inside the Coin cap, and one setting tunes it.
+A won: every unlock already runs on Coin, ad Coin has its own daily limit (outside the global Coin cap, decision 8), and one setting tunes it.
 AI cost is bounded by the per-feature allowances (1 plan per 24 h, 5 chat messages per day, 2 recaps per
 30 days), not by the Coin cap, so a large balance cannot burst AI spend.
 
@@ -170,7 +170,7 @@ plain for Coin amounts, balances and errors).
 ```
 Görevler row / shortfall button → "Reklam izle"
   GET  /v1/ads/reward-offers/dashboard.rewarded.coin      (eligible? reason, rewardCoin, dailyRemaining, verification)
-  POST /v1/ads/reward-sessions {placementId, platform}    (Idempotency-Key; reserves 25 Coin under the global cap)
+  POST /v1/ads/reward-sessions {placementId, platform}    (Idempotency-Key; reserves 25 Coin, exempt from the global cap)
   App loads RewardedAd with serverSideVerificationOptions { userId, customData: sessionId }
   Student watches → SDK EARNED_REWARD (client only, never trusted)
   Google → GET /v1/ads/admob/ssv?...&signature=...&key_id=...
@@ -351,7 +351,7 @@ loosen the proof.
 
 | Step | What |
 |---|---|
-| 0 · Spike | `react-native-google-mobile-ads` builds on Expo SDK 58 / RN 0.88 (New Architecture), shows a test rewarded and a test banner on Android emulator and iPhone dev build, and exposes SSV options and an age-treatment/rating setter. Plugin errors have been reported on other Expo versions. Stop and report if it does not build. **Spike result (2026-12-03):** `react-native-google-mobile-ads` 17.4.0 builds and runs on Expo SDK 58 / RN 0.88 (New Architecture), Android emulator: test banner renders, test rewarded logs LOADED, EARNED_REWARD, CLOSED; iOS not run (Task 10 device QA). Config plugin options used: `androidAppId`, `iosAppId`, `skAdNetworkItems` (also available: `userTrackingUsageDescription`, `androidSdk`, `delayAppMeasurementInit`, `optimizeInitialization`, `optimizeAdLoading`; we pass no ATT string). `setRequestConfiguration` has the age-treatment field `ageRestrictedTreatment: AgeRestrictedTreatment.CHILD | TEEN | UNSPECIFIED` (so no deprecated `tagForChildDirectedTreatment` / `tagForUnderAgeOfConsent` needed) plus `maxAdContentRating: MaxAdContentRating.G | PG | T | MA`. SSV shape: per request, `RewardedAd.createForAdRequest(unitId, { serverSideVerificationOptions: { userId?: string, customData?: string } })`. Build route: `npx expo run:android` fails on this worktree path (Windows MAX_PATH in CMake/Ninja, plus Java needs a short TEMP, e.g. `TEMP=C:\jt`); `subst` did not help (paths resolve to the real location); what worked was a copy at `C:\m` with `nodeLinker: hoisted` and `externalNativeBuild.cmake.buildStagingDirectory "C:/b"` in the generated app/build.gradle. |
+| 0 · Spike | `react-native-google-mobile-ads` builds on Expo SDK 58 / RN 0.88 (New Architecture), shows a test rewarded and a test banner on Android emulator and iPhone dev build, and exposes SSV options and an age-treatment/rating setter. Plugin errors have been reported on other Expo versions. Stop and report if it does not build. **Spike result (2026-12-03):** `react-native-google-mobile-ads` 17.4.0 builds and runs on Expo SDK 58 / RN 0.88 (New Architecture), Android emulator: test banner renders, test rewarded logs LOADED, EARNED_REWARD, CLOSED; iOS not run (Task 10 device QA). Config plugin options used: `androidAppId`, `iosAppId`, `skAdNetworkItems` (also available: `userTrackingUsageDescription`, `androidSdk`, `delayAppMeasurementInit`, `optimizeInitialization`, `optimizeAdLoading`; we pass no ATT string). `setRequestConfiguration` has the age-treatment field `ageRestrictedTreatment: AgeRestrictedTreatment.CHILD \| TEEN \| UNSPECIFIED` (so no deprecated `tagForChildDirectedTreatment` / `tagForUnderAgeOfConsent` needed) plus `maxAdContentRating: MaxAdContentRating.G \| PG \| T \| MA`. SSV shape: per request, `RewardedAd.createForAdRequest(unitId, { serverSideVerificationOptions: { userId?: string, customData?: string } })`. Build route: `npx expo run:android` fails on this worktree path (Windows MAX_PATH in CMake/Ninja, plus Java needs a short TEMP, e.g. `TEMP=C:\jt`); `subst` did not help (paths resolve to the real location); what worked was a copy at `C:\m` with `nodeLinker: hoisted` and `externalNativeBuild.cmake.buildStagingDirectory "C:/b"` in the generated app/build.gradle. |
 | 1 · First store release | Ships without ads (decision 3). Nothing here blocks it. |
 | 2 · API | Everything in §2, deployed with ads flags still off. |
 | 3 · Owner checklist | §5. |

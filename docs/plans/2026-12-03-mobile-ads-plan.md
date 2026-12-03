@@ -47,7 +47,8 @@ first store release (decision 3).
 ## Review Focus
 
 1. **Raw query encoding in the SSV callback** (`reward_item=Coin%20%C3%B6d%C3%BCl`, any order): the signed
-   message is the raw query text before `&signature=`, never a re-serialized `URLSearchParams` — pinned in
+   message is the query text before `&signature=`, percent-decoded once (Google's Tink verifier), never a
+   re-serialized `URLSearchParams` — pinned in
    Task 5 (`parses the signed message from the raw query`) and Task 6 e2e (raw URL with encoded values).
 2. **A callback for a session that is no longer open** (closed by the client, expired, or rewarded with a
    different `transaction_id`): refused, no ledger row, reservation stays released — Task 6 e2e
@@ -294,8 +295,8 @@ export function verifyAdmobSignature(message: string, signature: string, publicK
   publicKeyPem(keyId: string): Promise<string | null>;
 }
 ```
-- `parseAdmobSsv`: `message = rawQuery.slice(0, rawQuery.indexOf("&signature="))`; values from
-  `new URLSearchParams(rawQuery)`; `null` when `&signature=` is absent or any of `signature`, `key_id`,
+- `parseAdmobSsv`: `message = decodeURIComponent(rawQuery.slice(0, rawQuery.indexOf("&signature=")))`;
+  data values only from that decoded message (duplicate keys refused), `signature`/`key_id` from the tail; `null` when `&signature=` is absent or any of `signature`, `key_id`,
   `ad_unit`, `custom_data`, `user_id`, `transaction_id` is empty.
 - `verifyAdmobSignature`: `crypto.verify("sha256", Buffer.from(message), publicKeyPem,
   Buffer.from(signature, "base64url"))` (DER ECDSA is Node's default); any throw → `false`.
@@ -307,7 +308,7 @@ export function verifyAdmobSignature(message: string, signature: string, publicK
   and signatures from `crypto.sign("sha256", Buffer.from(message), privateKey).toString("base64url")`:
   - `parses the signed message from the raw query` — raw
     `ad_network=5450213213286189855&ad_unit=1234567890&custom_data=<uuid>&reward_amount=25&reward_item=Coin%20%C3%B6d%C3%BCl&timestamp=1764763200000&transaction_id=tx-1&user_id=<uuid>&signature=<sig>&key_id=3335741209`
-    → `message` equals the raw text before `&signature=` byte for byte (still percent-encoded).
+    → `message` equals `decodeURIComponent` of the raw text before `&signature=` (Tink parity).
   - `accepts a valid signature`; `rejects a tampered message`; `rejects a signature from another key`;
     `returns false for a garbage signature without throwing`.
   - `returns null when signature, key_id or custom_data is missing`.
@@ -371,9 +372,9 @@ callback time (the student already watched); the env allow-list is the hard stop
   - `refuses callbacks for closed and expired sessions` — close then callback → 400, reservation
     `RELEASED`; session past `expires_at` then callback → 400, status `EXPIRED`, reservation `RELEASED`.
   - `complete endpoint refuses an SSV session`.
-  - `second create while one is open is ACTIVE_SESSION_EXISTS` — 409, one reservation.
+  - `second create while one is open is ACTIVE_SESSION_EXISTS` — 422 `ADS_NOT_ELIGIBLE`, one reservation.
   - `four rewarded per Istanbul day shared across platforms` — 2 ANDROID + 2 IOS settled → offer
-    `DAILY_LIMIT_REACHED`, 5th create 409.
+    `DAILY_LIMIT_REACHED`, 5th create 422 `ADS_NOT_ELIGIBLE`.
   - `tester skips rollout 0` — rollout 0, tester id listed → `ELIGIBLE`; another Free user →
     `ROLLOUT_EXCLUDED`.
   - `study gate` — `require_active_day` true: `STUDY_REQUIRED` before, `ELIGIBLE` after the user completes

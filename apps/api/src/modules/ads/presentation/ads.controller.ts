@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
-import { Throttle } from "@nestjs/throttler";
+import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import { ApiBearerAuth, ApiParam, ApiTags } from "@nestjs/swagger";
 import { ExamType } from "@mentor/types";
 import { CurrentUser, type RequestUser } from "../../../common/auth/current-user";
@@ -108,7 +108,8 @@ export class AdsController {
 
   /** Google's signed server-side verification callback. Authenticated by its signature, not a session. */
   @Public()
-  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  // Every callback comes from Google's few addresses, so a per-IP limit would refuse real rewards; the signature is the gate.
+  @SkipThrottle()
   @Get("admob/ssv")
   async admobSsv(@Req() req: Request) {
     const cut = req.originalUrl.indexOf("?");

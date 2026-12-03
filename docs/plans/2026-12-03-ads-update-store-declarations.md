@@ -8,8 +8,10 @@ Tasarım: [`2026-12-03-mobile-ads-design.md`](./2026-12-03-mobile-ads-design.md)
 
 ## 1. App Store Connect (güncelleme sürümü)
 
-- [ ] **App Privacy**: AdMob SDK'sı için "Identifiers" (Device ID) ve "Usage Data" (Product Interaction, Advertising Data)
-      toplanıyor işaretlenir; amaç **Third-Party Advertising**; **"Used to track you" = Hayır**.
+- [ ] **App Privacy**: AdMob SDK'sı için "Identifiers" (Device ID), "Usage Data" (Product Interaction, Advertising Data),
+      "Diagnostics" (Crash Data, Performance Data) ve "Location" (Coarse Location) toplanıyor işaretlenir; amaç
+      **Third-Party Advertising** (Diagnostics için ayrıca Analytics); **"Used to track you" = Hayır**. Göndermeden
+      önce Google'ın güncel iOS veri beyanı kılavuzuyla karşılaştır.
 - [ ] **ATT istemi yok.** Reklamlar kişiselleştirilmez (non-personalized) ve uygulama kullanıcıyı takip etmez;
       `NSUserTrackingUsageDescription` eklenmedi, `userTrackingUsageDescription` plugin seçeneği verilmedi.
 - [ ] SKAdNetwork kimlikleri `app.config.ts` içinde (`skAdNetworkItems`); ek işlem gerekmez.

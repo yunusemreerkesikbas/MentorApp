@@ -60,17 +60,22 @@ export function useRewardedAd(opts?: { onRewarded?: () => void }) {
     let finished = false;
     const unsubscribers: Array<() => void> = [];
     let endFlow: (() => void) | null = null;
+    let ad: RewardedAd | null = null;
     const finish = () => {
       if (finished) return;
       finished = true;
       for (const unsubscribe of unsubscribers) unsubscribe();
       unsubscribers.length = 0;
+      // Frees the SDK's native subscription; never reached while the ad is still on screen.
+      ad?.destroy();
       cancelRef.current = null;
       watching = false;
       setBusy(false);
     };
     cancelRef.current = () => {
-      // Leaving before the ad was shown: release the session. Once shown, the SSV callback or expiry settles it.
+      // Once the ad may be on screen it can still earn: the flow runs on to CLOSED, which completes or polls.
+      if (shown) return;
+      // Leaving before the ad was shown: release the session.
       if (!finished && session && closeOnUnmount({ hasSession: true, earned, shown })) {
         void closeRewardSession(session.id).catch(() => undefined);
       }
@@ -114,10 +119,11 @@ export function useRewardedAd(opts?: { onRewarded?: () => void }) {
       }
       if (finished) return;
 
-      const ad = RewardedAd.createForAdRequest(unitId, {
+      const rewardedAd = RewardedAd.createForAdRequest(unitId, {
         requestNonPersonalizedAdsOnly: true,
         serverSideVerificationOptions: { userId: user.id, customData: opened.id },
       });
+      ad = rewardedAd;
 
       await new Promise<void>((resolve) => {
         const end = () => resolve();
@@ -145,25 +151,25 @@ export function useRewardedAd(opts?: { onRewarded?: () => void }) {
         };
 
         unsubscribers.push(
-          ad.addAdEventListener(RewardedAdEventType.LOADED, () => {
+          rewardedAd.addAdEventListener(RewardedAdEventType.LOADED, () => {
             // Set before show(): from here the ad may reach the screen and still earn, so an unmount must not close.
             shown = true;
-            void ad.show().catch(() => {
+            void rewardedAd.show().catch(() => {
               closeQuietly();
               toast.show(t("not_ready"));
               end();
             });
           }),
-          ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
+          rewardedAd.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
             earned = true;
           }),
-          ad.addAdEventListener(AdEventType.ERROR, () => {
+          rewardedAd.addAdEventListener(AdEventType.ERROR, () => {
             if (earned) return;
             closeQuietly();
             toast.show(t("not_ready"));
             end();
           }),
-          ad.addAdEventListener(AdEventType.CLOSED, () => {
+          rewardedAd.addAdEventListener(AdEventType.CLOSED, () => {
             const next = nextAfterClose(earned, current.verification);
             if (next === "close") {
               closeQuietly();
@@ -178,7 +184,7 @@ export function useRewardedAd(opts?: { onRewarded?: () => void }) {
             }
           }),
         );
-        ad.load();
+        rewardedAd.load();
       });
     } catch {
       toast.show(t("not_ready"));

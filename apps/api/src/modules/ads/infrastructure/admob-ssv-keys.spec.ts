@@ -37,6 +37,22 @@ describe("AdmobSsvKeys", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it("drops keys Google removed and never serves a key set older than 24 hours", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(okResponse([{ keyId: 1, pem: "PEM-1" }]));
+    vi.stubGlobal("fetch", fetchMock);
+    const keys = new AdmobSsvKeys();
+    expect(await keys.publicKeyPem("1")).toBe("PEM-1");
+
+    vi.advanceTimersByTime(61_000);
+    fetchMock.mockResolvedValue(okResponse([{ keyId: 2, pem: "PEM-2" }]));
+    expect(await keys.publicKeyPem("2")).toBe("PEM-2");
+    expect(await keys.publicKeyPem("1")).toBeNull();
+
+    vi.advanceTimersByTime(24 * 60 * 60_000);
+    fetchMock.mockRejectedValue(new Error("down"));
+    expect(await keys.publicKeyPem("2")).toBeNull();
+  });
+
   it("shares one fetch between parallel cold-start lookups", async () => {
     const fetchMock = vi.fn().mockImplementation(async () => {
       await Promise.resolve();

@@ -42,7 +42,12 @@ export function StreakRescueSheet({
     setShown(offer);
   }, [offer]);
 
-  const close = () => setShown(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+
+  const close = () => {
+    setShown(null);
+    setRefreshFailed(false);
+  };
 
   const rescue = async () => {
     if (busy) return;
@@ -61,10 +66,14 @@ export function StreakRescueSheet({
   };
 
   // A rewarded ad paid Coin: the shown offer catches up, so the sheet turns into the buy sheet.
-  const refreshOffer = () =>
-    void fetchStreakRescue()
-      .then((fresh) => setShown((now) => (now && fresh?.eligible && fresh.date === now.date ? fresh : now)))
-      .catch(() => undefined);
+  // A failed refresh keeps the old offer and asks to try again: the Coin may already be there.
+  const refreshOffer = () => {
+    setRefreshFailed(false);
+    void fetchStreakRescue().then((fresh) => {
+      if (!fresh) return setRefreshFailed(true);
+      setShown((now) => (now && fresh.eligible && fresh.date === now.date ? fresh : now));
+    });
+  };
 
   const short = shown !== null && !shown.canAfford;
 
@@ -82,6 +91,16 @@ export function StreakRescueSheet({
               : t("rescue_body", { cost: shown.cost })}
           </AppText>
           {short ? <WatchAdButton balance={shown.coinConfirmed} price={shown.cost} onRewarded={refreshOffer} /> : null}
+          {short && refreshFailed ? (
+            <View accessibilityRole="alert" style={styles.refreshFailed}>
+              <AppText style={[styles.message, { color: palette.secondary }]}>{t("rescue_refresh_failed")}</AppText>
+              <Pressable accessibilityRole="button" onPress={refreshOffer} style={styles.later}>
+                <AppText numberOfLines={1} style={[styles.laterLabel, { color: palette.secondary }]}>
+                  {t("rescue_refresh_retry")}
+                </AppText>
+              </Pressable>
+            </View>
+          ) : null}
           <View style={styles.actions}>
             <LedgeButton
               accessibilityLabel={short ? t("rescue_short_cta") : t("rescue_cta")}
@@ -133,6 +152,9 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: "500",
     textAlign: "center",
+  },
+  refreshFailed: {
+    alignItems: "center",
   },
   actions: {
     alignSelf: "stretch",

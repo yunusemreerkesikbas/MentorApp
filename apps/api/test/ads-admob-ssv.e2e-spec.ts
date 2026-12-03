@@ -41,6 +41,7 @@ describe("AdMob SSV (e2e)", () => {
   let pool: Pool;
   let adminId = "";
   let previousRows: StoredConfigOverride[] = [];
+  let backedUp = false;
   const users: string[] = [];
 
   const serviceQuery = async (sql: string, params: unknown[] = []) => {
@@ -163,12 +164,13 @@ describe("AdMob SSV (e2e)", () => {
       "select key,value,updated_by,updated_at from config_overrides where key = any($1::text[])",
       [Object.keys(CONFIG_OVERRIDES)],
     )).rows as StoredConfigOverride[];
+    backedUp = true;
     const registry = app.get(ConfigRegistryService);
     for (const [key, value] of Object.entries(CONFIG_OVERRIDES)) await registry.set(adminId, key, value);
   }, 90_000);
 
   afterAll(async () => {
-    if (pool) {
+    if (pool && backedUp) {
       await serviceQuery("delete from config_overrides where key = any($1::text[])", [Object.keys(CONFIG_OVERRIDES)]);
       for (const row of previousRows) {
         await serviceQuery(

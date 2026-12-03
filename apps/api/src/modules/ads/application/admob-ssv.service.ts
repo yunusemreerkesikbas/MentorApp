@@ -63,13 +63,20 @@ export class AdmobSsvService {
         return "SESSION_EXPIRED";
       }
       // The amount is the reservation's, never the callback's reward_amount.
-      await this.economy.settleCoinGrantInServiceTx(userId, {
-        source: ADS_REWARD_SOURCE,
-        refId: sessionId,
-        reason: ADS_REWARD_REASON,
-        ledgerRefType: ADS_REWARD_SOURCE,
-        ledgerRefId: sessionId,
-      }, tx);
+      try {
+        await this.economy.settleCoinGrantInServiceTx(userId, {
+          source: ADS_REWARD_SOURCE,
+          refId: sessionId,
+          reason: ADS_REWARD_REASON,
+          ledgerRefType: ADS_REWARD_SOURCE,
+          ledgerRefId: sessionId,
+        }, tx);
+      } catch (error) {
+        // The reservation ran out between the check above and its own; it is already released in this tx.
+        if (!(error instanceof DomainError) || error.httpStatus !== HttpStatus.GONE) throw error;
+        await this.repo.setStatus(sessionId, "CREATED", "EXPIRED", tx, "SESSION_EXPIRED");
+        return "SESSION_EXPIRED";
+      }
       if (!(await this.repo.markRewarded(sessionId, transactionId, tx))) {
         throw new Error("Ad reward session changed during settlement");
       }

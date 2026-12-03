@@ -6,7 +6,7 @@ export const adsEn = {
   quest_study_cta: "Start a session",
   quest_done: "That's today's ads, more tomorrow!",
   watching: "Coin on the way…",
-  pending: "Verifying your Coin, it lands in a few minutes.",
+  pending: "Checking your last ad. If it counts, the Coin lands in a few minutes.",
   rewarded_toast: "{coin} Coin added!",
   not_completed: "The ad didn't finish, no Coin this time.",
   not_ready: "No ad ready right now, try again soon.",

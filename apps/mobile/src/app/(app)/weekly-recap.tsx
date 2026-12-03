@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -113,13 +113,23 @@ export default function WeeklyRecapScreen() {
   const shown = state.kind === "offer" ? state.offer : null;
   const shownExam = shown?.examId;
   const shownWeek = shown?.weekStart;
+  // Only the newest offer request may write: a slow older answer must not undo a fresher balance.
+  const offerSeq = useRef(0);
+  // A rewarded ad paid Coin, the app came back, or the screen regained focus: re-read the offer.
+  // ponytail: a failed refetch keeps the shown offer; opening re-quotes on the server anyway.
+  const refreshShownOffer = useCallback(() => {
+    if (!shownExam || !shownWeek) return;
+    const seq = ++offerSeq.current;
+    void loadOffer(shownExam, shownWeek)
+      .then((offer) => {
+        if (seq === offerSeq.current) setState((now) => (now.kind === "offer" ? { kind: "offer", offer } : now));
+      })
+      .catch(() => undefined);
+  }, [shownExam, shownWeek, loadOffer]);
+
   useEffect(() => {
     if (!shownExam || !shownWeek || busy) return;
-    // ponytail: a failed background refetch keeps the shown offer; opening re-quotes on the server anyway.
-    const refresh = () =>
-      void loadOffer(shownExam, shownWeek)
-        .then((offer) => setState((now) => (now.kind === "offer" ? { kind: "offer", offer } : now)))
-        .catch(() => undefined);
+    const refresh = refreshShownOffer;
     const subscription = AppState.addEventListener("change", (next) => {
       if (next === "active") refresh();
     });
@@ -129,15 +139,7 @@ export default function WeeklyRecapScreen() {
       subscription.remove();
       unfocus();
     };
-  }, [shownExam, shownWeek, busy, loadOffer, navigation]);
-
-  // A rewarded ad paid Coin: re-read the offer so the price row stops saying "short".
-  const refreshShownOffer = useCallback(() => {
-    if (!shownExam || !shownWeek) return;
-    void loadOffer(shownExam, shownWeek)
-      .then((offer) => setState((now) => (now.kind === "offer" ? { kind: "offer", offer } : now)))
-      .catch(() => undefined);
-  }, [shownExam, shownWeek, loadOffer]);
+  }, [shownExam, shownWeek, busy, refreshShownOffer, navigation]);
 
   // The panel card turns into "watch again" once a READY story has loaded.
   const storyStart =
@@ -193,6 +195,7 @@ export default function WeeklyRecapScreen() {
       // The cached subscription may still say Premium, so the store is asked again first.
       const sold = apiErrorCode(cause) === "PAYMENT_PREMIUM_REQUIRED" && (await paywall.recheck("deep.analysis"));
       if (!sold) setError(message(cause));
+      offerSeq.current += 1;
       try {
         setState({ kind: "offer", offer: await loadOffer(offer.examId, offer.weekStart) });
       } catch (refreshError) {
@@ -209,6 +212,7 @@ export default function WeeklyRecapScreen() {
     setBusy(true);
     setError(null);
     setArmed(false);
+    offerSeq.current += 1;
     try {
       setState({
         kind: "offer",

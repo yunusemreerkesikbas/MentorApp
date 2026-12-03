@@ -291,6 +291,8 @@ export const trMessages = {
     rescue_short_body: "Dondurmak için {cost} Coin gerekir. Görevlerden Coin kazanabilirsin.",
     rescue_short_cta: "Görevlere bak",
     rescue_short_ok: "Tamam",
+    rescue_refresh_failed: "Coin bakiyen güncellenemedi.",
+    rescue_refresh_retry: "Tekrar dene",
     rescue_done_toast: "Gün donduruldu, serin yerinde.",
     path_note_label: "Puhu’dan bugün",
     premium_member: "Premium üye",

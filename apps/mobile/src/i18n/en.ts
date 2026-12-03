@@ -287,6 +287,8 @@ export const enMessages: TranslationCatalog = {
     rescue_short_body: "Freezing needs {cost} Coin. You can earn Coin from quests.",
     rescue_short_cta: "See quests",
     rescue_short_ok: "OK",
+    rescue_refresh_failed: "Couldn't update your Coin.",
+    rescue_refresh_retry: "Try again",
     rescue_done_toast: "Day frozen, your streak is kept.",
     path_note_label: "From Puhu today",
     premium_member: "Premium member",
