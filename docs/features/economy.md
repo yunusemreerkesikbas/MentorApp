@@ -22,6 +22,7 @@
 | Surface | Unit & Amount | Rule & Cap |
 |---|---|---|
 | **Daily Active Day** (`daily.active-day`) | `+10 Coin` (Free only) | `>=1` completed focus session or done plan task on the UTC day |
+| **Rewarded Ad** (`ad.reward.completed`, mobile via AdMob SSV) | `+25 Coin` x 4 per Istanbul day | Outside the rolling caps below (neither counted nor blocked by them); `ads.rewarded.web.daily_limit` is its ceiling. See ads.md |
 | **Weekly Chest** (`weekly.effort-allowance`) | `+100 Coin` (Free) / `+200 XP` (Premium) | 5 active days in an ISO week; opened via the 5-lamp Night Desk chest (`/v1/economy/weekly-chest`) |
 | **Onboarding Quests** | `+100 Coin` each | Complete profile (`onboarding.profile`) & verify email (`onboarding.verify-email`), once per account |
 | **Daily / Weekly / Milestone Rituals** | `+50` / `+200` / `+250 XP` | Powers the 12-level Night Journey (`Civciv` → `Efsane`, `TIER_THRESHOLDS` in `@mentor/core`) |

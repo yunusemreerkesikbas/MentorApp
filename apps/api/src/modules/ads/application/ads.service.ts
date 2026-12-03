@@ -13,6 +13,7 @@ import {
   type AdAnnouncementContext,
   type AdRewardCompletionView,
   type AdRewardOfferView,
+  type AdRewardSessionStatusView,
   type AdRewardSessionView,
 } from "@mentor/types";
 import { ConfigRegistryService } from "../../../common/config/config-registry.service";
@@ -422,6 +423,13 @@ export class AdsService {
     });
     const balance = await this.economy.getAdminBalance(userId);
     return { ...this.toSession(row), balance: balance.coinConfirmed };
+  }
+
+  async getRewardSession(id: string, userId: string): Promise<AdRewardSessionStatusView> {
+    const session = await this.repo.findOwned(id, userId);
+    if (!session) throw new DomainError(ErrorCode.ADS_SESSION_NOT_FOUND, HttpStatus.NOT_FOUND);
+    const balance = session.status === "REWARDED" ? (await this.economy.getAdminBalance(userId)).coinConfirmed : null;
+    return { ...this.toSession(session), balance };
   }
 
   async closeRewardSession(id: string, userId: string): Promise<AdRewardSessionView> {
