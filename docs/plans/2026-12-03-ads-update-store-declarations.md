@@ -58,7 +58,12 @@ toplandıktan sonra yeniden değerlendirilir (design §4 adım 7).
 
 ## 6. Ortam değişkenleri (değerler yalnız EAS/Render'da, repoda asla)
 
-EAS `production` ve `development-store` profilleri (`apps/mobile/app.config.ts`, `src/lib/ad-units.ts`):
+EAS `production` ve `development-store` profilleri (`apps/mobile/app.config.ts`, `src/lib/ad-units.ts`).
+`development-store`, `development` profilini genişletir (`apps/mobile/eas.json`) ve EAS **development** ortamını okur:
+`ADMOB_APP_ID_IOS/ANDROID` ile `EXPO_PUBLIC_ADMOB_*` değerleri orada da tanımlı olmalı; yoksa her development-store
+build'i hata verir (bu profildeki IAP testi de bozulur). Tester build'inin `EXPO_PUBLIC_API_URL` değeri
+`https://api.puhukoc.com` olmalı; yoksa gerçek callback hiçbir oturumu kapatamaz.
+
 
 | Ad | Ne |
 |---|---|
@@ -78,14 +83,21 @@ virgülle ayrılmış. Boş liste her SSV çağrısını reddeder; production'da
 ## 7. Yayına alma ayarları (Admin `/config`, design §4 adım 5–6)
 
 - [ ] API deploy edildi, reklam bayrakları kapalı. Güncelleme mağazada canlı.
+- [ ] **Genel anahtarlar:** `ads.enabled` (kapalıyken teklif `GLOBAL_DISABLED` döner, hiçbir reklam çıkmaz) ve
+      `economy.enabled` (Coin ödülü için) açık olmalı.
 - [ ] **Tester turu (rollout 0):** `ADMOB_REWARDED_AD_UNIT_IDS` ve `ads.rewarded.tester_user_ids` ayarla; rewarded
-      bayraklarını aç. `development-store` build'inde kayıtlı test cihazıyla gerçek SSV çağrısı Coin'i yazmalı.
+      bayraklarını (`ads.rewarded.enabled`, `ads.placement.dashboard_rewarded_coin.enabled`) aç. `development-store` build'inde kayıtlı test cihazıyla gerçek SSV çağrısı Coin'i yazmalı.
       API istek günlüğünde uygulama trafiğinde `cf-ipcountry` görünmeli (yoksa mobil banner'lar
       `REGION_NOT_ENABLED` olur; rewarded ülkeyi istemez).
 - [ ] AdMob uygulamayı onayladıktan ve tester turu geçtikten sonra: `ads.rewarded.enabled`,
       `ads.placement.dashboard_rewarded_coin.enabled`, rollout yüzdesi (örn. 10 → 100). `ads.rewarded.require_active_day`
       açık kalır.
-- [ ] Banner: `ads.display.enabled` ve yerleşim bayrakları; önce `knowledge.article.end`, sonra diğerleri
-      (`ads.display.allowed_countries` varsayılan `TR`).
+- [ ] Banner: `ads.display.enabled` ve yerleşim bayrakları (`ads.display.allowed_countries` varsayılan `TR`); önce
+      `ads.placement.knowledge_article_end.enabled`, sonra diğerleri:
+      - blog yazısı sonu: `ads.placement.knowledge_article_end.enabled`
+      - blog ana sayfası: `ads.placement.knowledge_index.enabled`
+      - topluluk sorusu: `ads.placement.community_question_end.enabled`
+      - oda duyurusu: `ads.placement.community_announcement_end.enabled`
+      - Keşfet: `ads.placement.community_overview.enabled` ve `ads.placement.community_overview.review_approved`
 - [ ] Production'da `ai.plan.coin_enabled` ve `economy.streak_rescue.enabled` değerleri `/config` üzerinden kontrol edilir
       ve açılır (bugünkü değerleri bilinmiyor); reklam Coin'i bu harcamalarda geçer.

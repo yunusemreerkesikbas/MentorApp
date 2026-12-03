@@ -252,18 +252,18 @@ Sources checked 2026-10-05: [OTP API](https://www.netgsm.com.tr/dokuman/#otp-sms
 ### AdMob (mobile rewarded, server-side verification)
 - Mobile rewarded ads run on AdMob, one app per platform (Android, iOS) with its own rewarded ad
   unit. The app ids and unit ids live in the mobile build config; the API only needs the unit ids.
-- `ADMOB_REWARDED_AD_UNIT_IDS`: comma-separated rewarded ad unit ids (digits after the slash in
-  `ca-app-pub-xxx/NNNN`), Android and iOS. A callback for any other unit is refused; empty refuses
+- `ADMOB_REWARDED_AD_UNIT_IDS`: comma-separated rewarded ad unit ids, Android and iOS. Either the digits
+  or the full `ca-app-pub-xxx/NNNN` form is accepted (reduced to the digits after the slash). A callback for any other unit is refused; empty refuses
   all, and the mobile offer then reports `CLIENT_EVENT` and stays closed in production.
 - SSV callback URL, set on each rewarded unit in AdMob: `https://api.puhukoc.com/v1/ads/admob/ssv`.
   Google signs it (keys at `gstatic.com/admob/reward/verifier-keys.json`, cached); the API verifies
   the signature, the unit and the session owner before any Coin moves.
 - Set the AdMob reward item name to plain ASCII `Coin` (amount is ignored; the API pays the 25 Coin
   reserved on the session).
-- Test devices: register the team's devices as AdMob test devices; test ads still call SSV with
-  the test unit only when its id is in `ADMOB_REWARDED_AD_UNIT_IDS`. Use `ads.rewarded.tester_user_ids`
-  to give testers access while the rollout percentage is 0.
-
+- Test devices: a registered AdMob test device on our real rewarded unit gets test creatives and a
+  real SSV callback carrying our `ad_unit`. Google's sample `TestIds` units never call our URL; never
+  add a test/sample unit to `ADMOB_REWARDED_AD_UNIT_IDS`. Use `ads.rewarded.tester_user_ids` to give
+  testers access while the rollout percentage is 0.
 ### Google Ad Manager (web v1)
 - Existing inventory setup/readiness: follow the [account, site, ads.txt and pilot runbook](../qa/2026-10-26-ads-launch-readiness.md).
   Existing admin `/config` embeds a SUPER_ADMIN read-only summary for all eight DISPLAY placements;
