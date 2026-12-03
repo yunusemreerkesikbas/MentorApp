@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import { useRewardedAd } from "../../lib/use-rewarded-ad.js";
@@ -13,26 +12,9 @@ import { AppText } from "../ui/text.js";
 export function RewardedQuestRow({ onStartSession }: { onStartSession: () => void }) {
   const t = useTranslations("ads");
   const { palette } = useThemeTokens();
-  // The app toast sits under the sheet's modal, so a paid ad also says so here, for a moment.
-  const [paid, setPaid] = useState<number | null>(null);
-  const reward = useRef(0);
-  const { row, busy, watch } = useRewardedAd({ onRewarded: () => setPaid(reward.current) });
-  if (row.kind === "ready") reward.current = row.rewardCoin;
-
-  useEffect(() => {
-    if (paid === null) return;
-    const timer = setTimeout(() => setPaid(null), 4000);
-    return () => clearTimeout(timer);
-  }, [paid]);
+  const { row, busy, watch } = useRewardedAd();
 
   if (row.kind === "hidden") return null;
-  const paidLine =
-    paid !== null ? (
-      <AppText accessibilityLiveRegion="polite" style={[styles.sub, { color: palette.success }]}>
-        {t("rewarded_toast", { coin: paid })}
-      </AppText>
-    ) : null;
-
   const tag = (
     <AppText style={[styles.tag, { color: palette.secondary, borderColor: palette.playLine }]}>{t("label")}</AppText>
   );
@@ -56,11 +38,9 @@ export function RewardedQuestRow({ onStartSession }: { onStartSession: () => voi
             </AppText>
             {tag}
           </View>
-          {paidLine ?? (
-            <AppText style={[styles.sub, { color: palette.secondary }]}>
-              {busy ? t("watching") : t("quest_remaining", { count: row.remaining })}
-            </AppText>
-          )}
+          <AppText style={[styles.sub, { color: palette.secondary }]}>
+            {busy ? t("watching") : t("quest_remaining", { count: row.remaining })}
+          </AppText>
           <AppText style={[styles.reward, { color: palette.secondary }]}>{t("quest_reward", { coin: row.rewardCoin })}</AppText>
         </View>
         <AltArrowRightIcon size={18} color={palette.secondary} />
@@ -77,7 +57,6 @@ export function RewardedQuestRow({ onStartSession }: { onStartSession: () => voi
           </AppText>
           {tag}
         </View>
-        {paidLine}
         <AppText style={[styles.sub, { color: palette.secondary }]}>
           {row.kind === "study" ? t("quest_study") : row.kind === "done" ? t("quest_done") : t("pending")}
         </AppText>
