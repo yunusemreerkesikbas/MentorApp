@@ -11,6 +11,7 @@ import { cardShadow } from "../../lib/layout.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { WatchAdButton } from "../ads/watch-ad-button.js";
 import { CoinsGlyph } from "../navigation/app-header.js";
 import { ProgressLine } from "../panel/primitives.js";
 import { Button } from "../ui/index.js";
@@ -32,6 +33,7 @@ export function RecapAccessCard({
   onOpen,
   onCancel,
   onRetry,
+  onRewarded,
 }: {
   offer: WeeklyRecapOfferDto;
   busy: boolean;
@@ -40,6 +42,8 @@ export function RecapAccessCard({
   onOpen: () => void;
   onCancel: () => void;
   onRetry: () => void;
+  /** A rewarded ad paid Coin: the host re-reads the offer. */
+  onRewarded: () => void;
 }) {
   const t = useTranslations("recap");
   const { locale } = useLocale();
@@ -157,6 +161,7 @@ export function RecapAccessCard({
                   {t("access_next_available", { date: formatRecapInstant(offer.nextAvailableAt, locale) })}
                 </UnlockCaption>
               ) : null}
+              {view.coin === "short" ? <WatchAdButton balance={balance} price={cost} onRewarded={onRewarded} /> : null}
               {view.lead === "coin" ? (
                 <Button label={t("access_coin", { cost })} loading={busy} onPress={onOpen} />
               ) : null}

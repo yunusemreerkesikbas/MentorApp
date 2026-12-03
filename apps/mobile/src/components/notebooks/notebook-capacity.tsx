@@ -9,6 +9,7 @@ import { premiumEn } from "../../i18n/premium-en.js";
 import { premiumTr } from "../../i18n/premium-tr.js";
 import { usePaywall } from "../premium/use-paywall.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
+import { WatchAdButton } from "../ads/watch-ad-button.js";
 import { FormSheet } from "../panel/primitives.js";
 import { AppText, Button, Skeleton } from "../ui/index.js";
 
@@ -35,7 +36,10 @@ export function NotebookCapacity({ count, limit, close }: { count: number; limit
       offer.canPurchase ? <Button label={t("buy", { cost: offer.cost })} loading={buy.isPending} onPress={() => {
         pending.current ??= { expectedCost: offer.cost, expectedPurchasedSlots: offer.purchasedSlots, idempotencyKey: newRequestId() };
         buy.mutate(pending.current);
-      }} /> : offer.status === "INSUFFICIENT_COIN" ? <AppText tone="secondary">{t("balance", { n: offer.coinConfirmed, cost: offer.cost })}</AppText> : null}
+      }} /> : offer.status === "INSUFFICIENT_COIN" ? <>
+        <AppText tone="secondary">{t("balance", { n: offer.coinConfirmed, cost: offer.cost })}</AppText>
+        <WatchAdButton balance={offer.coinConfirmed} price={offer.cost} onRewarded={() => void quote.refetch()} />
+      </> : null}
     {buy.isError && <AppText tone="danger">{buy.error.message || t("error")}</AppText>}
     {paywall.canSell && <>
       {!offer?.canPurchase && !quote.isPending && <AppText tone="secondary">{copy.notebookPremiumBody}</AppText>}

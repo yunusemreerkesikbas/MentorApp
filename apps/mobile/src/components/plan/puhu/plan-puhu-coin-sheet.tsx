@@ -9,6 +9,7 @@ import { premiumEn } from "../../../i18n/premium-en.js";
 import { premiumTr } from "../../../i18n/premium-tr.js";
 import { useLocale, useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
+import { WatchAdButton } from "../../ads/watch-ad-button.js";
 import { CoinsGlyph } from "../../navigation/app-header.js";
 import { FormSheet, ProgressLine } from "../../panel/primitives.js";
 import { Button } from "../../ui/index.js";
@@ -31,6 +32,7 @@ export function PlanPuhuCoinSheet({
   onCancel,
   onRetry,
   onSaved,
+  onRewarded,
   onClose,
   onDismiss,
 }: {
@@ -45,6 +47,8 @@ export function PlanPuhuCoinSheet({
   onCancel: () => void;
   onRetry: () => void;
   onSaved: () => void;
+  /** A rewarded ad paid Coin: the host re-reads the access offer. */
+  onRewarded: () => void;
   onClose: () => void;
   /** iOS: the sheet has finished closing (see `createDismissQueue`). */
   onDismiss?: () => void;
@@ -135,6 +139,7 @@ export function PlanPuhuCoinSheet({
                     />
                   )}
                   {caption ? <UnlockCaption>{caption}</UnlockCaption> : null}
+                  {view.coin === "short" ? <WatchAdButton balance={balance} price={cost} onRewarded={onRewarded} /> : null}
                   {view.lead === "coin" ? (
                     <Button label={t("coin", { cost })} loading={busy} onPress={onArm} />
                   ) : null}

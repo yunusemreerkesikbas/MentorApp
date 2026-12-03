@@ -4,6 +4,7 @@ import type { QuestProgressView } from "@mentor/types";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "../ui/text.js";
+import { RewardedQuestRow } from "../ads/rewarded-quest-row.js";
 import { BottomSheet, ProgressLine } from "./primitives.js";
 
 type Section = "quests_section_daily" | "quests_section_weekly" | "quests_section_milestone";
@@ -20,7 +21,7 @@ const DESTINATIONS: Partial<Record<NonNullable<QuestProgressView["action"]>, Que
 /**
  * Every quest in one sheet (the web's `EconomyQuestsCard` behind "Tüm görevler"), grouped the way
  * the web's tabs are. Subscription quests are left out with the other Premium calls, until the app
- * can sell Premium itself; the rewarded-ad offer is web-only.
+ * can sell Premium itself. The daily section ends with the rewarded-ad row (Coin for a short ad).
  */
 export function QuestsSheet({
   visible,
@@ -91,6 +92,14 @@ export function QuestsSheet({
               }}
             />
           ))}
+          {section.label === "quests_section_daily" ? (
+            <RewardedQuestRow
+              onStartSession={() => {
+                onClose();
+                onGo("study-session");
+              }}
+            />
+          ) : null}
         </View>
       ))}
     </BottomSheet>

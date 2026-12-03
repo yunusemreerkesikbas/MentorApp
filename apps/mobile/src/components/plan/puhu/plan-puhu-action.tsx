@@ -324,6 +324,7 @@ export const PlanPuhuAction = forwardRef<
         onConfirm={confirmSheet}
         onRetry={() => void open({ source: "PLAN" })}
         onSaved={openSaved}
+        onRewarded={() => void refreshOffer().catch(() => undefined)}
         onClose={() => setSheet(null)}
         onDismiss={dismiss.flush}
       />

@@ -4,10 +4,11 @@ import { Image } from "expo-image";
 import { ApiClientError } from "@mentor/api-client";
 import type { StreakRescueView } from "@mentor/types";
 import { art } from "../../lib/art.js";
-import { purchaseStreakRescue } from "../../lib/coaching-api.js";
+import { fetchStreakRescue, purchaseStreakRescue } from "../../lib/coaching-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { WatchAdButton } from "../ads/watch-ad-button.js";
 import { AppText } from "../ui/text.js";
 import { BottomSheet, LedgeButton } from "./primitives.js";
 
@@ -59,6 +60,12 @@ export function StreakRescueSheet({
     }
   };
 
+  // A rewarded ad paid Coin: the shown offer catches up, so the sheet turns into the buy sheet.
+  const refreshOffer = () =>
+    void fetchStreakRescue()
+      .then((fresh) => setShown((now) => (now && fresh?.eligible && fresh.date === now.date ? fresh : now)))
+      .catch(() => undefined);
+
   const short = shown !== null && !shown.canAfford;
 
   return (
@@ -74,6 +81,7 @@ export function StreakRescueSheet({
               ? t("rescue_short_body", { cost: shown.cost })
               : t("rescue_body", { cost: shown.cost })}
           </AppText>
+          {short ? <WatchAdButton balance={shown.coinConfirmed} price={shown.cost} onRewarded={refreshOffer} /> : null}
           <View style={styles.actions}>
             <LedgeButton
               accessibilityLabel={short ? t("rescue_short_cta") : t("rescue_cta")}

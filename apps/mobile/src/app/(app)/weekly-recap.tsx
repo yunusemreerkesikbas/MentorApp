@@ -131,6 +131,14 @@ export default function WeeklyRecapScreen() {
     };
   }, [shownExam, shownWeek, busy, loadOffer, navigation]);
 
+  // A rewarded ad paid Coin: re-read the offer so the price row stops saying "short".
+  const refreshShownOffer = useCallback(() => {
+    if (!shownExam || !shownWeek) return;
+    void loadOffer(shownExam, shownWeek)
+      .then((offer) => setState((now) => (now.kind === "offer" ? { kind: "offer", offer } : now)))
+      .catch(() => undefined);
+  }, [shownExam, shownWeek, loadOffer]);
+
   // The panel card turns into "watch again" once a READY story has loaded.
   const storyStart =
     state.kind === "story" && state.review.recap.status === "READY"
@@ -302,6 +310,7 @@ export default function WeeklyRecapScreen() {
           onOpen={() => void open()}
           onCancel={() => setArmed(false)}
           onRetry={() => void reload()}
+          onRewarded={refreshShownOffer}
         />
       )}
       {state.kind === "offer" && !recovering ? (
