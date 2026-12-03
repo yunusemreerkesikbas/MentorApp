@@ -195,11 +195,12 @@ export default function WeeklyRecapScreen() {
       // The cached subscription may still say Premium, so the store is asked again first.
       const sold = apiErrorCode(cause) === "PAYMENT_PREMIUM_REQUIRED" && (await paywall.recheck("deep.analysis"));
       if (!sold) setError(message(cause));
-      offerSeq.current += 1;
+      const seq = ++offerSeq.current;
       try {
-        setState({ kind: "offer", offer: await loadOffer(offer.examId, offer.weekStart) });
+        const fresh = await loadOffer(offer.examId, offer.weekStart);
+        if (seq === offerSeq.current) setState({ kind: "offer", offer: fresh });
       } catch (refreshError) {
-        setState({ kind: "error", message: message(refreshError) });
+        if (seq === offerSeq.current) setState({ kind: "error", message: message(refreshError) });
       }
     } finally {
       setBusy(false);
@@ -212,14 +213,12 @@ export default function WeeklyRecapScreen() {
     setBusy(true);
     setError(null);
     setArmed(false);
-    offerSeq.current += 1;
+    const seq = ++offerSeq.current;
     try {
-      setState({
-        kind: "offer",
-        offer: await loadOffer(state.offer.examId, state.offer.weekStart),
-      });
+      const fresh = await loadOffer(state.offer.examId, state.offer.weekStart);
+      if (seq === offerSeq.current) setState({ kind: "offer", offer: fresh });
     } catch (cause) {
-      setError(message(cause));
+      if (seq === offerSeq.current) setError(message(cause));
     } finally {
       setBusy(false);
     }

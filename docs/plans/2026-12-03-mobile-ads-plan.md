@@ -284,7 +284,7 @@ Rules for `placement()` (only these change; every other gate stays):
 **Interfaces:**
 ```ts
 export interface AdmobSsvCallback {
-  message: string;        // raw query text before "&signature="
+  message: string;        // query text before "&signature=", percent-decoded once (Tink parity)
   signature: string; keyId: string; adUnit: string;
   customData: string; userId: string; transactionId: string;
 }
