@@ -90,7 +90,7 @@ test("denemeler ders adlarıyla ve doğru/yanlış/boş parçalarıyla çizilir"
   await mockStudentApi(page);
   await page.goto(`/kocluk/${ALI_ID}`);
   const mocks = page.getByRole("region", { name: "Denemeler" });
-  await expect(mocks.getByText("74,5", { exact: true })).toBeVisible();
+  await expect(mocks.getByText("74,50", { exact: true })).toBeVisible();
   await expect(mocks.getByText("Matematik", { exact: true })).toBeVisible();
   await expect(mocks.getByText("matematik", { exact: true })).toHaveCount(0);
   await expect(mocks.getByText("19 D · 5 Y · 6 B")).toBeVisible();

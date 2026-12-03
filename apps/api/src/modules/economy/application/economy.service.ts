@@ -7,6 +7,7 @@ import { ErrorCode } from "../../../common/errors/error-code";
 import { ConfigRegistryService } from "../../../common/config/config-registry.service";
 import type { DatabaseTx } from "../../../database/drizzle";
 import { EconomyEventTopic, type EconomyXpChanged } from "../domain/economy.events";
+import { CAP_EXEMPT_COIN_SOURCES } from "../domain/economy.constants";
 import {
   LedgerRepository,
   type Balance,
@@ -188,26 +189,32 @@ export class EconomyService {
       throw new DomainError(ErrorCode.ECONOMY_LIMIT_EXCEEDED, HttpStatus.UNPROCESSABLE_ENTITY);
     }
 
-    const now = new Date();
-    const dayStart = new Date(now.getTime() - DAY_MS);
-    const weekStart = new Date(now.getTime() - 7 * DAY_MS);
-    // The caller-owned transaction has one pg client; keep its queries sequential.
-    const earnedDay = await this.repo.coinEarnedSince(userId, dayStart, tx);
-    const reservedDay = await this.repo.activeCoinReservationAmountSince(
-      userId,
-      dayStart,
-      now,
-      tx,
-    );
-    const earnedWeek = await this.repo.coinEarnedSince(userId, weekStart, tx);
-    const reservedWeek = await this.repo.activeCoinReservationAmountSince(
-      userId,
-      weekStart,
-      now,
-      tx,
-    );
-    if (earnedDay + reservedDay + amount > dailyCap || earnedWeek + reservedWeek + amount > weeklyCap) {
-      throw new DomainError(ErrorCode.ECONOMY_LIMIT_EXCEEDED, HttpStatus.UNPROCESSABLE_ENTITY);
+    // Sources with their own ceiling (ads) neither hit nor consume the rolling cap.
+    if (!CAP_EXEMPT_COIN_SOURCES.includes(opts.source)) {
+      const now = new Date();
+      const dayStart = new Date(now.getTime() - DAY_MS);
+      const weekStart = new Date(now.getTime() - 7 * DAY_MS);
+      // The caller-owned transaction has one pg client; keep its queries sequential.
+      const earnedDay = await this.repo.coinEarnedSince(userId, dayStart, tx);
+      const reservedDay = await this.repo.activeCoinReservationAmountSince(
+        userId,
+        dayStart,
+        now,
+        tx,
+      );
+      const earnedWeek = await this.repo.coinEarnedSince(userId, weekStart, tx);
+      const reservedWeek = await this.repo.activeCoinReservationAmountSince(
+        userId,
+        weekStart,
+        now,
+        tx,
+      );
+      if (
+        earnedDay + reservedDay + amount > dailyCap ||
+        earnedWeek + reservedWeek + amount > weeklyCap
+      ) {
+        throw new DomainError(ErrorCode.ECONOMY_LIMIT_EXCEEDED, HttpStatus.UNPROCESSABLE_ENTITY);
+      }
     }
 
     await this.repo.insertCoinReservation(

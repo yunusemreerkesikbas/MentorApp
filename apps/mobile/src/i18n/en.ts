@@ -1,3 +1,4 @@
+import { adsEn } from "./ads-en.ts";
 import { notebooksEn } from "./notebooks-en.ts";
 import { onboardingPlayEn } from "./onboarding-play-en.ts";
 import { puhuEn } from "./puhu-en.ts";
@@ -5,6 +6,7 @@ import { visionEn } from "./vision-en.ts";
 import type { TranslationCatalog } from "./tr.ts";
 
 export const enMessages: TranslationCatalog = {
+  ads: adsEn,
   notebooks: notebooksEn,
   play: onboardingPlayEn,
   puhu: puhuEn,
@@ -285,6 +287,8 @@ export const enMessages: TranslationCatalog = {
     rescue_short_body: "Freezing needs {cost} Coin. You can earn Coin from quests.",
     rescue_short_cta: "See quests",
     rescue_short_ok: "OK",
+    rescue_refresh_failed: "Couldn't update your Coin.",
+    rescue_refresh_retry: "Try again",
     rescue_done_toast: "Day frozen, your streak is kept.",
     path_note_label: "From Puhu today",
     premium_member: "Premium member",

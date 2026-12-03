@@ -25,6 +25,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { haptics } from "../../lib/haptics.js";
+import { ToastOutlet } from "../../providers/toast-provider.js";
 import {
   rubberbandOffset,
   sheetBackdropOpacity,
@@ -381,6 +382,7 @@ export function DraggableSheet({
         ) : (
           content
         )}
+        <ToastOutlet />
       </GestureHandlerRootView>
     </Modal>
   );

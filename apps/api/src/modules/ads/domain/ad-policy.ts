@@ -1,6 +1,12 @@
 import { ExamType } from "@mentor/types";
 
 export type AdFormat = "DISPLAY" | "REWARDED";
+export type AdClient = "WEB" | "MOBILE";
+
+export function adClientFromHeader(value: string | undefined): AdClient {
+  return value?.trim().toLowerCase() === "mobile" ? "MOBILE" : "WEB";
+}
+
 export type AdAudienceTreatment = "NONE" | "CHILD" | "TEEN";
 export type AdPolicyReason =
   | "GLOBAL_DISABLED"
@@ -22,6 +28,8 @@ export interface AdPolicyInput {
   isPremium: boolean;
   userId: string | null;
   rolloutPercent: number;
+  /** Allow-listed tester: skips only the rollout percentage, never any other gate. */
+  rolloutBypass?: boolean;
   displayAllowedCountries: readonly string[];
 }
 
@@ -118,6 +126,7 @@ export function evaluateAdPolicy(input: AdPolicyInput): AdPolicyDecision {
   }
   if (
     input.format === "REWARDED" &&
+    !input.rolloutBypass &&
     (!input.userId ||
       input.rolloutPercent <= 0 ||
       (input.rolloutPercent < 100 && rolloutBucket(input.userId) >= input.rolloutPercent))

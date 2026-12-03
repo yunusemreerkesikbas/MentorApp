@@ -39,9 +39,6 @@ const ToastContext = createContext<ToastContextValue | null>(null);
  * rewards (XP, the daily Coin) land here; the ones worth stopping for get a full scene instead.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const insets = useSafeAreaInsets();
-  const { palette } = useThemeTokens();
-  const reduced = useReducedMotion();
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,29 +52,49 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   return (
     <ToastContext.Provider value={value}>
-      {children}
-      {message ? (
-        <Animated.View
-          key={message}
-          entering={reduced ? TOAST_REDUCED_ENTER : TOAST_ENTER}
-          exiting={reduced ? TOAST_REDUCED_EXIT : TOAST_EXIT}
-          accessibilityLiveRegion="polite"
-          pointerEvents="none"
-          style={[
-            styles.toast,
-            cardShadow,
-            {
-              bottom: tabBarClearance(insets.bottom) - 4,
-              backgroundColor: palette.surface,
-              borderColor: palette.border,
-            },
-          ]}
-        >
-          <AppText style={styles.text}>{message}</AppText>
-        </Animated.View>
-      ) : null}
+      <ToastMessageContext.Provider value={message}>
+        {children}
+        <ToastStrip message={message} />
+      </ToastMessageContext.Provider>
     </ToastContext.Provider>
   );
+}
+
+const ToastMessageContext = createContext<string | null>(null);
+
+function ToastStrip({ message }: { message: string | null }) {
+  const insets = useSafeAreaInsets();
+  const { palette } = useThemeTokens();
+  const reduced = useReducedMotion();
+  if (!message) return null;
+  return (
+    <Animated.View
+      key={message}
+      entering={reduced ? TOAST_REDUCED_ENTER : TOAST_ENTER}
+      exiting={reduced ? TOAST_REDUCED_EXIT : TOAST_EXIT}
+      accessibilityLiveRegion="polite"
+      pointerEvents="none"
+      style={[
+        styles.toast,
+        cardShadow,
+        {
+          bottom: tabBarClearance(insets.bottom) - 4,
+          backgroundColor: palette.surface,
+          borderColor: palette.border,
+        },
+      ]}
+    >
+      <AppText style={styles.text}>{message}</AppText>
+    </Animated.View>
+  );
+}
+
+/**
+ * The same strip, drawn inside a Modal: a modal covers the root strip, so a sheet renders this to
+ * keep toasts visible on top of it. Draws nothing without a provider.
+ */
+export function ToastOutlet() {
+  return <ToastStrip message={useContext(ToastMessageContext)} />;
 }
 
 export function useToast(): ToastContextValue {

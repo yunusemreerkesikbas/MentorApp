@@ -324,6 +324,12 @@ export const PlanPuhuAction = forwardRef<
         onConfirm={confirmSheet}
         onRetry={() => void open({ source: "PLAN" })}
         onSaved={openSaved}
+        onRewarded={() =>
+          // The Coin may already be there: say the refresh failed; closing and reopening the sheet reads it again.
+          void refreshOffer().catch((error: unknown) =>
+            setSheet((current) => current && { ...current, error: errorText(error, unknownError) }),
+          )
+        }
         onClose={() => setSheet(null)}
         onDismiss={dismiss.flush}
       />

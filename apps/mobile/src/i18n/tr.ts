@@ -1,3 +1,4 @@
+import { adsTr } from "./ads-tr.ts";
 import { notebooksTr } from "./notebooks-tr.ts";
 import { onboardingPlayTr } from "./onboarding-play-tr.ts";
 import { puhuTr } from "./puhu-tr.ts";
@@ -9,6 +10,7 @@ import { visionTr } from "./vision-tr.ts";
  * - Naming: AI coach is "Puhu" ("yapay zekâ", never "AI"); human coach is "koç". No em dash (—).
  */
 export const trMessages = {
+  ads: adsTr,
   notebooks: notebooksTr,
   play: onboardingPlayTr,
   puhu: puhuTr,
@@ -289,6 +291,8 @@ export const trMessages = {
     rescue_short_body: "Dondurmak için {cost} Coin gerekir. Görevlerden Coin kazanabilirsin.",
     rescue_short_cta: "Görevlere bak",
     rescue_short_ok: "Tamam",
+    rescue_refresh_failed: "Coin bakiyen güncellenemedi.",
+    rescue_refresh_retry: "Tekrar dene",
     rescue_done_toast: "Gün donduruldu, serin yerinde.",
     path_note_label: "Puhu’dan bugün",
     premium_member: "Premium üye",

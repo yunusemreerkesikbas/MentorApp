@@ -122,4 +122,13 @@ describe("evaluateAdPolicy", () => {
       }),
     ).toEqual({ enabled: true, reason: null, audienceTreatment: "NONE" });
   });
+
+  it("rolloutBypass skips rollout 0 but not the rewarded flag, Premium or consent region", () => {
+    const base = { ...enabledRewarded, rolloutPercent: 0, rolloutBypass: true };
+    expect(evaluateAdPolicy(base).enabled).toBe(true);
+    expect(evaluateAdPolicy({ ...base, rolloutBypass: false }).reason).toBe("ROLLOUT_EXCLUDED");
+    expect(evaluateAdPolicy({ ...base, formatEnabled: false }).reason).toBe("FORMAT_DISABLED");
+    expect(evaluateAdPolicy({ ...base, isPremium: true }).reason).toBe("PREMIUM_AD_FREE");
+    expect(evaluateAdPolicy({ ...base, countryCode: "DE" }).reason).toBe("REGION_REQUIRES_CONSENT");
+  });
 });

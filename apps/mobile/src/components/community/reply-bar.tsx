@@ -17,9 +17,11 @@ import { CommunityAvatar } from "./community-avatar.js";
  * The inline composer of a post or comment detail: text, up to four photos, send. Photos upload
  * on send; any failure keeps the text and the photos for another try.
  */
-export function ReplyBar({ placeholder, submitLabel, onSubmit }: {
+export function ReplyBar({ placeholder, submitLabel, onSubmit, onEditingStart }: {
   placeholder: string;
   submitLabel: string;
+  /** Fired when the student starts writing (the screen stops advertising for the visit). */
+  onEditingStart?: () => void;
   onSubmit: (body: string, attachments: AttachmentInput[]) => Promise<void>;
 }) {
   const { user } = useAuth();
@@ -63,6 +65,7 @@ export function ReplyBar({ placeholder, submitLabel, onSubmit }: {
           placeholder={placeholder}
           placeholderTextColor={palette.muted}
           value={text}
+          onFocus={onEditingStart}
           onChangeText={setText}
           multiline
           maxLength={4000}

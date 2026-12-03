@@ -9,6 +9,7 @@ import {
   type InfoArticleSummaryDto,
   type Paginated,
 } from "@mentor/types";
+import { AdBanner } from "../ads/ad-banner.js";
 import { getCatalog } from "../../i18n/index.js";
 import { haptics } from "../../lib/haptics.js";
 import {
@@ -182,6 +183,15 @@ export function KnowledgeHub({
               onSelect={onOpenArticle}
             />
           ) : null}
+          <AdBanner
+            slot="knowledge_index"
+            context={{
+              placement: "knowledge.index",
+              family: selectedFamily,
+              category: activeCategory ?? undefined,
+              page,
+            }}
+          />
           {totalPages > 1 ? (
             <View accessibilityLabel={t("pagination_label")} style={styles.pagination}>
               {page > 1 ? (

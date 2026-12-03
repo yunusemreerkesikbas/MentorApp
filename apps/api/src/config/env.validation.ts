@@ -135,6 +135,7 @@ const envSchema = z.object({
   // Google Ad Manager — public inventory paths, never credentials.
   GAM_KNOWLEDGE_ARTICLE_END_AD_UNIT: googleAdUnitPathSchema.refine((value) => value.length > 0).optional(),
   GAM_DASHBOARD_REWARDED_COIN_AD_UNIT: googleAdUnitPathSchema.refine((value) => value.length > 0).optional(),
+  ADMOB_REWARDED_AD_UNIT_IDS: z.string().regex(/^(?:[^,\s]+(?:,[^,\s]+)*)?$/).optional(),
   ADS_LOCAL_TEST_ENABLED: z.enum(["false", "true"]).default("false"),
 });
 

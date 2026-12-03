@@ -178,6 +178,17 @@ export class AdRewardSessionRepository {
     return rows.length > 0;
   }
 
+  /** CREATED to REWARDED for a verified SSV callback; false when another writer already moved the row. */
+  async markRewarded(id: string, providerTransactionId: string, tx: DatabaseTx): Promise<boolean> {
+    const now = new Date();
+    const rows = await tx
+      .update(adRewardSessions)
+      .set({ status: "REWARDED", rewardedAt: now, providerTransactionId, updatedAt: now })
+      .where(and(eq(adRewardSessions.id, id), eq(adRewardSessions.status, "CREATED")))
+      .returning({ id: adRewardSessions.id });
+    return rows.length > 0;
+  }
+
   async stats() {
     return withServiceContext(this.db, async (tx) => {
       const rows = await tx

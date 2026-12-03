@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, Ellipse, RadialGradient, Rect, Stop } from "react-native-svg";
 import { Chart2Icon } from "@solar-icons/react-native/bold/chart-2";
 import { ChatRoundDotsIcon } from "@solar-icons/react-native/bold/chat-round-dots";
+import { CheckCircleIcon } from "@solar-icons/react-native/bold/check-circle";
 import { ClipboardCheckIcon } from "@solar-icons/react-native/bold/clipboard-check";
 import { NotebookIcon } from "@solar-icons/react-native/bold/notebook";
 import { StarsIcon } from "@solar-icons/react-native/bold/stars";
@@ -45,6 +46,7 @@ const ICONS: Record<PaywallBenefit, typeof Chart2Icon> = {
   analysis: Chart2Icon,
   plan: ClipboardCheckIcon,
   notebook: NotebookIcon,
+  adfree: CheckCircleIcon,
 };
 
 type T = (key: string, params?: Record<string, string | number>) => string;

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -15,6 +15,7 @@ import type { ForumCoachIntent, ZoneView } from "@mentor/types";
 import type { AttachmentInput } from "@mentor/validation";
 import { AltArrowLeftIcon } from "@solar-icons/react-native/linear/alt-arrow-left";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AdBanner } from "../../components/ads/ad-banner.js";
 import { CommunityReplyCard } from "../../components/community/community-reply-card.js";
 import { CommunityTextLink } from "../../components/community/community-surface.js";
 import { ReplyBar } from "../../components/community/reply-bar.js";
@@ -51,6 +52,9 @@ export default function CommunityThreadScreen() {
   const t = useTranslations("community");
 
   const threadId = typeof id === "string" ? id.trim() : "";
+  // The thread the student started writing on; another thread (same screen, new params) advertises again.
+  const [composingId, setComposingId] = useState<string | null>(null);
+  const composing = composingId === threadId;
   const isQuestion = kind === "question";
 
   const zonesQuery = useQuery({
@@ -215,7 +219,7 @@ export default function CommunityThreadScreen() {
               {isQuestion ? t("answers_title") : t("comments_title")}
             </AppText>
             <ReplyBar placeholder={isQuestion ? t("answer_placeholder") : t("comment_placeholder")}
-              submitLabel={t("post_comment_cta")} onSubmit={handleReply} />
+              submitLabel={t("post_comment_cta")} onSubmit={handleReply} onEditingStart={() => setComposingId(threadId)} />
 
             {isQuestion ? (
               answers.length === 0 ? (
@@ -251,6 +255,25 @@ export default function CommunityThreadScreen() {
                 />
               ))
             )}
+
+            {/* One banner at the end; once the student starts writing it stays gone for the visit. */}
+            <AdBanner
+              hidden={composing}
+              slot={isQuestion ? "question_end" : "announcement_end"}
+              context={
+                isQuestion
+                  ? {
+                      placement: "community.question.end",
+                      questionId: threadId,
+                      contentRevision: questionQuery.data?.pageContext?.adContentRevision ?? undefined,
+                    }
+                  : {
+                      placement: "community.announcement.end",
+                      threadId,
+                      contentRevision: threadQuery.data?.adContext?.contentRevision,
+                    }
+              }
+            />
           </>
         )}
       </ScrollView>
