@@ -48,3 +48,5 @@ Normal PRs do not launch Postgres or browser servers. The admin package currentl
 - **2026-11-12 - Release dependency audit:** Updated the flagged `brace-expansion`, `fast-uri`, and `image-size` transitive dependencies. The Metro 0.82.5 patch adapts image sizing to the updated buffer API. Run `pnpm audit --prod --audit-level high` and full release CI before deployment. Related files include `pnpm-workspace.yaml`, `pnpm-lock.yaml`, and `patches/metro@0.82.5.patch`.
 
 - **2026-11-22 - Release history scan false positives** — Recorded exact fingerprints for a duration translation key, identity documentation wording, and a mobile preferences storage key flagged in historical commits. Run the full release workflow as usual. Different commits and findings still go through the existing scan. Related files `.gitleaksignore`, `.github/workflows/ci.yml`.
+
+- **2026-12-03 — Mobile referral storage false positive.** The manual release scan excludes the exact historical fingerprint for the SecureStore item name in `apps/mobile/src/lib/pending-referral.ts`. Run full CI for the release ref as usual. Gitleaks continues to scan new findings. Related file `.gitleaksignore`.

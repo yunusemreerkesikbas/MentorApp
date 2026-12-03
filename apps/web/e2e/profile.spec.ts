@@ -69,7 +69,7 @@ test("hesap silme satırı açıklamayı paylaşılan onay dialogunda gösterir"
 }) => {
   const api = await mockProfileApi(page);
   const description =
-    "Hesabın ve verilerin kalıcı olarak silinir: Puhu sohbetlerin, notların, hedef panon ve yüklediğin fotoğraflar. Aktif aboneliğin varsa iptal edilir. Fatura kayıtları yasal saklama yükümlülüğü gereği korunur. Bu işlem geri alınamaz.";
+    "Hesabın, Puhu sohbetlerin, notların, hedef panon ve yüklediğin fotoğraflar kalıcı olarak silinir. Web aboneliğin varsa iptal edilir. App Store veya Google Play aboneliğin, ilgili mağazada iptal edene kadar yenilenmeye devam eder. Hesabını hemen silebilirsin. Fatura kayıtları yasal saklama yükümlülüğü gereği korunur.";
   await page.addInitScript(() =>
     window.localStorage.setItem("mentor.analytics-consent.v1", "rejected"),
   );
