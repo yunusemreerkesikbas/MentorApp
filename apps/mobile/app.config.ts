@@ -193,6 +193,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         androidAppId: admobIds.android,
         iosAppId: admobIds.ios,
         skAdNetworkItems: ADMOB_SKADNETWORK_IDS,
+        // App measurement waits for the first ensureMobileAds() call, after the audience treatment.
+        delayAppMeasurementInit: true,
       }],
     ],
     experiments: {

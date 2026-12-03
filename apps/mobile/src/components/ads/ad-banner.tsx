@@ -1,3 +1,4 @@
+import type { AdAudienceTreatment } from "@mentor/types";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -12,8 +13,10 @@ import { AppText } from "../ui/text.js";
 
 /**
  * One non-personalized banner for a placement. Nothing is requested while the context is not
- * ready or `hidden`; the label and the box only exist once the ad has loaded, and a failed load
- * collapses everything. The server decides eligibility (`enabled: false` for Premium and friends).
+ * ready or `hidden`. The ad is always in a visible 300x250 slot (never an impression on a hidden
+ * view); a failed load collapses everything. The server decides eligibility (`enabled: false`
+ * for Premium and friends) and the audience treatment, which must be applied to the SDK before
+ * the BannerAd mounts.
  */
 export function AdBanner({ context, slot, hidden }: { context: BannerContext; slot: AdSlot; hidden?: boolean }) {
   const t = useTranslations("ads");
@@ -21,7 +24,7 @@ export function AdBanner({ context, slot, hidden }: { context: BannerContext; sl
   const { user } = useAuth();
   const params = useMemo(() => bannerParams(context), [context]);
   const paramsKey = params ? JSON.stringify(params) : null;
-  const [sdkReady, setSdkReady] = useState(false);
+  const [readyTreatment, setReadyTreatment] = useState<AdAudienceTreatment | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -47,7 +50,7 @@ export function AdBanner({ context, slot, hidden }: { context: BannerContext; sl
     let cancelled = false;
     ensureMobileAds(treatment).then(
       () => {
-        if (!cancelled) setSdkReady(true);
+        if (!cancelled) setReadyTreatment(treatment);
       },
       () => {
         if (!cancelled) setFailed(true);
@@ -58,27 +61,36 @@ export function AdBanner({ context, slot, hidden }: { context: BannerContext; sl
     };
   }, [unit, treatment]);
 
-  if (!active || !unit || !sdkReady || failed) return null;
+  if (!active || !unit || !treatment || failed) return null;
   return (
-    <View style={loaded ? styles.box : styles.pending} accessibilityLabel={loaded ? t("label") : undefined}>
-      {loaded ? (
-        <AppText style={[styles.label, { color: palette.secondary, backgroundColor: palette.surfaceAlt }]}>{t("label")}</AppText>
-      ) : null}
-      <BannerAd
-        unitId={unit}
-        size={BannerAdSize.MEDIUM_RECTANGLE}
-        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
-        onAdLoaded={() => setLoaded(true)}
-        onAdFailedToLoad={() => setFailed(true)}
-      />
+    <View style={styles.box} accessibilityLabel={loaded ? t("label") : undefined}>
+      <View style={styles.labelLine}>
+        {loaded ? (
+          <AppText style={[styles.label, { color: palette.secondary, backgroundColor: palette.surfaceAlt }]}>{t("label")}</AppText>
+        ) : null}
+      </View>
+      <View style={styles.slot}>
+        {readyTreatment === treatment ? (
+          <BannerAd
+            key={paramsKey}
+            unitId={unit}
+            size={BannerAdSize.MEDIUM_RECTANGLE}
+            requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+            onAdLoaded={() => setLoaded(true)}
+            onAdFailedToLoad={() => setFailed(true)}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: { alignItems: "center", marginVertical: 8, gap: 4 },
-  // Mounted so the SDK can load, but takes no room (and shows nothing) until a fill arrives.
-  pending: { height: 0, overflow: "hidden", opacity: 0 },
+  // Reserved so the label appearing after the load does not move the content below.
+  labelLine: { height: 14, alignItems: "center", justifyContent: "center" },
+  // MEDIUM_RECTANGLE (300x250), visible while the ad loads.
+  slot: { width: 300, height: 250, alignItems: "center", justifyContent: "center" },
   label: {
     fontSize: 10,
     lineHeight: 14,
