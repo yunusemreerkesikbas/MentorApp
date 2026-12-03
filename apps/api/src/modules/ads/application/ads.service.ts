@@ -5,6 +5,8 @@ import { ConfigService } from "@nestjs/config";
 import {
   AdPlacementId,
   ExamType,
+  UserRole,
+  type AdClientPlatform,
   type AdEligibilityReason,
   type AdPlacementView,
   type AdQuestionContext,
@@ -19,10 +21,11 @@ import { ErrorCode } from "../../../common/errors/error-code";
 import type { Env } from "../../../config/env.validation";
 import { isLocalDisplayTestAllowed } from "../../../config/local-display-test";
 import { ContentService } from "../../content/application/content.service";
+import { DailyQuestSignalService } from "../../coaching/application/daily-quest-signal.service";
 import { EconomyService } from "../../economy/application/economy.service";
 import { UsersService } from "../../identity/application/users.service";
 import { EntitlementService } from "../../payments/application/entitlement.service";
-import { evaluateAdPolicy, istanbulDayStart } from "../domain/ad-policy";
+import { evaluateAdPolicy, istanbulDayStart, type AdClient } from "../domain/ad-policy";
 import { AD_PLACEMENTS, ADS_REWARD_REASON, ADS_REWARD_SOURCE, GOOGLE_DISPLAY_TEST_AD_UNIT, PUBLIC_DISPLAY_PLACEMENTS } from "../domain/ads.constants";
 import { isGoogleTestAdUnit, resolveAdUnit } from "../domain/ad-unit";
 import { AdRewardSessionRepository, type AdRewardSessionRow } from "../infrastructure/ad-reward-session.repository";
@@ -44,7 +47,14 @@ export class AdsService {
     private readonly questionReviews: AdsQuestionReviewService,
     private readonly hubPages: ForumHubPageService,
     private readonly announcementReviews: AdsAnnouncementReviewService,
+    private readonly signals: DailyQuestSignalService,
   ) {}
+
+  private admobRewardedIds(): string[] {
+    return (this.env.get("ADMOB_REWARDED_AD_UNIT_IDS", { infer: true }) ?? "")
+      .split(",")
+      .filter(Boolean);
+  }
 
   private isProductionEnv(): boolean {
     return (
@@ -70,8 +80,10 @@ export class AdsService {
       contentExamType?: ExamType | null;
       contextVerified?: boolean;
       countryCode: string | null;
+      client?: AdClient;
     },
   ): Promise<AdPlacementView> {
+    const mobile = context.client === "MOBILE";
     const placement = AD_PLACEMENTS[placementId];
     const localTest = placement.format === "DISPLAY" && isLocalDisplayTestAllowed({
       NODE_ENV: this.env.get("NODE_ENV", { infer: true }),
@@ -79,12 +91,13 @@ export class AdsService {
       APP_URL: this.env.get("APP_URL", { infer: true }),
       ADS_LOCAL_TEST_ENABLED: this.env.get("ADS_LOCAL_TEST_ENABLED", { infer: true }),
     });
-    const [globalEnabled, formatEnabled, placementEnabled, rolloutPercent, allowedCountries, entitlement] = await Promise.all([
+    const [globalEnabled, formatEnabled, placementEnabled, rolloutPercent, allowedCountries, testerIds, entitlement] = await Promise.all([
       this.config.get("ads.enabled"),
       this.config.get(placement.format === "DISPLAY" ? "ads.display.enabled" : "ads.rewarded.enabled"),
       this.config.get(placement.configKey),
       this.config.get("ads.rewarded.web.rollout_percent"),
       this.config.get("ads.display.allowed_countries"),
+      this.config.get("ads.rewarded.tester_user_ids"),
       context.userId
         ? this.entitlements.getEntitlement(context.userId, context.roles)
         : Promise.resolve({ isPremium: false }),
@@ -98,24 +111,34 @@ export class AdsService {
       countryCode: localTest && context.countryCode === null ? "TR" : context.countryCode,
       examType: context.examType,
       contentExamType: context.contentExamType,
-      isPremium: entitlement.isPremium,
+      // Coaches are ad-free; the reason stays PREMIUM_AD_FREE.
+      isPremium: entitlement.isPremium || Boolean(context.roles?.includes(UserRole.COACH)),
       userId: context.userId,
       rolloutPercent,
+      rolloutBypass: context.userId !== null && (testerIds ?? "").split(",").includes(context.userId),
       displayAllowedCountries: allowedCountries.split(",").filter(Boolean),
     });
-    const adUnitPath = localTest ? GOOGLE_DISPLAY_TEST_AD_UNIT : await this.adUnitPath(placementId);
     const isProd = this.isProductionEnv();
+    // Mobile ads are served by AdMob from app-side ids: no Ad Manager unit, no sample-unit block.
+    const mobileRewardedReady =
+      this.admobRewardedIds().length > 0 || !isProd;
+    const adUnitPath = mobile
+      ? null
+      : localTest ? GOOGLE_DISPLAY_TEST_AD_UNIT : await this.adUnitPath(placementId);
+    const configured = mobile
+      ? placement.format === "DISPLAY" || mobileRewardedReady
+      : Boolean(adUnitPath);
     const sampleBlocked =
-      placement.format === "DISPLAY" && isGoogleTestAdUnit(adUnitPath) && isProd;
+      !mobile && placement.format === "DISPLAY" && isGoogleTestAdUnit(adUnitPath) && isProd;
     const contextUnverified = placement.format === "DISPLAY" && context.contextVerified === false;
     // Google Ad Manager does not provide server-side verification for Rewarded Web. A browser
     // event is forgeable, so production must stay closed until the provider/format can prove it.
-    const serverVerificationUnavailable = placement.format === "REWARDED" && isProd;
+    const serverVerificationUnavailable = !mobile && placement.format === "REWARDED" && isProd;
     const reason: AdEligibilityReason = contextUnverified
       ? "CONTEXT_UNVERIFIED"
       : !decision.enabled
       ? decision.reason!
-      : !adUnitPath
+      : !configured
         ? "PROVIDER_NOT_CONFIGURED"
         : sampleBlocked
           ? "TEST_INVENTORY_NOT_ALLOWED"
@@ -130,9 +153,9 @@ export class AdsService {
         !serverVerificationUnavailable &&
         !sampleBlocked &&
         decision.enabled &&
-        Boolean(adUnitPath),
+        configured,
       reason,
-      provider: "GOOGLE_AD_MANAGER",
+      provider: mobile ? "ADMOB" : "GOOGLE_AD_MANAGER",
       adUnitPath: contextUnverified || sampleBlocked ? null : adUnitPath,
       audienceTreatment: decision.audienceTreatment,
       limitedAds: true,
@@ -171,6 +194,7 @@ export class AdsService {
     question?: AdQuestionContext,
     hubRevision?: string,
     announcement?: AdAnnouncementContext,
+    client: AdClient = "WEB",
   ) {
     const [profile, contentContext] = await Promise.all([
       this.users.getDiscoveryProfile(userId),
@@ -191,6 +215,7 @@ export class AdsService {
         ? Object.values(ExamType).includes(profile.examType as ExamType)
         : contentContext.verified && (placementId !== AdPlacementId.COMMUNITY_OVERVIEW || Object.values(ExamType).includes(profile.examType as ExamType)),
       countryCode,
+      client,
     });
   }
 
@@ -226,11 +251,14 @@ export class AdsService {
     userId: string,
     roles: string[],
     countryCode: string | null,
+    client: AdClient = "WEB",
   ): Promise<AdRewardOfferView> {
     if (placementId !== AdPlacementId.DASHBOARD_REWARDED_COIN) {
       throw new DomainError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND);
     }
-    const base = await this.getPlacement(placementId, userId, roles, null, countryCode);
+    const base = await this.getPlacement(
+      placementId, userId, roles, null, countryCode, undefined, undefined, undefined, undefined, client,
+    );
     await this.expireAbandonedSessions(userId);
     const [rewardCoin, dailyLimit, cooldownSeconds] = await Promise.all([
       this.config.get("ads.rewarded.web.reward_coin"),
@@ -250,6 +278,11 @@ export class AdsService {
     if (base.enabled && rewardedToday >= dailyLimit) reason = "DAILY_LIMIT_REACHED";
     else if (base.enabled && cooldownEndsAt && cooldownEndsAt > now) reason = "COOLDOWN_ACTIVE";
     else if (base.enabled && active) reason = "ACTIVE_SESSION_EXISTS";
+    else if (base.enabled && (await this.config.get("ads.rewarded.require_active_day"))) {
+      // Opens its own DB connection: only here, never inside the session transaction.
+      const today = await this.signals.getToday(userId);
+      if (!today.weeklyActiveDates.includes(today.date)) reason = "STUDY_REQUIRED";
+    }
     const eligible = base.enabled && reason === "ELIGIBLE";
     return {
       ...base,
@@ -259,7 +292,7 @@ export class AdsService {
       rewardCoin,
       dailyRemaining: Math.max(0, dailyLimit - rewardedToday),
       cooldownEndsAt: cooldownEndsAt?.toISOString() ?? null,
-      verification: "CLIENT_EVENT",
+      verification: client === "MOBILE" && this.admobRewardedIds().length > 0 ? "SSV" : "CLIENT_EVENT",
     };
   }
 
@@ -284,11 +317,14 @@ export class AdsService {
     user: { id: string; roles: string[]; orgId: string | null },
     countryCode: string | null,
     idempotencyKey?: string,
+    platform?: AdClientPlatform,
   ): Promise<AdRewardSessionView> {
     const requestKey = idempotencyKey ?? randomUUID();
     const existing = await this.repo.findByIdempotencyKey(user.id, requestKey);
     if (existing) return this.toSession(existing);
-    const offer = await this.getRewardOffer(placementId, user.id, user.roles, countryCode);
+    const offer = await this.getRewardOffer(
+      placementId, user.id, user.roles, countryCode, platform ? "MOBILE" : "WEB",
+    );
     if (!offer.eligible) {
       // A concurrent creation can commit between the first lookup and the offer check.
       const replay = await this.repo.findByIdempotencyKey(user.id, requestKey);
@@ -336,6 +372,9 @@ export class AdsService {
         userId: user.id,
         placementId,
         rewardCoin: offer.rewardCoin,
+        platform: platform ?? "WEB",
+        provider: platform ? "ADMOB" : "GOOGLE_AD_MANAGER",
+        proofType: offer.verification,
         idempotencyKey: requestKey,
         expiresAt,
       }, tx);
@@ -358,6 +397,10 @@ export class AdsService {
       await this.repo.acquireUserLock(userId, tx);
       const session = await this.repo.findOwned(id, userId, tx);
       if (!session) throw new DomainError(ErrorCode.ADS_SESSION_NOT_FOUND, HttpStatus.NOT_FOUND);
+      // AdMob sessions are settled only by Google's signed server callback.
+      if (session.proofType === "SSV") {
+        throw new DomainError(ErrorCode.ADS_NOT_ELIGIBLE, HttpStatus.CONFLICT);
+      }
       if (session.status === "REWARDED") return session;
       if (session.status !== "CREATED") {
         throw new DomainError(ErrorCode.ADS_NOT_ELIGIBLE, HttpStatus.CONFLICT);

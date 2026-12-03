@@ -5,6 +5,7 @@ import { ExamType } from "@mentor/types";
 import { CurrentUser, type RequestUser } from "../../../common/auth/current-user";
 import { Public } from "../../../common/auth/public.decorator";
 import { IdempotencyKey } from "../../../common/http/idempotency-key.decorator";
+import { adClientFromHeader } from "../domain/ad-policy";
 import { AdsService } from "../application/ads.service";
 import {
   AdPlacementParamsDto,
@@ -43,6 +44,7 @@ export class AdsController {
     @Query() query: AdPlacementQueryDto,
     @CurrentUser() user: RequestUser,
     @Headers("cf-ipcountry") countryCode?: string,
+    @Headers("x-client-platform") clientPlatform?: string,
   ) {
     return this.ads.getPlacement(
       params.placementId,
@@ -54,6 +56,7 @@ export class AdsController {
       query.questionId && query.contentRevision ? { questionId: query.questionId, contentRevision: query.contentRevision } : undefined,
       query.contentRevision,
       query.threadId && query.contentRevision ? { threadId: query.threadId, contentRevision: query.contentRevision } : undefined,
+      adClientFromHeader(clientPlatform),
     );
   }
 
@@ -64,8 +67,11 @@ export class AdsController {
     @Param() params: AdPlacementParamsDto,
     @CurrentUser() user: RequestUser,
     @Headers("cf-ipcountry") countryCode?: string,
+    @Headers("x-client-platform") clientPlatform?: string,
   ) {
-    return this.ads.getRewardOffer(params.placementId, user.id, user.roles, countryCode ?? null);
+    return this.ads.getRewardOffer(
+      params.placementId, user.id, user.roles, countryCode ?? null, adClientFromHeader(clientPlatform),
+    );
   }
 
   @ApiBearerAuth()
@@ -79,7 +85,7 @@ export class AdsController {
     @IdempotencyKey() idempotencyKey?: string,
     @Headers("cf-ipcountry") countryCode?: string,
   ) {
-    return this.ads.createRewardSession(dto.placementId, user, countryCode ?? null, idempotencyKey);
+    return this.ads.createRewardSession(dto.placementId, user, countryCode ?? null, idempotencyKey, dto.platform);
   }
 
   @ApiBearerAuth()

@@ -3,6 +3,7 @@ import { ForumModule } from "../forum/forum.module";
 import { AdsQuestionReviewService } from "./application/ads-question-review.service";
 import { AdsAnnouncementReviewService } from "./application/ads-announcement-review.service";
 import { AdQuestionReviewRepository } from "./infrastructure/ad-question-review.repository";
+import { CoachingModule } from "../coaching/coaching.module";
 import { ContentModule } from "../content/content.module";
 import { EconomyModule } from "../economy/economy.module";
 import { IdentityModule } from "../identity/identity.module";
@@ -17,7 +18,7 @@ import { AdsController } from "./presentation/ads.controller";
 import { AdsInternalController } from "./presentation/ads-internal.controller";
 
 @Module({
-  imports: [ContentModule, EconomyModule, IdentityModule, PaymentsModule, ForumModule],
+  imports: [CoachingModule, ContentModule, EconomyModule, IdentityModule, PaymentsModule, ForumModule],
   controllers: [AdsController, AdsInternalController],
   providers: [
     AdsReadinessService,
