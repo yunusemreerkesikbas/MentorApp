@@ -43,8 +43,11 @@ export function StreakRescueSheet({
   }, [offer]);
 
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const refreshSeq = useRef(0);
 
   const close = () => {
+    // A refresh still running for the closed offer must not warn on the next one.
+    refreshSeq.current += 1;
     setShown(null);
     setRefreshFailed(false);
   };
@@ -67,7 +70,6 @@ export function StreakRescueSheet({
 
   // A rewarded ad paid Coin: the shown offer catches up, so the sheet turns into the buy sheet.
   // A failed refresh keeps the old offer and asks to try again: the Coin may already be there.
-  const refreshSeq = useRef(0);
   const refreshOffer = () => {
     const seq = ++refreshSeq.current;
     setRefreshFailed(false);
