@@ -1,3 +1,4 @@
+import { adsTr } from "./ads-tr.ts";
 import { notebooksTr } from "./notebooks-tr.ts";
 import { onboardingPlayTr } from "./onboarding-play-tr.ts";
 import { puhuTr } from "./puhu-tr.ts";
@@ -9,6 +10,7 @@ import { visionTr } from "./vision-tr.ts";
  * - Naming: AI coach is "Puhu" ("yapay zekâ", never "AI"); human coach is "koç". No em dash (—).
  */
 export const trMessages = {
+  ads: adsTr,
   notebooks: notebooksTr,
   play: onboardingPlayTr,
   puhu: puhuTr,

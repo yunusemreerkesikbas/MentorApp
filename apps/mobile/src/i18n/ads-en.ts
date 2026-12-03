@@ -1,0 +1,17 @@
+export const adsEn = {
+  quest_title: "Watch a short ad",
+  quest_reward: "+{coin} Coin",
+  quest_remaining: "{count} left today",
+  quest_study: "Finish a session to unlock today's ads!",
+  quest_study_cta: "Start a session",
+  quest_done: "That's today's ads, more tomorrow!",
+  watching: "Coin on the way…",
+  pending: "Verifying your Coin, it lands in a few minutes.",
+  rewarded_toast: "{coin} Coin added!",
+  not_completed: "The ad didn't finish, no Coin this time.",
+  not_ready: "No ad ready right now, try again soon.",
+  limit: "No more ads today.",
+  watch_button: "Watch an ad · +{coin} Coin",
+  watch_button_hint: "{count} left today",
+  label: "Ad",
+} as const;
