@@ -29,6 +29,7 @@ import { EntitlementService } from "../../payments/application/entitlement.servi
 import { evaluateAdPolicy, istanbulDayStart, type AdClient } from "../domain/ad-policy";
 import { AD_PLACEMENTS, ADS_REWARD_REASON, ADS_REWARD_SOURCE, GOOGLE_DISPLAY_TEST_AD_UNIT, PUBLIC_DISPLAY_PLACEMENTS } from "../domain/ads.constants";
 import { isGoogleTestAdUnit, resolveAdUnit } from "../domain/ad-unit";
+import { parseAllowedRewardedUnits } from "../domain/admob-ssv";
 import { AdRewardSessionRepository, type AdRewardSessionRow } from "../infrastructure/ad-reward-session.repository";
 import { resolveBlogAdContext } from "./blog-ad-context";
 import { AdsQuestionReviewService } from "./ads-question-review.service";
@@ -52,9 +53,7 @@ export class AdsService {
   ) {}
 
   private admobRewardedIds(): string[] {
-    return (this.env.get("ADMOB_REWARDED_AD_UNIT_IDS", { infer: true }) ?? "")
-      .split(",")
-      .filter(Boolean);
+    return parseAllowedRewardedUnits(this.env.get("ADMOB_REWARDED_AD_UNIT_IDS", { infer: true }));
   }
 
   private isProductionEnv(): boolean {

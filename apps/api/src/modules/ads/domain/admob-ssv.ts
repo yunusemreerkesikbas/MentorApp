@@ -54,3 +54,14 @@ export function verifyAdmobSignature(message: string, signature: string, publicK
     return false;
   }
 }
+
+/**
+ * The rewarded-unit allow-list from env. Entries may be the full `ca-app-pub-…/digits` form or the
+ * digits alone; AdMob's callback `ad_unit` is the digits, so both are reduced to them.
+ */
+export function parseAllowedRewardedUnits(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(",")
+    .map((entry) => entry.trim().split("/").pop()?.trim() ?? "")
+    .filter(Boolean);
+}

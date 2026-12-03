@@ -1,6 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { parseAdmobSsv, verifyAdmobSignature } from "./admob-ssv";
+import { parseAdmobSsv, parseAllowedRewardedUnits, verifyAdmobSignature } from "./admob-ssv";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const CUSTOM = "22222222-2222-4222-8222-222222222222";
@@ -83,5 +83,18 @@ describe("verifyAdmobSignature", () => {
   it("returns false for a garbage signature without throwing", () => {
     expect(verifyAdmobSignature(message, "!!not-a-signature!!", publicPem)).toBe(false);
     expect(verifyAdmobSignature(message, signature, "not a pem")).toBe(false);
+  });
+});
+
+describe("parseAllowedRewardedUnits", () => {
+  it("keeps the digits of full and bare ids", () => {
+    expect(parseAllowedRewardedUnits("ca-app-pub-123~456/7890,1234")).toEqual(["7890", "1234"]);
+  });
+  it("trims and drops empties", () => {
+    expect(parseAllowedRewardedUnits(" 7890 , ,ca-app-pub-1/22,")).toEqual(["7890", "22"]);
+  });
+  it("is empty for an unset or blank list", () => {
+    expect(parseAllowedRewardedUnits("")).toEqual([]);
+    expect(parseAllowedRewardedUnits(undefined)).toEqual([]);
   });
 });
