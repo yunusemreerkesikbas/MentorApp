@@ -88,6 +88,8 @@ export function useRewardedAd(opts?: { onRewarded?: () => void }) {
         toast.show(t("not_ready"));
         return;
       }
+      // Unmounted during the offer fetch: nothing was created yet, so there is nothing to release.
+      if (finished) return;
 
       try {
         session = await createRewardSession(newRequestId());
@@ -96,7 +98,11 @@ export function useRewardedAd(opts?: { onRewarded?: () => void }) {
         void queryClient.invalidateQueries({ queryKey: OFFER_KEY });
         return;
       }
-      if (finished) return;
+      if (finished) {
+        // Unmounted while the session was being created: the ad was never shown, release the reservation.
+        void closeRewardSession(session.id).catch(() => undefined);
+        return;
+      }
       const opened = session;
 
       try {
