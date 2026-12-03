@@ -21,10 +21,11 @@ const view = (isPremium: boolean, freeEnabled = false) =>
 describe("paywall", () => {
   it("lifts the reached feature's row to the top", () => {
     assert.deepEqual(paywallRows("plan.ai"), {
-      rows: ["plan", "coach", "notebook", "analysis"],
+      rows: ["plan", "coach", "notebook", "analysis", "adfree"],
       highlighted: "plan",
     });
-    assert.deepEqual(paywallRows("mood.reflection").rows, ["daily", "coach", "notebook", "analysis", "plan"]);
+    assert.deepEqual(paywallRows("mood.reflection").rows, ["daily", "coach", "notebook", "analysis", "plan", "adfree"]);
+    assert.equal(paywallRows(undefined).rows.at(-1), "adfree");
   });
 
   it("keeps the default order and headline without a feature", () => {

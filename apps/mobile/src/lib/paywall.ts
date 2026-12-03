@@ -1,9 +1,9 @@
 import { isPremiumFeatureAvailable } from "@mentor/core";
 import type { NotebookLimitsDto, PremiumFeatureId, SubscriptionView } from "@mentor/types";
 
-/** The web's paywall rows (`premium-paywall-benefits.tsx`) minus "ad-free": the app shows no ads. */
-export type PaywallBenefit = "coach" | "daily" | "analysis" | "plan" | "notebook";
-const DEFAULT_ROWS: readonly PaywallBenefit[] = ["coach", "notebook", "analysis", "plan"];
+/** The web's paywall rows (`premium-paywall-benefits.tsx`); "adfree" is always last. */
+export type PaywallBenefit = "coach" | "daily" | "analysis" | "plan" | "notebook" | "adfree";
+const DEFAULT_ROWS: readonly PaywallBenefit[] = ["coach", "notebook", "analysis", "plan", "adfree"];
 
 const FEATURE_BENEFIT: Partial<Record<PremiumFeatureId, PaywallBenefit>> = {
   "coach.chat": "coach",

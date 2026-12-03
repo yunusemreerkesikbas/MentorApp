@@ -68,6 +68,7 @@ export const premiumEn: Record<keyof typeof premiumTr, string> = {
   benefit_analysis: "Deep weekly analytics, report card & progress comparison",
   benefit_plan: "Smart AI plan adaptation whenever your schedule slips",
   benefit_notebook: "Unlimited notebooks, pages & question photos",
+  benefit_adfree: "Ad-free, distraction-free study experience",
   subscribe: "Bring Puhu along",
   trialToday: "Pay ₺0 today, cancel anytime",
   planPremiumTitle: "Plan with Puhu every day, no Coin needed!",

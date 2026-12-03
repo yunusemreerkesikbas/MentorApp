@@ -68,6 +68,7 @@ export const premiumTr = {
   benefit_analysis: "Derin haftalık analiz, karne ve gelişim kıyaslaması",
   benefit_plan: "Planın kaydığında yapay zekâyla anında yeni rota",
   benefit_notebook: "Sınırsız ders defteri, sayfa ve soru fotoğrafı",
+  benefit_adfree: "Reklamsız, tamamen odaklanmış çalışma deneyimi",
   subscribe: "Puhu’yu yanına al",
   trialToday: "Bugün ₺0 ödersin, istediğin an iptal et",
   planPremiumTitle: "Coin beklemeden her gün Puhu’yla planla!",

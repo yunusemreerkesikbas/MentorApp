@@ -9,6 +9,7 @@ import type {
   InfoArticleSummaryDto,
 } from "@mentor/types";
 import { getCatalog } from "../../i18n/index.js";
+import { AdBanner } from "../ads/ad-banner.js";
 import { art } from "../../lib/art.js";
 import { formatDisplayDate } from "../../lib/display-date.js";
 import {
@@ -184,6 +185,8 @@ export function ArticleReader({
 
       {/* Official Calendar Card */}
       <ExamDayCard family={article.family as ExamType} calendar={calendar} />
+
+      <AdBanner slot="article_end" context={{ placement: "knowledge.article.end", contentSlug: article.slug }} />
 
       {/* Related Articles */}
       <RelatedPostsCard articles={related} onSelect={onSelectArticle} />
