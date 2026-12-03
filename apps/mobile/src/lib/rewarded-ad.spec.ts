@@ -4,6 +4,7 @@ import type { AdRewardOfferView } from "@mentor/types";
 import {
   REWARD_POLL,
   adAudienceConfig,
+  closeOnUnmount,
   nextAfterClose,
   rewardedErrorKey,
   rewardedRow,
@@ -62,5 +63,14 @@ describe("adAudienceConfig", () => {
   });
   it("polls every 2 s for 20 s", () => {
     assert.deepEqual(REWARD_POLL, { intervalMs: 2000, timeoutMs: 20_000 });
+  });
+});
+
+describe("closeOnUnmount", () => {
+  it("closes only a session that never reached the screen and was not earned", () => {
+    assert.equal(closeOnUnmount({ hasSession: true, earned: false, shown: false }), true);
+    assert.equal(closeOnUnmount({ hasSession: true, earned: false, shown: true }), false);
+    assert.equal(closeOnUnmount({ hasSession: true, earned: true, shown: true }), false);
+    assert.equal(closeOnUnmount({ hasSession: false, earned: false, shown: false }), false);
   });
 });

@@ -48,3 +48,8 @@ export function adAudienceConfig(t: AdAudienceTreatment): { maxAdContentRating: 
 }
 
 export const REWARD_POLL = { intervalMs: 2000, timeoutMs: 20_000 } as const;
+
+/** Leaving mid-flow: close only a session whose ad never reached the screen. A shown ad can still earn. */
+export function closeOnUnmount(s: { hasSession: boolean; earned: boolean; shown: boolean }): boolean {
+  return s.hasSession && !s.earned && !s.shown;
+}

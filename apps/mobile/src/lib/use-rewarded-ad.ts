@@ -14,7 +14,7 @@ import {
   fetchRewardSession,
 } from "./ads-api.js";
 import { adUnitId, ensureMobileAds } from "./mobile-ads.js";
-import { REWARD_POLL, nextAfterClose, rewardedErrorKey, rewardedRow } from "./rewarded-ad.js";
+import { REWARD_POLL, closeOnUnmount, nextAfterClose, rewardedErrorKey, rewardedRow } from "./rewarded-ad.js";
 import { newRequestId } from "./request-id.js";
 
 const OFFER_KEY = ["ads", "reward-offer"] as const;
@@ -56,6 +56,7 @@ export function useRewardedAd(opts?: { onRewarded?: () => void }) {
     setBusy(true);
     let session: AdRewardSessionView | null = null;
     let earned = false;
+    let shown = false;
     let finished = false;
     const unsubscribers: Array<() => void> = [];
     let endFlow: (() => void) | null = null;
@@ -69,8 +70,10 @@ export function useRewardedAd(opts?: { onRewarded?: () => void }) {
       setBusy(false);
     };
     cancelRef.current = () => {
-      // Leaving mid-ad before the reward: release the session. Never after EARNED_REWARD.
-      if (session && !earned && !finished) void closeRewardSession(session.id).catch(() => undefined);
+      // Leaving before the ad was shown: release the session. Once shown, the SSV callback or expiry settles it.
+      if (!finished && session && closeOnUnmount({ hasSession: true, earned, shown })) {
+        void closeRewardSession(session.id).catch(() => undefined);
+      }
       finish();
       endFlow?.();
     };
@@ -137,6 +140,8 @@ export function useRewardedAd(opts?: { onRewarded?: () => void }) {
 
         unsubscribers.push(
           ad.addAdEventListener(RewardedAdEventType.LOADED, () => {
+            // Set before show(): from here the ad may reach the screen and still earn, so an unmount must not close.
+            shown = true;
             void ad.show().catch(() => {
               closeQuietly();
               toast.show(t("not_ready"));
