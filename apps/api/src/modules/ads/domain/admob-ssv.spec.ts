@@ -1,0 +1,58 @@
+import { generateKeyPairSync, sign } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { parseAdmobSsv, verifyAdmobSignature } from "./admob-ssv";
+
+const USER = "11111111-1111-4111-8111-111111111111";
+const CUSTOM = "22222222-2222-4222-8222-222222222222";
+
+function keyPair() {
+  const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  return { privateKey, publicPem: publicKey.export({ type: "spki", format: "pem" }).toString() };
+}
+
+const message =
+  `ad_network=5450213213286189855&ad_unit=1234567890&custom_data=${CUSTOM}&reward_amount=25` +
+  `&reward_item=Coin%20%C3%B6d%C3%BCl&timestamp=1764763200000&transaction_id=tx-1&user_id=${USER}`;
+
+describe("parseAdmobSsv", () => {
+  it("parses the signed message from the raw query", () => {
+    const raw = `${message}&signature=abc_DEF-123&key_id=3335741209`;
+    const parsed = parseAdmobSsv(raw);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.message).toBe(message);
+    expect(parsed).toMatchObject({
+      signature: "abc_DEF-123",
+      keyId: "3335741209",
+      adUnit: "1234567890",
+      customData: CUSTOM,
+      userId: USER,
+      transactionId: "tx-1",
+    });
+  });
+
+  it("returns null when signature, key_id or custom_data is missing", () => {
+    expect(parseAdmobSsv(`${message}&key_id=1`)).toBeNull();
+    expect(parseAdmobSsv(`${message}&signature=abc`)).toBeNull();
+    expect(parseAdmobSsv(`${message.replace(`custom_data=${CUSTOM}&`, "")}&signature=abc&key_id=1`)).toBeNull();
+    expect(parseAdmobSsv(`${message}&signature=&key_id=1`)).toBeNull();
+  });
+});
+
+describe("verifyAdmobSignature", () => {
+  const { privateKey, publicPem } = keyPair();
+  const signature = sign("sha256", Buffer.from(message), privateKey).toString("base64url");
+
+  it("accepts a valid signature", () => {
+    expect(verifyAdmobSignature(message, signature, publicPem)).toBe(true);
+  });
+  it("rejects a tampered message", () => {
+    expect(verifyAdmobSignature(message.replace("reward_amount=25", "reward_amount=2500"), signature, publicPem)).toBe(false);
+  });
+  it("rejects a signature from another key", () => {
+    expect(verifyAdmobSignature(message, signature, keyPair().publicPem)).toBe(false);
+  });
+  it("returns false for a garbage signature without throwing", () => {
+    expect(verifyAdmobSignature(message, "!!not-a-signature!!", publicPem)).toBe(false);
+    expect(verifyAdmobSignature(message, signature, "not a pem")).toBe(false);
+  });
+});
