@@ -94,6 +94,11 @@
 
 ## 5. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-03 — Android Plan form input and accessibility.** In Plan, open **Add task** or **Edit
+  task** and use the numeric keyboard for **Study duration**. The fields are exposed to the native
+  accessibility hierarchy, and durations outside 5–200 minutes still show the existing validation.
+  The fix lives in the shared modal body in `apps/mobile/src/components/ui/draggable-sheet.tsx`.
+
 - **2026-12-01 — Bare onboarding icons (web + mobile).** Exam, motivation, career fallback and completion-summary icons now render without decorative pastel circles. Continue through student or coach onboarding as before; selected-card fills and checkmarks still indicate choices. Removed unused icon color variants from callers. Related files: both apps’ `components/onboarding-play/play-choice.tsx` and onboarding step components.
 
 - **2026-11-28 — Android notebook ink editing (QA-05).** Open a notebook page and select **Pen** or **Eraser**. A sweep erases every stroke it touches as one edit, including previously saved strokes. Use **Undo** and **Redo** before saving. Finish drawing to scroll the page again. History applies to ink edits in the current session, and a new edit clears the redo stack. See `notebook-page-editor.tsx`, `notebook-canvas.tsx`, and the shared `packages/core/src/notebook-ink.ts`.

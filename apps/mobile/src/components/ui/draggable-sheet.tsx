@@ -3,6 +3,7 @@ import {
   KeyboardAvoidingView,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
   type StyleProp,
@@ -11,7 +12,8 @@ import {
 import {
   GestureDetector,
   GestureHandlerRootView,
-  ScrollView as GHScrollView,
+  InterceptingGestureDetector,
+  useNativeGesture,
   usePanGesture,
 } from "react-native-gesture-handler";
 import Animated, {
@@ -270,6 +272,13 @@ export function DraggableSheet({
       }
     },
   });
+  const bodyScroll = useNativeGesture({
+    simultaneousWith: bodyPan,
+    disallowInterruption: false,
+    shouldCancelWhenOutside: false,
+    yieldsToContinuousGestures: true,
+    disableReanimated: true,
+  });
 
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: backdrop.get() * sheetBackdropOpacity(translateY.get(), heightSV.get()),
@@ -319,22 +328,22 @@ export function DraggableSheet({
 
       {scrollable ? (
         <GestureDetector gesture={bodyPan}>
-          <GHScrollView
-            style={styles.scrollBody}
-            contentContainerStyle={bodyContentStyle}
-            bounces={false}
-            overScrollMode="never"
-            keyboardShouldPersistTaps="handled"
-            simultaneousWith={bodyPan}
-            disallowInterruption={false}
-            yieldsToContinuousGestures
-            scrollEventThrottle={16}
-            onScroll={(event) => {
-              scrollY.set(event.nativeEvent.contentOffset.y);
-            }}
-          >
-            {children}
-          </GHScrollView>
+          {/* RNGH's scroll wrapper hides the sheet body behind a zero-height native responder on Android. */}
+          <InterceptingGestureDetector gesture={bodyScroll}>
+            <ScrollView
+              style={styles.scrollBody}
+              contentContainerStyle={bodyContentStyle}
+              bounces={false}
+              overScrollMode="never"
+              keyboardShouldPersistTaps="handled"
+              scrollEventThrottle={16}
+              onScroll={(event) => {
+                scrollY.set(event.nativeEvent.contentOffset.y);
+              }}
+            >
+              {children}
+            </ScrollView>
+          </InterceptingGestureDetector>
         </GestureDetector>
       ) : (
         children
