@@ -36,15 +36,21 @@ export class AdmobSsvService {
     private readonly env: ConfigService<Env, true>,
   ) {}
 
-  async settle(rawQuery: string): Promise<"SETTLED" | "ALREADY_SETTLED"> {
+  async settle(rawQuery: string): Promise<"SETTLED" | "ALREADY_SETTLED" | "IGNORED"> {
     const callback = parseAdmobSsv(rawQuery);
-    if (!callback || !UUID.test(callback.customData) || !UUID.test(callback.userId)) return this.refuse("MALFORMED");
+    if (!callback) return this.refuse("MALFORMED");
     const pem = await this.keys.publicKeyPem(callback.keyId);
     if (!pem) return this.refuse("UNKNOWN_KEY");
     if (!verifyAdmobSignature(callback.message, callback.signature, pem)) return this.refuse("BAD_SIGNATURE");
+    // Google signed it, but no session of ours can match: AdMob's "Verify URL" probe, which needs a 200
+    // before the URL can be saved. Nothing is granted, and a retry could not settle it either.
+    if (!UUID.test(callback.customData) || !UUID.test(callback.userId)) {
+      this.logger.log({ event: "ads.ssv.ignored_foreign" });
+      return "IGNORED";
+    }
     // Ads flags are not re-checked here (the student already watched); this allow-list is the hard stop.
     const allowed = parseAllowedRewardedUnits(this.env.get("ADMOB_REWARDED_AD_UNIT_IDS", { infer: true }));
-    if (!allowed.includes(callback.adUnit)) return this.refuse("UNIT_NOT_ALLOWED", `ad_unit=${callback.adUnit}`);
+    if (!allowed.includes(callback.adUnit)) return this.refuse("UNIT_NOT_ALLOWED");
 
     const { userId, customData: sessionId, transactionId } = callback;
     // The transaction returns its outcome and we throw after commit, so an expiry release survives.
@@ -87,8 +93,9 @@ export class AdmobSsvService {
   }
 
   /** One reason in the log; the response says only that the callback was rejected. */
-  private refuse(reason: AdmobSsvRefusal, detail?: string): never {
-    this.logger.warn(`AdMob SSV callback refused: ${reason}${detail ? ` (${detail})` : ""}`);
+  private refuse(reason: AdmobSsvRefusal): never {
+    // Logs keep only allow-listed fields, so the reason travels as the event name.
+    this.logger.warn({ event: `ads.ssv.refused.${reason.toLowerCase()}` });
     throw new DomainError(ErrorCode.ADS_SSV_REJECTED, HttpStatus.BAD_REQUEST);
   }
 }

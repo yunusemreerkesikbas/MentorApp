@@ -43,7 +43,8 @@ export function parseAdmobSsv(rawQuery: string): AdmobSsvCallback | null {
   const customData = fields.get("custom_data") ?? "";
   const userId = fields.get("user_id") ?? "";
   const transactionId = fields.get("transaction_id") ?? "";
-  if (!signature || !keyId || !adUnit || !customData || !userId || !transactionId) return null;
+  // user_id/custom_data stay optional here: AdMob's "Verify URL" probe is signed but carries neither.
+  if (!signature || !keyId || !adUnit || !transactionId) return null;
   return { message, signature, keyId, adUnit, customData, userId, transactionId };
 }
 

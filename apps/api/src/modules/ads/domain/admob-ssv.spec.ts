@@ -44,9 +44,9 @@ describe("parseAdmobSsv", () => {
     expect(parseAdmobSsv(`${message}&ad_unit=999&signature=abc&key_id=1`)).toBeNull();
   });
 
-  it("returns null when a field exists only after the signature", () => {
+  it("never reads a field that exists only after the signature", () => {
     const without = message.replace(`custom_data=${CUSTOM}&`, "");
-    expect(parseAdmobSsv(`${without}&signature=abc&key_id=1&custom_data=X`)).toBeNull();
+    expect(parseAdmobSsv(`${without}&signature=abc&key_id=1&custom_data=X`)?.customData).toBe("");
   });
 
   it("never lets a re-encoded ampersand swap a field", () => {
@@ -59,11 +59,18 @@ describe("parseAdmobSsv", () => {
     expect(parseAdmobSsv(`${message}&x=%E0%A4%A&signature=abc&key_id=1`)).toBeNull();
   });
 
-  it("returns null when signature, key_id or custom_data is missing", () => {
+  it("returns null when signature, key_id, ad_unit or transaction_id is missing", () => {
     expect(parseAdmobSsv(`${message}&key_id=1`)).toBeNull();
     expect(parseAdmobSsv(`${message}&signature=abc`)).toBeNull();
-    expect(parseAdmobSsv(`${message.replace(`custom_data=${CUSTOM}&`, "")}&signature=abc&key_id=1`)).toBeNull();
     expect(parseAdmobSsv(`${message}&signature=&key_id=1`)).toBeNull();
+    expect(parseAdmobSsv(`${message.replace("ad_unit=1234567890&", "")}&signature=abc&key_id=1`)).toBeNull();
+    expect(parseAdmobSsv(`${message.replace("transaction_id=tx-1&", "")}&signature=abc&key_id=1`)).toBeNull();
+  });
+
+  it("parses AdMob's Verify URL probe, which has no user_id or custom_data", () => {
+    const probe = "ad_network=5450213213286189855&ad_unit=1234567890&reward_amount=1&reward_item=Reward" +
+      "&timestamp=1764763200000&transaction_id=123456789&signature=abc&key_id=1";
+    expect(parseAdmobSsv(probe)).toMatchObject({ customData: "", userId: "", transactionId: "123456789" });
   });
 });
 
