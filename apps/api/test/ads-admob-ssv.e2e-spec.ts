@@ -106,7 +106,7 @@ describe("AdMob SSV (e2e)", () => {
       ["timestamp", String(Date.now())],
       ["transaction_id", fields.transactionId ?? randomUUID().replaceAll("-", "")],
       ["user_id", fields.userId],
-    ];
+    ].filter(([, v]) => v !== "") as Array<[string, string]>; // AdMob omits empty user_id/custom_data
     const decoded = pairs.map(([k, v]) => `${k}=${v}`).join("&");
     const encoded = pairs.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
     const signature = sign("sha256", Buffer.from(decoded), signer).toString("base64url");
@@ -251,7 +251,7 @@ describe("AdMob SSV (e2e)", () => {
       ["other user", callbackQuery({ sessionId: id, userId: other.id })],
       ["unknown session", callbackQuery({ sessionId: randomUUID(), userId: student.id })],
       ["no signature", `ad_unit=${AD_UNIT}&custom_data=${id}&user_id=${student.id}&transaction_id=1`],
-      ["non-uuid custom data", callbackQuery({ sessionId: "not-a-uuid", userId: student.id })],
+      ["unsigned probe", callbackQuery({ sessionId: "", userId: "" }, otherSigning.privateKey)],
     ];
     for (const [label, query] of cases) {
       const response = await callback(query);
@@ -260,6 +260,19 @@ describe("AdMob SSV (e2e)", () => {
       expect(JSON.stringify(response.body), label).not.toContain(student.id);
     }
     expect((await callback("")).status).toBe(400);
+    expect(await ledgerCount(student.id)).toBe(0);
+    expect((await sessionRow(id)).status).toBe("CREATED");
+  });
+
+  it("answers 200 to signed callbacks no session of ours can match (AdMob's Verify URL probe)", async () => {
+    const student = await signup("probe");
+    const id = await open(student);
+    for (const query of [
+      callbackQuery({ sessionId: "", userId: "", adUnit: "1234567890" }),
+      callbackQuery({ sessionId: "not-a-uuid", userId: student.id }),
+    ]) {
+      expect((await callback(query)).status).toBe(200);
+    }
     expect(await ledgerCount(student.id)).toBe(0);
     expect((await sessionRow(id)).status).toBe("CREATED");
   });

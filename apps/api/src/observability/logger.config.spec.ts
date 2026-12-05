@@ -48,6 +48,19 @@ describe("production logger boundary", () => {
     expect(entries.at(-1)).toMatchObject({ req: { path: "/v1/storage/uploads/:ticket" } });
   });
 
+  it("keeps AdMob SSV outcome events and drops look-alike event names", () => {
+    let output = "";
+    const stream = new Writable({ write(chunk, _encoding, done) { output += String(chunk); done(); } });
+    const options = buildLoggerConfig("production").pinoHttp;
+    if (!options || Array.isArray(options)) throw new Error("Expected logger options");
+    const logger = pinoHttp(options, stream).logger;
+    logger.warn({ event: "ads.ssv.refused.unit_not_allowed" });
+    logger.info({ event: "ads.ssv.ignored_foreign" });
+    logger.warn({ event: "ads.ssv.refused.user-secret@x" });
+    const events = output.trim().split("\n").map((line) => (JSON.parse(line) as { event?: string }).event);
+    expect(events).toEqual(["ads.ssv.refused.unit_not_allowed", "ads.ssv.ignored_foreign", undefined]);
+  });
+
   it.each(["injected-secret\nforged log", "a".repeat(10_000), [REQUEST_ID, "secret"], undefined])("replaces invalid or ambiguous request ids", (id) => {
     const { entries, output } = logRequest(id === undefined ? null : id);
     const req = entries.at(-1)?.req as { id: string };
