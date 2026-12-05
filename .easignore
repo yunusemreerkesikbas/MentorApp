@@ -59,5 +59,7 @@ apps/web/data
 apps/web/messages
 apps/web/scripts
 apps/web/public/animation
-apps/web/public/audio
+# The study session's scene sounds come from here (use-ambient-sound.ts).
+apps/web/public/audio/*
+!apps/web/public/audio/scene-*.mp3
 apps/web/public/lottie
