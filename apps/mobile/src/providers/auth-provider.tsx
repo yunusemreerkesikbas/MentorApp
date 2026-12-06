@@ -31,6 +31,7 @@ import {
 } from "../lib/secure-token.js";
 import { markWelcomeSeen } from "../lib/welcome-seen.js";
 import { useLocale } from "./i18n-provider.js";
+import { clearSessionCache } from "../lib/session-cache.js";
 
 /** `unreachable`: a stored session exists but the API could not be reached to restore it. */
 export type AuthStatus = "loading" | "authenticated" | "anonymous" | "unreachable";
@@ -118,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
     const tokenCleared = secureTokenStore.clearRefreshToken();
     // Everything cached belongs to the account that just left; the next one must not see it.
-    queryClient.clear();
+    clearSessionCache(queryClient);
     // A running session kept for "come back to it" is this account's too; gone before anyone else signs in.
     setActiveSessionOwner(null);
     setUser(null);
@@ -211,7 +212,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     accessTokenRef.current = null;
     activeUserIdRef.current = null;
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
-    queryClient.clear();
+    clearSessionCache(queryClient);
     try {
       if (!(await applySession(session, version))) throw new Error("Session superseded");
       return session.user;
