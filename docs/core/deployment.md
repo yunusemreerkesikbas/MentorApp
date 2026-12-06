@@ -79,7 +79,7 @@ identical to the deployed merge commit. See [the CI policy](../features/ci.md).
 
 Key runtime flags managed in `/config` (`config_overrides` table, no redeploy required):
 
-- **Invite-only waitlist gate:** `identity.registration.invite_only` (`true` = new signups without a valid invite code join `/bekleme-listesi`; admin approves from `/waitlist`).
+- **Invite-only waitlist gate:** `signup.pilot.enabled` (`true` = only an invited, email-verified address may register; others join `/bekleme-listesi`, admin approves from `/waitlist`). `signup.enabled=false` closes signup entirely. (Earlier docs named a `identity.registration.invite_only` flag; no such key exists in code.)
 - **AI kill switch & budget:** `ai.enabled` (`true`/`false`), `ai.budget.monthly_cap_usd_cents`.
 - **Social & Economy visibility:** `economy.enabled`, `community.study_rooms.enabled`, `ads.enabled`, `promotions.enabled`.
 - **Purchase channels:** `payments.web.enabled`, `payments.mobile.enabled`, `payments.web.redirect_to_mobile`, `mentorship.seats.billing_enabled`.

@@ -1,14 +1,15 @@
-# Reklam güncellemesi · mağaza beyanları ve konsol listesi (2026-12-03)
+# Reklamlar · mağaza beyanları ve konsol listesi (2026-12-03; 2026-12-06 itibarıyla ilk sürüme uygulanır)
 
-Mobil reklamlar (rewarded reklam → Coin, blog ve Topluluk banner'ları) **ilk mağaza sürümünde yok**; ilk uygulama
-güncellemesiyle gelir. [`2026-12-01-app-review-prep.md`](./2026-12-01-app-review-prep.md) ilk sürüm için "reklam yok"
-olarak kalır, bu belge güncellemenin beyanlarını anlatır. Konsol işlerini **sahip** yapar.
+Mobil reklamlar (rewarded reklam → Coin, blog ve Topluluk banner'ları) **ilk mağaza sürümünde (`1.0.0`) açık**
+(sahip kararı 2026-12-06; 3 Aralık'taki "ilk sürüm reklamsız" kararının yerine). Bu belgedeki beyanlar ilk sürüme
+uygulanır; App Privacy ve Data safety tabloları [`2026-12-01-app-review-prep.md`](./2026-12-01-app-review-prep.md)
+§4–§5'te reklam ve Sentry satırlarıyla birlikte tek yerde. Konsol işlerini **sahip** yapar.
 Tasarım: [`2026-12-03-mobile-ads-design.md`](./2026-12-03-mobile-ads-design.md) §4–§5. Teknik: [`../features/ads.md`](../features/ads.md),
 [`../core/integrations.md`](../core/integrations.md) (AdMob).
 
-## 1. App Store Connect (güncelleme sürümü)
+## 1. App Store Connect (ilk sürüm)
 
-- [ ] **App Privacy**: AdMob SDK'sı için "Identifiers" (Device ID), "Usage Data" (Product Interaction, Advertising Data),
+- [ ] **App Privacy** (review-prep §4 tablosu): AdMob SDK'sı için "Identifiers" (Device ID), "Usage Data" (Product Interaction, Advertising Data),
       "Diagnostics" (Crash Data, Performance Data) ve "Location" (Coarse Location) toplanıyor işaretlenir; amaç
       **Third-Party Advertising** (Diagnostics için ayrıca Analytics); **"Used to track you" = Hayır**. Göndermeden
       önce Google'ın güncel iOS veri beyanı kılavuzuyla karşılaştır.
@@ -17,7 +18,7 @@ Tasarım: [`2026-12-03-mobile-ads-design.md`](./2026-12-03-mobile-ads-design.md)
 - [ ] SKAdNetwork kimlikleri `app.config.ts` içinde (`skAdNetworkItems`); ek işlem gerekmez.
 - [ ] Yaş derecelendirmesi anketi güncel kalır (reklam içerik sınırı G/PG).
 
-## 2. Google Play Console (güncelleme sürümü)
+## 2. Google Play Console (ilk sürüm)
 
 - [ ] **App content → Ads → "Contains ads: Yes".**
 - [ ] **Data safety**: SDK'nın ima ettiği girdiler eklenir: Device or other IDs (reklam kimliği; amaç Advertising or
@@ -85,16 +86,17 @@ virgülle ayrılmış. Boş liste her SSV çağrısını reddeder; production'da
 
 ## 7. Yayına alma ayarları (Admin `/config`, design §4 adım 5–6)
 
-- [ ] API deploy edildi, reklam bayrakları kapalı. Güncelleme mağazada canlı.
+- [ ] API deploy edildi. **Tester turu gönderimden önce biter; gönderimden önce** bayraklar açılıştaki değerleriyle
+      açılır, rollout %100 (sahip kararı 2026-12-06: inceleme ekibi demo hesapla reklamı görmeli). AdMob'un uygulama
+      onayı mağaza yayınından sonra gelir; o zamana kadar reklam dolumu sınırlı olabilir.
 - [ ] **Genel anahtarlar:** `ads.enabled` (kapalıyken teklif `GLOBAL_DISABLED` döner, hiçbir reklam çıkmaz) ve
       `economy.enabled` (Coin ödülü için) açık olmalı.
 - [ ] **Tester turu (rollout 0):** `ADMOB_REWARDED_AD_UNIT_IDS` ve `ads.rewarded.tester_user_ids` ayarla; rewarded
       bayraklarını (`ads.rewarded.enabled`, `ads.placement.dashboard_rewarded_coin.enabled`) aç. `development-store` build'inde kayıtlı test cihazıyla gerçek SSV çağrısı Coin'i yazmalı.
       API istek günlüğünde uygulama trafiğinde `cf-ipcountry` görünmeli (yoksa mobil banner'lar
       `REGION_NOT_ENABLED` olur; rewarded ülkeyi istemez).
-- [ ] AdMob uygulamayı onayladıktan ve tester turu geçtikten sonra: `ads.rewarded.enabled`,
-      `ads.placement.dashboard_rewarded_coin.enabled`, rollout yüzdesi (örn. 10 → 100). `ads.rewarded.require_active_day`
-      açık kalır.
+- [ ] Tester turu geçtikten sonra, gönderimden önce: `ads.rewarded.enabled`,
+      `ads.placement.dashboard_rewarded_coin.enabled`, rollout %100. `ads.rewarded.require_active_day` açık kalır.
 - [ ] Banner: `ads.display.enabled` ve yerleşim bayrakları (`ads.display.allowed_countries` varsayılan `TR`); önce
       `ads.placement.knowledge_article_end.enabled`, sonra diğerleri:
       - blog yazısı sonu: `ads.placement.knowledge_article_end.enabled`

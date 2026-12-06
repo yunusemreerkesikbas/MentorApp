@@ -1,6 +1,6 @@
 {
   "name": "@mentor/mobile",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "PuhuKoç Mobile App (Expo / React Native) — exam-agnostic companionship platform.",
   "main": "expo-router/entry",

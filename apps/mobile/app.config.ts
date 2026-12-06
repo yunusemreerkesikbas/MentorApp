@@ -123,7 +123,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     name: isProd ? "PuhuKoc" : `PuhuKoc (${appEnv})`,
     slug: "puhukoc",
     owner: "yemredevs-team",
-    version: "0.1.0",
+    version: "1.0.0",
     orientation: "portrait",
     scheme: "puhukoc",
     userInterfaceStyle: "automatic",
