@@ -11,7 +11,7 @@ import {
 } from "./store-subscription";
 
 const NOW = new Date("2026-11-23T12:00:00Z");
-const OPTS = { entitlementId: "premium", acceptSandbox: false, now: NOW };
+const OPTS = { entitlementId: "premium", now: NOW };
 const USER = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
 const OTHER = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
@@ -79,9 +79,8 @@ describe("resolveStoreSnapshot", () => {
     expect(resolveStoreSnapshot(subscriber({ refunded_at: "2026-11-22T00:00:00Z" }), OPTS)?.status).toBe("EXPIRED");
   });
 
-  it("ignores sandbox purchases unless they are accepted", () => {
-    expect(resolveStoreSnapshot(subscriber({ is_sandbox: true }), OPTS)).toBeNull();
-    expect(resolveStoreSnapshot(subscriber({ is_sandbox: true }), { ...OPTS, acceptSandbox: true })?.status).toBe("ACTIVE");
+  it("counts a sandbox purchase: App Review and TestFlight buy in sandbox against production", () => {
+    expect(resolveStoreSnapshot(subscriber({ is_sandbox: true }), OPTS)?.status).toBe("ACTIVE");
   });
 
   it("returns null without the Premium entitlement or for a store we do not sell through", () => {

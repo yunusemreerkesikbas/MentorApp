@@ -76,7 +76,6 @@ function makeService(options: {
   const env: Record<string, string | undefined> = {
     REVENUECAT_WEBHOOK_AUTH: AUTH,
     REVENUECAT_ENTITLEMENT_ID: "premium",
-    REVENUECAT_ACCEPT_SANDBOX: "false",
     ...options.env,
   };
   const config = { get: vi.fn((key: string) => env[key]) };
@@ -140,12 +139,19 @@ describe("StoreSubscriptionsService.handleWebhook", () => {
     expect(eventsRepo.recordWebhookOnce).not.toHaveBeenCalled();
   });
 
-  it("acknowledges a sandbox event in production without reading or writing", async () => {
-    const { service, revenueCat, eventsRepo } = makeService();
+  it("opens Premium for a sandbox purchase but records no charge and no first-payment reward", async () => {
+    const { service, subsRepo, eventsRepo, rewardEvents, events } = makeService({ snapshots: { [USER]: subscriber({ is_sandbox: true }) } });
 
-    expect(await service.handleWebhook(AUTH, body({ type: "INITIAL_PURCHASE", environment: "SANDBOX" }))).toEqual({ received: true, duplicate: false });
-    expect(revenueCat.getSubscriber).not.toHaveBeenCalled();
-    expect(eventsRepo.recordWebhookOnce).not.toHaveBeenCalled();
+    const result = await service.handleWebhook(AUTH, body({
+      type: "INITIAL_PURCHASE", environment: "SANDBOX", price_in_purchased_currency: 249.99, currency: "TRY", purchased_at_ms: Date.now(),
+    }));
+
+    expect(result).toEqual({ received: true, duplicate: false });
+    expect(subsRepo.create).toHaveBeenCalledWith(expect.objectContaining({ userId: USER, status: "ACTIVE" }), expect.anything());
+    expect(eventsRepo.recordWebhookOnce).toHaveBeenCalledTimes(1);
+    expect(eventsRepo.appendTransaction).not.toHaveBeenCalled();
+    expect(rewardEvents.append).not.toHaveBeenCalled();
+    expect(topics(events)).toEqual([PaymentsEventTopic.SUBSCRIPTION_ACTIVATED]);
   });
 
   it("expires the store row when the subscription expired", async () => {
@@ -239,6 +245,14 @@ describe("StoreSubscriptionsService.syncUser", () => {
 
     expect(subsRepo.create).toHaveBeenCalledWith(expect.objectContaining({ status: "TRIALING", trialEndsAt: new Date(FUTURE) }), expect.anything());
     expect(eventsRepo.recordWebhookOnce).not.toHaveBeenCalled();
+  });
+
+  it("mirrors a sandbox purchase right after the store sheet (TestFlight, App Review)", async () => {
+    const { service, subsRepo } = makeService({ snapshots: { [USER]: subscriber({ is_sandbox: true }) } });
+
+    await service.syncUser(USER);
+
+    expect(subsRepo.create).toHaveBeenCalledWith(expect.objectContaining({ userId: USER, status: "ACTIVE" }), expect.anything());
   });
 
   it("writes nothing for a renewal that changed neither status nor plan", async () => {

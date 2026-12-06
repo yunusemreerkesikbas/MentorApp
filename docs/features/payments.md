@@ -27,7 +27,7 @@
   - The RevenueCat app user id is our `users.id`: the app calls `Purchases.logIn(user.id)` before every purchase or restore, so a sign-out and another sign-in on the same phone never buys for the previous account.
   - Premium stays the backend's decision. Every webhook and every `POST /v1/subscription/store/sync` (the app calls it after a purchase or a restore) re-reads `GET /v1/subscribers/{id}` and applies that snapshot under the account lock, so replays, out-of-order events and `TRANSFER`s (a restore moving a purchase between accounts) converge on the same row. The row is `provider = APP_STORE | PLAY_STORE`, `providerRef = revenuecat:{userId}`, and follows the same state machine (`unsubscribe` → `CANCELED`, billing issue → `PAST_DUE`, refund or end of period → `EXPIRED`).
   - Webhook idempotency: `payment_webhook_events (provider = REVENUECAT, event_id)`; ledger rows carry `providerEventId = revenuecat:{event.id}`. Charges (`INITIAL_PURCHASE`, `RENEWAL`, `NON_RENEWING_PURCHASE`) book `RENEWAL` (or `TRIAL_START` at 0); a `CANCELLATION` with `cancel_reason = CUSTOMER_SUPPORT` books the `REFUND`. No e-Arşiv invoice: the store is the merchant of record.
-  - Sandbox purchases (TestFlight, Play license testers) count only when `REVENUECAT_ACCEPT_SANDBOX=true`, which env validation refuses in production; otherwise a `SANDBOX` webhook is acknowledged and ignored.
+  - Sandbox purchases (App Review, TestFlight, Play license testers) open Premium in every environment, production included: App Review buys in the sandbox against the production server. A `SANDBOX` webhook updates the row but writes no `payment_transactions` row and no first-payment reward. Sandbox subscriptions end on their own within days.
   - A store subscription is cancelled and refunded in the store: `POST /v1/subscription/cancel` and the admin refund answer `409 PAYMENT_STORE_MANAGED`, and `/abonelik` swaps the cancel button for a link to the store's subscription settings. A store purchase over an open web row keeps the web row and logs a warning (the app never sells over a web subscription or a pending web checkout); one over a coach seat retires the seat.
 - **Paywall & Identity UX (`PremiumPaywallModal`, `PremiumIdentityMark`):**
   - Scoped `.premium-paywall-theme` with asymmetric open/close motion (`250ms` → `150ms`), zero-CLS `PaywallCheckoutSkeleton`, aurora `PREMİUM` pill, 4 live benefit rows (`coach` Puhu chat, `daily`, `analysis`, `plan` — dynamically lifting the triggered feature to row 1), per-month price breakdown + `%N tasarruf` badge, accordion coupon input, and live CTA (focuses consent checkbox if unchecked).
@@ -52,6 +52,13 @@
 ---
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
+
+- **2026-12-06 · APP-142 sandbox purchases count in production.** App Review buys the subscription in the
+  sandbox against the production API, which used to ignore it, so Premium never opened (a 2.1 rejection).
+  A sandbox purchase now opens Premium everywhere. Its webhook books no charge and pays no invite reward.
+  `REVENUECAT_ACCEPT_SANDBOX` is gone; remove it from Render if it is set. To check, buy Premium on a
+  TestFlight build against production: Premium opens and `payment_transactions` gets no row. See
+  `domain/store-subscription.ts` (`resolveStoreSnapshot`) and `store-subscriptions.service.ts` (`recordLedger`).
 
 - **2026-12-03 · APP-142 mobile Premium loading recovery.** If the subscription or plan request fails
   before it has data, open Premium and tap **Try again** to retry the unavailable request. A failed

@@ -16,10 +16,10 @@ const DAY = 86_400_000;
 
 /**
  * APP-142 Faz 5: App Store / Google Play purchases through RevenueCat against a real Postgres.
- * A local stub stands in for `GET /v1/subscribers/{id}` and the webhooks carry
- * `environment: SANDBOX`, the way TestFlight and Play license testers send them.
+ * A local stub stands in for `GET /v1/subscribers/{id}`. Webhooks are production deliveries unless
+ * a test sends `environment: SANDBOX`, the way App Review, TestFlight and Play license testers do.
  */
-describe("store subscriptions (e2e, RevenueCat sandbox)", () => {
+describe("store subscriptions (e2e, RevenueCat)", () => {
   let app: INestApplication;
   let pool: Pool;
   let stub: Server;
@@ -39,7 +39,7 @@ describe("store subscriptions (e2e, RevenueCat sandbox)", () => {
           purchase_date: new Date().toISOString(),
           period_type: "normal",
           store: "app_store",
-          is_sandbox: true,
+          is_sandbox: false,
           unsubscribe_detected_at: null,
           billing_issues_detected_at: null,
           ...over,
@@ -52,7 +52,7 @@ describe("store subscriptions (e2e, RevenueCat sandbox)", () => {
     request(app.getHttpServer())
       .post("/v1/webhooks/revenuecat")
       .set("Authorization", auth)
-      .send({ api_version: "1.0", event: { app_user_id: userId, environment: "SANDBOX", ...event } });
+      .send({ api_version: "1.0", event: { app_user_id: userId, environment: "PRODUCTION", ...event } });
 
   const view = async () =>
     (await request(app.getHttpServer()).get("/v1/subscription").set({ Authorization: `Bearer ${accessToken}` })).body;
@@ -89,7 +89,6 @@ describe("store subscriptions (e2e, RevenueCat sandbox)", () => {
       process.env.TEST_DATABASE_URL ?? "postgres://mentor:mentor@localhost:5433/mentor_test";
     process.env.REVENUECAT_SECRET_API_KEY = "test-revenuecat-secret";
     process.env.REVENUECAT_WEBHOOK_AUTH = AUTH;
-    process.env.REVENUECAT_ACCEPT_SANDBOX = "true";
     process.env.REVENUECAT_API_BASE_URL = `http://127.0.0.1:${(stub.address() as AddressInfo).port}`;
     pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
@@ -117,7 +116,7 @@ describe("store subscriptions (e2e, RevenueCat sandbox)", () => {
     await app?.close();
     await pool?.end();
     await new Promise((resolve) => stub?.close(resolve));
-    for (const key of ["REVENUECAT_SECRET_API_KEY", "REVENUECAT_WEBHOOK_AUTH", "REVENUECAT_ACCEPT_SANDBOX", "REVENUECAT_API_BASE_URL"]) {
+    for (const key of ["REVENUECAT_SECRET_API_KEY", "REVENUECAT_WEBHOOK_AUTH", "REVENUECAT_API_BASE_URL"]) {
       delete process.env[key];
     }
   });
@@ -126,7 +125,18 @@ describe("store subscriptions (e2e, RevenueCat sandbox)", () => {
     expect((await webhook({ id: evt("bad"), type: "TEST" }, "Bearer wrong-secret-0000000000")).status).toBe(401);
   });
 
-  it("opens Premium on a sandbox first purchase and books the charge once", async () => {
+  it("opens Premium on a sandbox purchase (App Review, TestFlight) and books no charge", async () => {
+    subscriber = premium({ is_sandbox: true });
+    const event = { id: evt("sandbox"), type: "INITIAL_PURCHASE", environment: "SANDBOX", price_in_purchased_currency: 249, currency: "TRY" };
+    expect((await webhook(event)).status).toBe(200);
+
+    const v = await view();
+    expect(v.entitlement.isPremium).toBe(true);
+    expect(v.subscription).toMatchObject({ planId: "premium-monthly", status: "ACTIVE", store: "APP_STORE" });
+    expect(await ledger(event.id)).toEqual([]);
+  });
+
+  it("keeps Premium on a production purchase and books the charge once", async () => {
     subscriber = premium();
     const event = { id: evt("buy"), type: "INITIAL_PURCHASE", period_type: "NORMAL", price_in_purchased_currency: 249, currency: "TRY" };
     const first = await webhook(event);
