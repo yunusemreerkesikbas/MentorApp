@@ -40,8 +40,9 @@ toplandıktan sonra yeniden değerlendirilir (design §4 adım 7).
 
 ## 4. Site ve hukuk
 
-- [ ] `https://puhukoc.com/app-ads.txt` yayında (AdMob satıcı satırı; web `/ads.txt` zaten var). Mağaza künyesindeki
-      geliştirici web sitesi bu alan adına bakmalı.
+- [ ] `https://puhukoc.com/app-ads.txt` yayında (AdMob satıcı satırı; web `/ads.txt` zaten var). Rota kodda var
+      (2026-12-06); Render web'e `ADMOB_PUBLISHER_ID` (AdMob uygulama kimliğindeki `pub-…` kısmı) girilince yayına çıkar.
+      Mağaza künyesindeki geliştirici web sitesi bu alan adına bakmalı.
 - [ ] **KVKK aydınlatma metni** (hukuk incelemesi): Google'ın alıcı olarak anılması ve reklam için yurt dışına aktarım
       (m.9). Uygulama içi metinlerde hukuki açıklama yazılmaz (UI copy kuralı).
 - [ ] Gizlilik politikasında reklam SDK'sı ve Google'a aktarım cümlesi (aydınlatma metniyle aynı kaynaktan).

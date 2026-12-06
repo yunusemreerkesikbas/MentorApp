@@ -24,7 +24,7 @@ Gizli değerler yalnız Render / EAS / Neon'a girer, repoya ve sohbete yazılmaz
 |---|---|
 | API `/v1/health/ready` | 200, veritabanı bağlı |
 | Web `/.well-known/apple-app-site-association`, `/assetlinks.json`, `/hesap-silme` | 404: canlı web master'ın gerisinde |
-| `app-ads.txt` | Kodda yok |
+| `app-ads.txt` | Kodda yoktu (K2 ile eklendi) |
 | `/v1/app/availability` | `aiCoach:false`, `studentSignup:false`, `studentPurchases:false`, `studyRooms:false` |
 | `/v1/webhooks/revenuecat` | 503: `REVENUECAT_*` yok |
 | Apple / Google girişi | İkisi de yapılandırılmamış |
@@ -38,7 +38,7 @@ Gizli değerler yalnız Render / EAS / Neon'a girer, repoya ve sohbete yazılmaz
 |---|---|---|
 | K0 | ✅ Sandbox satın almayı production'da kabul et (2026-12-06) | Premium açılır; sandbox webhook gelir kaydı ve ilk ödeme ödülü yazmaz; `REVENUECAT_ACCEPT_SANDBOX` kaldırıldı (Render'da varsa silinmeli) |
 | K1 | ✅ `dispatch-daily-reminders` 500 (2026-12-06) | Kök neden: `user_notifications` tablosunda servis bağlamının okuma politikası yoktu; canlı DB rolü RLS'e tabi olduğu için servisin yazdığı her uygulama içi bildirim `42501` ile düşüyordu. Migration `0147` ekler; API deploy'unda uygulanır |
-| K2 | `app-ads.txt` rotası | AdMob yayıncı kimliği env'den; `ads.txt` ile aynı kalıp |
+| K2 | ✅ `app-ads.txt` rotası (2026-12-06) | Web `ADMOB_PUBLISHER_ID`'den okur; boşsa 404, `ads.txt` ile aynı kalıp (`google-seller-txt.ts`) |
 | K3 | `expo-updates` + Sentry (mobil) | Runtime version politikası, EAS kanalı `production`; DSN yoksa no-op |
 | K4 | Sürüm `1.0.0` + beyan belgeleri | App Review hazırlığı: reklam, Sentry, açık kayıt, yapay zekâ |
 | K5 | Master'da tam CI | Kapsam hatası gerçekse düzelt; yayın SHA'sı sertifikalı olmalı |
@@ -50,7 +50,7 @@ Gizli değerler yalnız Render / EAS / Neon'a girer, repoya ve sohbete yazılmaz
 |---|---|---|
 | S1 | Play Console kişisel hesap (25 $) + kimlik doğrulama → uygulama `com.puhukoc.app` → ödeme profili → hizmet hesabı (EAS submit + RevenueCat) → kapalı test kanalı, ≥12 testçi, 14 gün → üretim erişimi başvurusu | Hemen |
 | S2 | Render API env: `OPENAI_API_KEY`, `GEMINI_API_KEY`, `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_WEBHOOK_AUTH`, `APPLE_*` (4), istenirse `GOOGLE_OAUTH_*` | K0 deploy'u ile |
-| S3 | Render web: master deploy; `ANDROID_APP_CERT_SHA256` (Play App Signing SHA-256, S1'den sonra); `app-ads.txt` için AdMob yayıncı kimliği | K2 |
+| S3 | Render web: master deploy; `ANDROID_APP_CERT_SHA256` (Play App Signing SHA-256, S1'den sonra); `ADMOB_PUBLISHER_ID` (AdMob uygulama kimliğindeki `pub-…`; `app-ads.txt` için) | K2 |
 | S4 | Canlı bayraklar (`config_overrides`, admin kapalı → Neon SQL): `ai.enabled`, `identity.registration.invite_only=false`, reklam bayrakları (beyan belgesi §7), `ai.plan.coin_enabled`, `economy.streak_rescue.enabled`; inceleme günü `payments.mobile.enabled=true` | S2 |
 | S5 | App Store Connect: Paid Apps Agreement banka onayı, App Store Server Notifications → RevenueCat, TestFlight iç grup, metin + 6,9" ekran görüntüleri, App Privacy (AdMob + Sentry dahil), yaş anketi, review notu, demo hesap, `premium_monthly` sürüme ekli | K4 |
 | S6 | RevenueCat: webhook + secret key; Play kimlik bilgileri ve Android ürünü (S1'den sonra) | S1 |
