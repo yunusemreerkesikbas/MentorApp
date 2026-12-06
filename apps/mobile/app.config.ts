@@ -106,6 +106,9 @@ function admobAppIds(isProd: boolean): { ios: string; android: string } {
   return { ios, android };
 }
 
+// EAS project `@yemredevs-team/puhukoc`; the id is public, not a credential.
+const EAS_PROJECT_ID = process.env["EXPO_PUBLIC_EAS_PROJECT_ID"] ?? "3f80d24f-79fd-44cc-a9ab-4e84b0dc6e40";
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const appEnv = process.env["APP_ENV"] ?? "development";
   const isProd = appEnv === "production";
@@ -124,6 +127,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     orientation: "portrait",
     scheme: "puhukoc",
     userInterfaceStyle: "automatic",
+    // OTA updates reach only builds with the same native layer (owner decision 2026-12-06); publish
+    // with `pnpm --filter @mentor/mobile update:<channel>`, which sets APP_ENV (scripts/eas-update.mjs).
+    runtimeVersion: { policy: "fingerprint" },
+    updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
     icon: "./assets/icon.png",
     ios: {
       supportsTablet: false,
@@ -196,6 +203,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         // App measurement waits for the first ensureMobileAds() call, after the audience treatment.
         delayAppMeasurementInit: true,
       }],
+      // Org, project and auth token come from SENTRY_ORG / SENTRY_PROJECT / SENTRY_AUTH_TOKEN in the EAS
+      // production environment, so the config (and the runtime fingerprint) never depends on them.
+      "@sentry/react-native/expo",
     ],
     experiments: {
       typedRoutes: false,
@@ -204,8 +214,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       appEnv,
       admob: { units: admobUnits(isProd) },
       apiUrl: process.env["EXPO_PUBLIC_API_URL"] ?? "http://localhost:3001",
-      // EAS project `@yemredevs-team/puhukoc`; the id is public, not a credential.
-      eas: { projectId: process.env["EXPO_PUBLIC_EAS_PROJECT_ID"] ?? "3f80d24f-79fd-44cc-a9ab-4e84b0dc6e40" },
+      eas: { projectId: EAS_PROJECT_ID },
     },
   };
 

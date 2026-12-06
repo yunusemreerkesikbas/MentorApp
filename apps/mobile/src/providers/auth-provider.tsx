@@ -21,6 +21,7 @@ import {
   configureApiClient,
 } from "@mentor/api-client";
 import { createAuthSessionScope } from "../lib/auth-session-scope.js";
+import { setCrashReportingUser } from "../lib/crash-reporting.js";
 import { mobileMediaImageSource, type MobileMediaImageSource } from "../lib/media-image-source.js";
 import { getApiBaseUrl } from "../lib/env.js";
 import { unregisterCachedPushToken } from "../lib/push-notifications.js";
@@ -188,6 +189,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     silentRefreshRef.current = silentRefresh;
   }, [silentRefresh]);
+
+  // A crash report carries the account id only, so a support request can be matched to it.
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    setCrashReportingUser(userId ? { id: userId } : null);
+  }, [userId]);
 
   useEffect(() => {
     void silentRefresh();
