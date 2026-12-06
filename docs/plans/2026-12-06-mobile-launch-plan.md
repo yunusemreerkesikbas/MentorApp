@@ -37,7 +37,7 @@ Gizli değerler yalnız Render / EAS / Neon'a girer, repoya ve sohbete yazılmaz
 | # | İş | Not |
 |---|---|---|
 | K0 | ✅ Sandbox satın almayı production'da kabul et (2026-12-06) | Premium açılır; sandbox webhook gelir kaydı ve ilk ödeme ödülü yazmaz; `REVENUECAT_ACCEPT_SANDBOX` kaldırıldı (Render'da varsa silinmeli) |
-| K1 | `dispatch-daily-reminders` 500 kök nedeni | Render log satırı (S11) hızlandırır |
+| K1 | ✅ `dispatch-daily-reminders` 500 (2026-12-06) | Kök neden: `user_notifications` tablosunda servis bağlamının okuma politikası yoktu; canlı DB rolü RLS'e tabi olduğu için servisin yazdığı her uygulama içi bildirim `42501` ile düşüyordu. Migration `0147` ekler; API deploy'unda uygulanır |
 | K2 | `app-ads.txt` rotası | AdMob yayıncı kimliği env'den; `ads.txt` ile aynı kalıp |
 | K3 | `expo-updates` + Sentry (mobil) | Runtime version politikası, EAS kanalı `production`; DSN yoksa no-op |
 | K4 | Sürüm `1.0.0` + beyan belgeleri | App Review hazırlığı: reklam, Sentry, açık kayıt, yapay zekâ |
@@ -58,7 +58,7 @@ Gizli değerler yalnız Render / EAS / Neon'a girer, repoya ve sohbete yazılmaz
 | S8 | Hukuk: KVKK aydınlatma + gizlilik politikası: OpenAI/Gemini, Google AdMob, Sentry, RevenueCat; m.9 yurt dışı aktarım | Gönderimden önce |
 | S9 | Neon: canlı DB arşivlenebilir bir branch'te mi (2026-11-29 kesintisi)? Varsayılan branch'e taşı veya ücretli plan; yedek | Yayından önce |
 | S10 | Resmî sınav tarihleri: LGS 2027, KPSS sonraki dönem | K6 |
-| S11 | `dispatch-daily-reminders` 500'ünün Render log satırı | K1 |
+| S11 | ~~`dispatch-daily-reminders` 500'ünün Render log satırı~~ Gerek kalmadı: hata yerelde canlı rolle üretildi (K1) | — |
 | — | Yapay zekâ aylık tavanı | Sonra değerlendirilecek |
 | — | Web'de ödüllü reklam (A: uygulamaya yönlendirme · B: sınırlı web rewarded · C: kapalı) | Sonra değerlendirilecek; şimdilik C, web rewarded kapalı (SSV yok) |
 

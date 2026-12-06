@@ -1030,6 +1030,13 @@
       "when": 1796224906832,
       "tag": "0146_user_blocks",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1796588154875,
+      "tag": "0147_user_notifications_service_read",
+      "breakpoints": true
     }
   ]
 }

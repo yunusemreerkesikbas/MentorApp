@@ -41,6 +41,8 @@
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-06 — Service-context notifications work under the production database role (`0147`).** The service inserts a notification with `RETURNING`, and Postgres checks a returned row against the SELECT policies. `user_notifications` had no SELECT policy for `SERVICE`/`ADMIN`, so with the production runtime role (no `BYPASSRLS`) every in-app notification written by the service failed with `42501`, and `dispatch-daily-reminders` answered 500 every day. Migration `0147` adds `user_notifications_service_read`, the same read policy every other service-written table has. Local and CI databases connect as a superuser and skip RLS, so `apps/api/test/daily-reminder-rls.e2e-spec.ts` runs the cron on a `NOSUPERUSER NOBYPASSRLS` role.
+
 - **2026-12-01 — Mobile Notification Center cleanup.** Open Settings → Notification settings to manage email, push, and campaign preferences. The bell opens the inbox with a plain unread count next to the title and a load-more button when another page exists. See `apps/mobile/src/app/(app)/notifications.tsx`, `apps/mobile/src/components/notifications/notifications-chrome.tsx`, and `apps/mobile/src/app/(app)/(tabs)/settings.tsx`.
 
 - **2026-12-01 — Landing wordmark in transactional emails.** The shared renderer uses `apps/web/public/img/email/puhukoc-wordmark.png` in every HTML template. Regenerate this transparent PNG from `packages/ui/src/components/logo.tsx` when the landing wordmark changes. Publish the web asset before the API renderer change and keep the original `logo.png` URL available for previously delivered messages. See `apps/api/src/shared/adapters/email/email-render.ts`.
