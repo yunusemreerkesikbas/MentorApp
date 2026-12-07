@@ -906,6 +906,7 @@ export const trMessages = {
     starter_focus: "Kaygı geldi, duralım mı?",
     starter_exam: "Bu haftaya küçük bir plan",
     access_unavailable: "Şu an yeni mesaj gönderilemiyor. Daha sonra tekrar deneyebilirsin.",
+    access_insufficient_balance: "Yeni mesaj için bakiyen yeterli değil. Profilinden sohbet hakkı kazanabilirsin.",
     action_accept_cta: "Uygula",
     action_cancel_cta: "Vazgeç",
     action_accepted: "Uygulandı",

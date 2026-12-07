@@ -9,6 +9,7 @@ import { firstName, greetingKeyForHour } from "@mentor/core";
 import type { CoachConversationDto } from "@mentor/types";
 import { art } from "../../lib/art.js";
 import { deleteCoachConversation } from "../../lib/coach-api.js";
+import type { CoachComposerAccessNotice } from "../../lib/coach-composer-access.js";
 import { fontFamilyFor } from "../../lib/fonts.js";
 import { cardShadow } from "../../lib/layout.js";
 import { useIsPremium } from "../../lib/premium.js";
@@ -108,12 +109,13 @@ export function CoachHistorySheet({ open, conversations, selectedId, onClose, on
   </BottomSheet>;
 }
 
-export function CoachComposer({ value, busy, canChat, error, remaining, keyboardOpen, upgrade, onChange, onSend, children }: {
+export function CoachComposer({ value, busy, canChat, error, remaining, accessNotice, keyboardOpen, upgrade, onChange, onSend, children }: {
   value: string;
   busy: boolean;
   canChat: boolean;
   error: string | null;
   remaining?: number;
+  accessNotice?: CoachComposerAccessNotice;
   keyboardOpen: boolean;
   /** Set while chat needs Premium and the store sells it (the web gate's upgrade button). */
   upgrade?: { label: string; onPress: () => void };
@@ -130,7 +132,7 @@ export function CoachComposer({ value, busy, canChat, error, remaining, keyboard
   return <View style={{ gap: space.xs, paddingHorizontal: space.lg, paddingBottom: space.sm }}>
     {!keyboardOpen ? children : null}
     {remaining !== undefined ? <AppText variant="micro" tone="muted" style={{ textAlign: "center" }}>{t("remaining_messages", { count: remaining })}</AppText> : null}
-    {!canChat ? <AppText variant="caption" tone="secondary" style={{ textAlign: "center" }}>{t("access_unavailable")}</AppText> : null}
+    {accessNotice ? <AppText variant="caption" tone="secondary" accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{t(accessNotice)}</AppText> : null}
     {!canChat && upgrade ? <Button label={upgrade.label} onPress={upgrade.onPress} /> : null}
     {error ? <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{error}</AppText> : null}
     <View style={[cardShadow, { backgroundColor: palette.surface, borderRadius: radii.card, padding: space.sm, gap: space.xs }]}>

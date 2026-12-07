@@ -68,6 +68,7 @@ training or fine-tuning)** over a provider-neutral `LlmPort` (`OpenAI` default) 
 
 ## 4. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-07 — Mobile chat explains insufficient balance.** When the API denies a new message because of insufficient balance, the composer explains the reason and hides the remaining daily count until sending is available again. Saved conversations stay readable, and the composer does not display a balance or per-message price. See [mobile composer access](../../apps/mobile/src/lib/coach-composer-access.ts) and [composer](../../apps/mobile/src/components/coach/coach-chat-chrome.tsx).
 - **2026-11-27 — Puhu copy parity.** Open Puhu chat to see the localized privacy and chat allowance copy. On the Panel, the mood reply uses Puhu’s name in its badge on web and Android. Quota rules and data sharing behavior are unchanged. See the web message catalogs, `puhu-speech-modal.tsx`, and mobile `src/i18n/{tr,en}.ts`.
 
 - **2026-11-21 — Puhu mobile state hardening & controlled live OpenAI Android verification (`apps/mobile`):**
