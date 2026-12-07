@@ -63,4 +63,29 @@ describe("daily reminder cron under the production RLS role (e2e)", () => {
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body.enqueued + res.body.skipped).toBeGreaterThan(0);
   }, 60_000);
+
+  // A pooled connection keeps `app.user_id = ''` after a user transaction ends; the next service
+  // write on it must not cast that empty string to uuid.
+  it("writes a service notification on a connection a user transaction used before", async () => {
+    const { rows: [user] } = await admin.query<{ id: string }>(
+      `select id from users where email = $1`, [`reminder-${RUN}@test.local`]);
+    const runtime = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+    try {
+      await runtime.query("begin");
+      await runtime.query("select set_config('app.user_id', $1, true)", [user.id]);
+      await runtime.query("select count(*) from user_notifications");
+      await runtime.query("commit");
+
+      await runtime.query("begin");
+      await runtime.query("select set_config('app.role', 'SERVICE', true)");
+      const { rows } = await runtime.query(
+        `insert into user_notifications (user_id, category, title, body, dedupe_key)
+         values ($1, 'SYSTEM', 't', 'b', $2) on conflict do nothing returning id`,
+        [user.id, `pooled-${RUN}`]);
+      await runtime.query("commit");
+      expect(rows).toHaveLength(1);
+    } finally {
+      await runtime.end();
+    }
+  }, 60_000);
 });

@@ -17,20 +17,37 @@ const isWindows = process.platform === "win32";
 // ponytail: npx is a .cmd on Windows and needs the shell, which joins args unquoted; quote them here.
 const quote = (arg) => (isWindows && /[\s"&|<>^]/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg);
 
-function run(command, args) {
+// Source maps upload from this process, which never sees EAS environment variables: the token, org and
+// project must be set here. Checked before publishing so a half-configured run fails with nothing shipped.
+const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
+const missing = ["SENTRY_ORG", "SENTRY_PROJECT"].filter((name) => !process.env[name]);
+if (uploadSourceMaps && missing.length > 0) {
+  console.error(`SENTRY_AUTH_TOKEN is set but these are missing: ${missing.join(", ")}. Set them, or unset the token.`);
+  process.exit(1);
+}
+
+function run(command, args, onFailure) {
   const result = spawnSync(command, args.map(quote), {
     stdio: "inherit",
     shell: isWindows,
-    env: { ...process.env, APP_ENV: appEnv },
+    // The uploader falls back to sentry.io only when the plugin entry carries props; ours has none.
+    env: { SENTRY_URL: "https://sentry.io/", ...process.env, APP_ENV: appEnv },
   });
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (result.status !== 0) {
+    if (onFailure) console.error(onFailure);
+    process.exit(result.status ?? 1);
+  }
 }
 
 run("npx", ["--yes", "eas-cli@latest", "update", "--channel", channel, "--environment", channel, ...rest]);
 
 // Readable stack traces for code that arrived by OTA: upload the exported bundle's source maps.
-if (process.env.SENTRY_AUTH_TOKEN) {
-  run("npx", ["sentry-expo-upload-sourcemaps", "dist"]);
+if (uploadSourceMaps) {
+  run(
+    "npx",
+    ["sentry-expo-upload-sourcemaps", "dist"],
+    "The update is published; only the source map upload failed. Retry it with: npx sentry-expo-upload-sourcemaps dist",
+  );
 } else {
   console.warn("SENTRY_AUTH_TOKEN is not set: this update's source maps were not uploaded to Sentry.");
 }

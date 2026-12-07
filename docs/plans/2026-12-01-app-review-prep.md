@@ -42,11 +42,14 @@ boyunca Puhu, reklam ve satın alma açık, kayıt açılış gününe kadar dav
    Sahip production'da bir öğrenci hesabı açar: onboarding bitmiş, **Premium değil** (satın almayı ve reklamı görsünler),
    **e-posta + şifreyle** girilebilen (Apple formu kullanıcı adı + şifre ister). Davetli modda şifreyle kayıt kapalı
    (`signup.pilot.enabled=true` yalnız e-postası doğrulanmış davetliye izin verir, `signup-admission.ts`). Yol:
-   `signup.pilot.enabled=false` yap, demo hesabı şifreyle aç, hemen `true`'ya geri al (birkaç dakikalık açık pencere);
+   `signup.enabled=true` olduğunu doğrula (kapalıysa her kayıt reddedilir), `signup.pilot.enabled=false` yap,
+   demo hesabı şifreyle aç, hemen `true`'ya geri al (birkaç dakikalık açık pencere);
    ya da 2026-11-06 öncesinden kalan şifreli bir test hesabını kullan.
    birkaç plan/görev verisi olsun. E-posta + şifre yalnız konsoldaki "Sign-in information" alanına girilir;
    repoya ve sohbete yazılmaz.
 5. **Deploy'lar.** Web (`.well-known` dosyaları) ve API (store/sync sınırı, push token uç noktası) canlıda olmalı.
+   API'de `AI_PROVIDER` ve `VISION_PROVIDER` `disabled` olmamalı (`render.yaml`: `openai` / `gemini`); `disabled`
+   iken `ai.enabled=true` Puhu'yu açmaz. Deploy sonrası `GET /v1/content/availability` → `aiCoach: true`.
 
 ## 3. App Review notu (App Store Connect → App Review Information → Notes)
 
@@ -56,8 +59,8 @@ boyunca Puhu, reklam ve satın alma açık, kayıt açılış gününe kadar dav
 PuhuKoç is a study companion for Turkish national exams (YKS, LGS, KPSS, ALES, DGS).
 The app UI is Turkish; English can be selected in Ayarlar (Settings) → Dil ayarları.
 
-Public sign-up opens on our launch day; until then sign-up needs an invite code, so please use the
-demo account in Sign-in information. It is a free student account so you can test the subscription.
+Public sign-up opens on our launch day; until then only invited email addresses can sign up, so please
+use the demo account in Sign-in information. It is a free student account so you can test the subscription.
 
 Subscription (In-App Purchase): Ayarlar → Premium, or tap any locked feature.
 "Satın alımları geri yükle" (Restore Purchases) is at the bottom of the same screen.
