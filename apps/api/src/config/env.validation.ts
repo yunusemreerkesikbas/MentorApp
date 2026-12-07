@@ -87,8 +87,6 @@ const envSchema = z.object({
   REVENUECAT_WEBHOOK_AUTH: z.string().trim().min(16).optional(),
   REVENUECAT_ENTITLEMENT_ID: z.string().trim().min(1).default("premium"),
   REVENUECAT_API_BASE_URL: z.string().url().default("https://api.revenuecat.com"),
-  /** Sandbox purchases (TestFlight, Play license testers) grant Premium. Forbidden in production. */
-  REVENUECAT_ACCEPT_SANDBOX: z.enum(["false", "true"]).default("false"),
 
   // Cloudflare (§8): R2 + Turnstile
   R2_ACCOUNT_ID: z.string().optional(),
@@ -192,14 +190,6 @@ const envSchemaWithLocks = envSchema.superRefine((env, ctx) => {
       code: z.ZodIssueCode.custom,
       path: ["IYZICO_API_KEY"],
       message: "IYZICO_API_KEY/IYZICO_SECRET_KEY are required when PAYMENTS_PROVIDER=iyzico.",
-    });
-  }
-  // TestFlight and Play license testers buy in the sandbox for free: never Premium in production.
-  if (env.REVENUECAT_ACCEPT_SANDBOX === "true" && !isDevToolingAllowed(env)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["REVENUECAT_ACCEPT_SANDBOX"],
-      message: "REVENUECAT_ACCEPT_SANDBOX=true is forbidden in production.",
     });
   }
   // The fake provider signs/verifies webhooks with this HMAC secret — required in that mode.

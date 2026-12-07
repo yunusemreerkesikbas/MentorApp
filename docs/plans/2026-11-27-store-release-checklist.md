@@ -58,7 +58,8 @@ Hazır: entitlement `premium`, Play app, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` EA
 | `REVENUECAT_SECRET_API_KEY` | 3.6 | gizli |
 | `REVENUECAT_WEBHOOK_AUTH` | 3.7 | gizli |
 | `REVENUECAT_ENTITLEMENT_ID` | `premium` | varsayılanı kontrol edilecek |
-| `REVENUECAT_ACCEPT_SANDBOX` | stage'de `true` | production'da env doğrulaması reddeder |
+
+`REVENUECAT_ACCEPT_SANDBOX` 2026-12-06'da kaldırıldı: sandbox satın alma her ortamda Premium açar, gelir kaydı yazmaz.
 
 Ardından bu dalın API'si deploy edilmeli: production API `POST /v1/notifications/mobile-push-tokens` için
 hâlâ 404 veriyor (push teslimini de bu bloklar).

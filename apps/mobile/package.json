@@ -1,6 +1,6 @@
 {
   "name": "@mentor/mobile",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "PuhuKoç Mobile App (Expo / React Native) — exam-agnostic companionship platform.",
   "main": "expo-router/entry",
@@ -13,7 +13,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --experimental-strip-types --test src/lib/*.spec.ts src/stores/*.spec.ts src/i18n/*.spec.ts",
     "clean": "rimraf .expo .turbo dist tsconfig.tsbuildinfo",
-    "eas-build-post-install": "pnpm --filter \"@mentor/mobile^...\" build"
+    "eas-build-post-install": "pnpm --filter \"@mentor/mobile^...\" build",
+    "update:preview": "node scripts/eas-update.mjs preview",
+    "update:production": "node scripts/eas-update.mjs production"
   },
   "dependencies": {
     "@expo-google-fonts/caveat": "^0.4.2",
@@ -24,6 +26,7 @@
     "@mentor/types": "workspace:*",
     "@mentor/ui": "workspace:*",
     "@mentor/validation": "workspace:*",
+    "@sentry/react-native": "~8.28.1",
     "@solar-icons/react-native": "^2.5.0",
     "@tanstack/react-query": "^5.66.0",
     "expo": "~58.0.24",
@@ -44,6 +47,7 @@
     "expo-sharing": "~58.0.23",
     "expo-splash-screen": "~58.0.14",
     "expo-status-bar": "~58.0.5",
+    "expo-updates": "~58.0.23",
     "expo-video": "~58.0.14",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",

@@ -72,10 +72,6 @@ export class StoreSubscriptionsService {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  private get acceptSandbox(): boolean {
-    return this.config.get("REVENUECAT_ACCEPT_SANDBOX", { infer: true }) === "true";
-  }
-
   /** The app's call right after a purchase or a restore: the webhook may arrive seconds later. */
   async syncUser(userId: string): Promise<void> {
     const subscriber = await this.revenueCat.getSubscriber(userId);
@@ -88,8 +84,6 @@ export class StoreSubscriptionsService {
     const parsed = revenueCatWebhookSchema.safeParse(body);
     if (!parsed.success) throw new DomainError(ErrorCode.PAYMENT_WEBHOOK_INVALID, HttpStatus.BAD_REQUEST);
     const { event } = parsed.data;
-    // A sandbox event in production: acknowledge so RevenueCat stops retrying, change nothing.
-    if (event.environment === "SANDBOX" && !this.acceptSandbox) return { received: true, duplicate: false };
 
     // Read the customers BEFORE recording the event: if RevenueCat is unreachable the request fails,
     // nothing is recorded, and RevenueCat's retry runs the whole event again.
@@ -135,7 +129,6 @@ export class StoreSubscriptionsService {
     const now = new Date();
     const snap = resolveStoreSnapshot(subscriber, {
       entitlementId: this.config.get("REVENUECAT_ENTITLEMENT_ID", { infer: true }),
-      acceptSandbox: this.acceptSandbox,
       now,
     });
     if (snap && !(await this.plansRepo.findById(snap.planId, tx))) {
@@ -218,6 +211,8 @@ export class StoreSubscriptionsService {
 
   /** One append-only ledger row per charge / trial / refund event, on the buyer's store row. */
   private async recordLedger(event: RevenueCatEvent, userIds: readonly string[], tx: DatabaseTx): Promise<void> {
+    // A sandbox purchase moves no money: no revenue row, no first-payment reward (invite payouts).
+    if (event.environment === "SANDBOX") return;
     const entry = storeLedgerEntry(event);
     if (!entry) return;
     for (const userId of userIds) {

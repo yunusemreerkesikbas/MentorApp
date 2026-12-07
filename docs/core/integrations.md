@@ -305,6 +305,10 @@ Sources checked 2026-10-05: [OTP API](https://www.netgsm.com.tr/dokuman/#otp-sms
   returns 404, malformed configuration fails visibly. Never publish a placeholder ID. Verify
   `https://puhukoc.com/ads.txt` after domain/DNS/hosting setup and Google's Authorized/Ready status.
   Match the seller ID to the connected demand account. Keep production ad flags off meanwhile.
+- Set web server `ADMOB_PUBLISHER_ID` to the AdMob publisher ID: the `pub-` part of the AdMob app ID
+  (`ca-app-pub-<16 digits>~…`). `/app-ads.txt` serves the same Google DIRECT line with the same rules
+  (blank 404, malformed fails). The App Store and Play listings name `https://puhukoc.com` as the
+  developer website; AdMob crawls `https://puhukoc.com/app-ads.txt` from there.
 - In **Admin → Global settings → Network settings**, keep Programmatic limited ads off until
   the actual data processing, lawful basis for automatic serving in Turkey and updated
   privacy/foreign-transfer copy have passed review. This source change is not a consent signal

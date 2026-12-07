@@ -1,7 +1,8 @@
-const { getDefaultConfig } = require("expo/metro-config");
+const { getSentryExpoConfig } = require("@sentry/react-native/metro");
 
+// Expo's default config plus Sentry's debug ids, which tie each bundle (build or OTA) to its source map.
 /** @type {import('expo/metro-config').MetroConfig} */
-const config = getDefaultConfig(__dirname);
+const config = getSentryExpoConfig(__dirname);
 
 // ponytail: the monorepo writes NodeNext-style relative imports ("./x.js") that point at
 // .ts/.tsx sources. Metro has no TS-aware extension mapping, so retry without the ".js".

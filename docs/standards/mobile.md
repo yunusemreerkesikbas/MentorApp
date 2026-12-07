@@ -20,8 +20,8 @@
 
 ## Versioning & release
 - [x] Mobile **can't be force-updated** → API `/v1` must be backward-compatible; the client tolerates old versions.
-- [ ] Native push in Phase 2 (web bridges with web-push + email). Fast patches via OTA/EAS Update; store
-  release for breaking changes.
+- [ ] Native push in Phase 2 (web bridges with web-push + email). Fast patches via OTA/EAS Update (wired
+  2026-12-06, see Store release); store release for native changes.
 - [x] Build/release via **EAS** (`apps/mobile/eas.json`); pipeline with `expo-cicd-workflows`.
 
 ## Store release
@@ -35,6 +35,26 @@
 - **EAS environment variables** (set on expo.dev, never in the repo): `EXPO_PUBLIC_API_URL`,
   `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (public SDK
   keys) and `GOOGLE_SERVICES_JSON` (a file variable; `app.config.ts` also reads a local `./google-services.json`).
+  Crash reporting adds `EXPO_PUBLIC_SENTRY_DSN` (blank keeps it off) and, in `production` only, `SENTRY_ORG`,
+  `SENTRY_PROJECT` and the secret `SENTRY_AUTH_TOKEN` for the source-map upload. A variable the app config or JS
+  reads must not have `secret` visibility: `eas update` evaluates the config locally and cannot read secrets.
+- **OTA updates (`expo-updates`, 2026-12-06).** `runtimeVersion: { policy: "fingerprint" }`: an update reaches
+  only builds with the same native layer, so publishing after a native change reaches nobody instead of
+  crashing old binaries. `fingerprint.config.js` skips the JS-only `extra` section, so an env change (API URL,
+  ad units) does not cut installed apps off. Publish with `pnpm --filter @mentor/mobile update:preview` or
+  `update:production` plus `--message "…"` (`scripts/eas-update.mjs`): `eas update` ignores the build profiles'
+  `env`, so the script sets the channel's `APP_ENV` and then uploads the update's source maps to Sentry when
+  `SENTRY_AUTH_TOKEN` is set. The upload runs in the local shell, which never sees EAS variables: set
+  `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` there before publishing (a token without the other two
+  stops the script before anything ships; no token publishes with a warning and unreadable OTA stack traces).
+  If only the upload fails, retry it from `apps/mobile` (where `dist` is) with
+  `SENTRY_URL=https://sentry.io/ npx sentry-expo-upload-sourcemaps dist` (or your own `SENTRY_URL`). Production publishes need the owner's OK. A release build applies a new update
+  on the next cold start. Check a build's runtime with `npx expo-updates runtimeversion:resolve --platform <os>`.
+- **Crash reporting (`@sentry/react-native`, 2026-12-06).** Errors only, no performance traces, no default
+  PII; the account id is the only user field (`src/lib/crash-reporting-options.ts`). No DSN or a development
+  bundle keeps it off. `metro.config.js` adds Sentry debug ids, which tie every bundle (build or OTA) to its
+  source map. The `development` and `preview` profiles set `SENTRY_DISABLE_AUTO_UPLOAD`; a `production` build
+  without the three `SENTRY_*` variables fails at the upload step.
 - **Build archive (`.easignore`, repo root).** It replaces `.gitignore` for EAS, so it repeats those rules, and it
   keeps `apps/web/public` because `art.ts` imports from it. On Windows, write a nested folder rule without a
   trailing slash (`apps/web/src`, not `apps/web/src/`); EAS skips the slashed form. Check the archive with
@@ -106,6 +126,10 @@
 - **Android device QA** uses [Maestro CLI and its MCP server](https://docs.maestro.dev/get-started/maestro-mcp). Start the Android emulator and confirm that `adb devices -l` lists it before using `maestro mcp`. On Windows, use the Android SDK `platform-tools` path when ADB is missing from PATH.
 
 ## Geliştirmeler (timeline)
+
+- **2026-12-06 — OTA updates and crash reporting in the first store binary.** `expo-updates` with the
+  fingerprint runtime policy and `@sentry/react-native` (errors only, account id only), per the owner's launch
+  decisions. Updates publish through `scripts/eas-update.mjs`; details under Store release.
 
 - **2026-12-03 — Accessible scrollable sheets on Android.** `DraggableSheet` uses React Native's
   `ScrollView` with an RNGH native gesture for scroll and dismiss coordination. The RNGH 3.3 scroll

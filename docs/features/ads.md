@@ -68,6 +68,7 @@ Configured in Admin `/config` (`Reklamlar` category) and audited via `GET /v1/ad
 
 ## 4. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-06 — `app-ads.txt` for the store apps:** The web serves `/app-ads.txt` with the AdMob seller line from `ADMOB_PUBLISHER_ID` (blank 404, malformed fails, outside the locale proxy), next to `/ads.txt`; both use `apps/web/src/lib/google-seller-txt.ts`. AdMob reads it from the developer website named in the store listings.
 - **2026-12-03 — AdMob Rewarded + SSV & Mobile Banners:** Mobile rewarded ads settle through the signed AdMob SSV callback (`/v1/ads/admob/ssv`, allow-list `ADMOB_REWARDED_AD_UNIT_IDS`); sessions live `ads.rewarded.web.session_ttl_seconds` (default 900 s) and a client close only releases an ad that never showed. Banners ship on blog, community question and announcement; the community overview (Keşfet) banner waits until the mobile hub draws the server's snapshot sections.
 - **2026-11-01..05 — Production Env Guard Unification & `×10` Rewarded Coin Default:** Unified `isProductionEnv()` (`NODE_ENV` + `APP_ENV`) across sample display blocking and rewarded web fail-closed checks, and updated `ads.rewarded.web.reward_coin` default to `10 Coin`.
 - **2026-10-25..27 — Editor-Reviewed Q&A/Announcement Snapshots & Readiness Diagnostics (`0131`, `0132`):** Shipped SHA-256 `contentRevision` approval workflows for `forum.question.end`, `community.question.end`, `community.announcement.end`, and `community.overview`, plus `GET /v1/admin/ads/readiness` and `AdsReadinessSummary.tsx`.

@@ -41,8 +41,6 @@ export interface StoreSnapshot {
 export interface SnapshotOptions {
   /** The RevenueCat entitlement that means Premium (`REVENUECAT_ENTITLEMENT_ID`). */
   entitlementId: string;
-  /** Sandbox purchases (TestFlight, license testers) count only outside production. */
-  acceptSandbox: boolean;
   now: Date;
 }
 
@@ -69,17 +67,21 @@ export function planIdForStoreProduct(productId: string): string {
 
 /**
  * The row state for one subscriber, or null when they have no store purchase we sell (no Premium
- * entitlement, a promotional grant, a sandbox purchase in production, a lifetime product).
+ * entitlement, a promotional grant, a lifetime product).
+ *
+ * Sandbox purchases count, production included: App Review buys in the sandbox against the
+ * production server, and only TestFlight builds and Play license testers can make one. Sandbox
+ * subscriptions renew on an accelerated clock and end on their own within days.
  */
 export function resolveStoreSnapshot(
   subscriber: RevenueCatSubscriber,
-  { entitlementId, acceptSandbox, now }: SnapshotOptions,
+  { entitlementId, now }: SnapshotOptions,
 ): StoreSnapshot | null {
   const entitlement = subscriber.entitlements[entitlementId];
   if (!entitlement) return null;
   const productId = entitlement.product_identifier.split(":")[0] ?? entitlement.product_identifier;
   const sub = subscriber.subscriptions[productId] ?? subscriber.subscriptions[entitlement.product_identifier];
-  if (!sub || (sub.is_sandbox && !acceptSandbox)) return null;
+  if (!sub) return null;
   const provider = STORE_BY_RC[sub.store];
   if (!provider || !sub.expires_date) return null;
 
