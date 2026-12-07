@@ -65,7 +65,7 @@
     },
     {
       "slug": "yks-2026",
-      "name": "YKS 2026",
+      "name": "YKS 2027",
       "family": "YKS",
       "variant": null,
       "isCurrent": true,
@@ -110,7 +110,7 @@
     },
     {
       "slug": "lgs-2026",
-      "name": "LGS 2026",
+      "name": "LGS 2027",
       "family": "LGS",
       "variant": null,
       "isCurrent": true,
@@ -118,7 +118,16 @@
         "kind": "PENALTY",
         "divisor": 3
       },
-      "events": []
+      "events": [
+        {
+          "type": "EXAM_DATE",
+          "eventAt": "2027-06-13T06:30:00.000Z",
+          "source": "MEB ÖDSGM duyurusu",
+          "sourceUrl": "https://www.meb.gov.tr/lgs-kapsamindaki-merkezi-sinavin-tarihi-belli-oldu/haber/42348/tr",
+          "verifiedAt": "2026-12-07T00:00:00.000Z",
+          "verifiedBy": "editorial-seed"
+        }
+      ]
     },
     {
       "slug": "ales-3-2026",
