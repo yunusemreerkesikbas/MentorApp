@@ -42,7 +42,7 @@ Gizli değerler yalnız Render / EAS / Neon'a girer, repoya ve sohbete yazılmaz
 | K3 | ✅ `expo-updates` + Sentry (mobil, 2026-12-06) | Runtime `fingerprint` (yerel değişiklikten sonraki güncelleme eski binary'ye gitmez); Sentry yalnız hata, kullanıcıdan yalnız hesap kimliği, DSN yoksa kapalı. Yayın: `pnpm --filter @mentor/mobile update:production --message "…"` |
 | K4 | ✅ Sürüm `1.0.0` + beyan belgeleri (2026-12-06) | [App Review hazırlığı](./2026-12-01-app-review-prep.md) (review notu, App Privacy, Data safety: AdMob + Sentry) ve [reklam beyanları](./2026-12-03-ads-update-store-declarations.md) ilk sürüme göre |
 | K5 | ✅ Master'da tam CI (2026-12-07) | PR #254 birleşmesi `6761b4f4`, run 47804855907 yeşil |
-| K6 | Sınav takvimi | Resmî tarihler sahipten (S10); seed + canlı satırlar |
+| K6 | ✅ Sınav takvimi (2026-12-07) | LGS 2027 = 13 Haziran 2027 09.30 (MEB); seed adları LGS/YKS 2027. Canlıda tarih API açılışında kendiliğinden eklenir, adlar için S10. KPSS Önlisans/Ortaöğretim 2027 takviminde yok (iki yılda bir): "takvim henüz yayımlanmadı" gösterilir |
 
 ## 4. Sahip işleri
 
@@ -57,7 +57,7 @@ Gizli değerler yalnız Render / EAS / Neon'a girer, repoya ve sohbete yazılmaz
 | S7 | Sentry'de React Native projesi aç. EAS production env: `EXPO_PUBLIC_API_URL=https://api.puhukoc.com`, `GOOGLE_SERVICES_JSON` + FCM v1 anahtarı, `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT` (düz/hassas görünürlük), `SENTRY_AUTH_TOKEN` (gizli). Sentry değişkenleri olmadan production build kaynak haritası adımında durur | K3 |
 | S8 | Hukuk: KVKK aydınlatma + gizlilik politikası: OpenAI/Gemini, Google AdMob, Sentry, RevenueCat; m.9 yurt dışı aktarım | Gönderimden önce |
 | S9 | Neon: canlı DB arşivlenebilir bir branch'te mi (2026-11-29 kesintisi)? Varsayılan branch'e taşı veya ücretli plan; yedek | Yayından önce |
-| S10 | Resmî sınav tarihleri: LGS 2027, KPSS sonraki dönem | K6 |
+| S10 | Deploy sonrası Neon'da adlar: `UPDATE exams SET name = 'LGS 2027' WHERE slug = 'lgs-2026'; UPDATE exams SET name = 'YKS 2027' WHERE slug = 'yks-2026';` LGS başvuru tarihleri MEB kılavuzu çıkınca eklenir | K6 |
 | S11 | ~~`dispatch-daily-reminders` 500'ünün Render log satırı~~ Gerek kalmadı: hata yerelde canlı rolle üretildi (K1) | — |
 | S12 | ✅ Başvuruldu 2026-12-07, onay e-postası bekleniyor. App Store Small Business Program başvurusu (komisyon %30 → %15, yıllık 1 M $ altı). Account Holder başvurur; Paid Apps Agreement önce kabul edilmiş olmalı. Onay sonrası RevenueCat'te Apple uygulama ayarında küçük işletme oranını işaretle (gelir raporu doğru olsun). Google Play'de ilk 1 M $ zaten %15 | S5 ile birlikte |
 | S13 | ✅ DSA beyanı 2026-12-07: tacir değil, AB'de dağıtım yok. Uygulama 148 ülkede (27 AB ülkesi kapalı). AB'ye açılmak için tacir beyanı (herkese açık adres, telefon, e-posta) ve ülke listesine ekleme gerekir | — |
