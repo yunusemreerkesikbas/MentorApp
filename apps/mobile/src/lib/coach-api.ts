@@ -41,9 +41,10 @@ export async function listCoachConversations(
 export async function listCoachMessages(
   conversationId: string,
   pageSize = 40,
+  page = 1,
 ): Promise<CoachConversationMessagesDto> {
   return (await http<CoachConversationMessagesDto>(
-    `/v1/coach/conversations/${conversationId}/messages?page=1&pageSize=${pageSize}`,
+    `/v1/coach/conversations/${conversationId}/messages?page=${page}&pageSize=${pageSize}`,
   )) as CoachConversationMessagesDto;
 }
 

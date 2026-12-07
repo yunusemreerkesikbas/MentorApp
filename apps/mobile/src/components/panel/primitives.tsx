@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { CloseCircleIcon } from "@solar-icons/react-native/linear/close-circle";
 import {
   Pressable,
   StyleSheet,
@@ -278,8 +277,8 @@ export function ActionSheet({
 }
 
 /**
- * The web's titled sheet frame: grab handle, centred title with a close button, a hairline, a
- * scrolling body and an optional pinned footer. Draggable from handle/header and from the body
+ * Titled sheet with a grab handle, centred title, scrolling body and optional pinned footer.
+ * Draggable from handle/header and from the body
  * when scrolled to the top (`scrollY <= 1`).
  */
 export function FormSheet({
@@ -294,10 +293,10 @@ export function FormSheet({
 }: {
   visible: boolean;
   title: string;
-  /** The close button's and the scrim's screen-reader label. */
+  /** The scrim's screen-reader label. */
   closeLabel: string;
   onClose: () => void;
-  /** While a write is in flight the sheet stays open: close, scrim and back do nothing. */
+  /** Locks dismissal while a write is in flight. */
   closeDisabled?: boolean;
   /** iOS only: the sheet has finished closing, so the next modal may open. */
   onDismiss?: () => void;
@@ -313,17 +312,6 @@ export function FormSheet({
         <AppText accessibilityRole="header" numberOfLines={1} style={styles.formSheetTitle}>
           {title}
         </AppText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={closeLabel}
-          accessibilityState={{ disabled: closeDisabled }}
-          disabled={closeDisabled}
-          hitSlop={8}
-          onPress={onClose}
-          style={[styles.formSheetClose, closeDisabled && { opacity: 0.4 }]}
-        >
-          <CloseCircleIcon size={26} color={palette.secondary} />
-        </Pressable>
       </View>
       <View style={[styles.hairline, { backgroundColor: palette.playLine }]} />
     </>
@@ -417,21 +405,13 @@ const styles = StyleSheet.create({
   formSheetHeader: {
     minHeight: 52,
     justifyContent: "center",
-    paddingHorizontal: 52,
+    paddingHorizontal: 16,
   },
   formSheetTitle: {
     fontSize: 16,
     lineHeight: 22,
     fontWeight: "800",
     textAlign: "center",
-  },
-  formSheetClose: {
-    position: "absolute",
-    right: 12,
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
   },
   hairline: {
     height: StyleSheet.hairlineWidth,

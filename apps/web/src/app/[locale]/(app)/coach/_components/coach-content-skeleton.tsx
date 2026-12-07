@@ -2,21 +2,18 @@
 
 import { Skeleton, SkeletonGroup } from "@mentor/ui";
 import { useTranslations } from "next-intl";
-import { CoachChatBackdrop } from "./coach-chat-backdrop";
 
 const hairline = "color-mix(in srgb, var(--color-main) 8%, transparent)";
 
 /**
  * Koç chat loading layout. Mirrors CoachChatShell's new-chat landing: history rail (desktop),
- * greeting + Puhu, starter chips, composer card and disclaimer, on the same pastel backdrop.
+ * greeting + Puhu, starter chips, composer card and privacy note on the same canvas.
  */
 export function CoachChatSkeleton() {
   const t = useTranslations("coach");
 
   return (
-    <div className="relative flex h-[calc(100dvh-4rem-80px-env(safe-area-inset-bottom))] w-full overflow-hidden lg:h-screen">
-      {/* Outside the group so the backdrop does not fade in and flash when the page swaps in. */}
-      <CoachChatBackdrop />
+    <div className="relative flex h-[calc(100dvh-4rem-80px-env(safe-area-inset-bottom))] w-full overflow-hidden bg-[var(--color-bg)] lg:h-screen">
       <SkeletonGroup label={t("loading")} className="relative z-[1] flex min-h-0 w-full">
 
       {/* History rail: title row, new chat, memory, recent chats. */}
@@ -78,8 +75,7 @@ export function CoachChatSkeleton() {
               </div>
             </div>
             <div className="mt-1.5 flex flex-col items-center gap-1">
-              <Skeleton className="h-2.5 w-64 max-w-full rounded-[var(--radius-card)]" />
-              <Skeleton className="h-2.5 w-80 max-w-full rounded-[var(--radius-card)]" />
+              <Skeleton className="h-3 w-52 max-w-full rounded-[var(--radius-card)]" />
             </div>
           </div>
         </div>

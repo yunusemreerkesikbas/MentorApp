@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { useState, type ComponentRef, type ReactNode, type Ref } from "react";
+import { ActivityIndicator, Linking, Pressable, ScrollView, TextInput, View } from "react-native";
 import { Image } from "expo-image";
 import { PanelRightIcon } from "@solar-icons/react-native/linear/panel-right";
 import { Plane2Icon } from "@solar-icons/react-native/linear/plane-2";
@@ -9,6 +9,7 @@ import { firstName, greetingKeyForHour } from "@mentor/core";
 import type { CoachConversationDto } from "@mentor/types";
 import { art } from "../../lib/art.js";
 import { deleteCoachConversation } from "../../lib/coach-api.js";
+import type { CoachComposerAccessNotice } from "../../lib/coach-composer-access.js";
 import { fontFamilyFor } from "../../lib/fonts.js";
 import { cardShadow } from "../../lib/layout.js";
 import { useIsPremium } from "../../lib/premium.js";
@@ -19,8 +20,6 @@ import { useThemeTokens } from "../../providers/theme-provider.js";
 import { BottomSheet } from "../panel/primitives.js";
 import { AppText, Button, Chip, ConfirmDialog } from "../ui/index.js";
 import { CoachProfileMemoryCard } from "./coach-profile-memory-card.js";
-
-export { AmbientBackdrop as CoachChatBackdrop } from "../ui/ambient-backdrop.js";
 
 export function CoachHistoryButton({ onPress }: { onPress: () => void }) {
   const t = useTranslations("coach");
@@ -108,12 +107,15 @@ export function CoachHistorySheet({ open, conversations, selectedId, onClose, on
   </BottomSheet>;
 }
 
-export function CoachComposer({ value, busy, canChat, error, remaining, keyboardOpen, upgrade, onChange, onSend, children }: {
+export function CoachComposer({ inputRef, value, busy, canChat, historyBlocked, error, remaining, accessNotice, keyboardOpen, upgrade, onChange, onSend, children }: {
+  inputRef: Ref<ComponentRef<typeof TextInput>>;
   value: string;
   busy: boolean;
   canChat: boolean;
+  historyBlocked: boolean;
   error: string | null;
   remaining?: number;
+  accessNotice?: CoachComposerAccessNotice;
   keyboardOpen: boolean;
   /** Set while chat needs Premium and the store sells it (the web gate's upgrade button). */
   upgrade?: { label: string; onPress: () => void };
@@ -126,18 +128,19 @@ export function CoachComposer({ value, busy, canChat, error, remaining, keyboard
   const { locale } = useLocale();
   const { palette, radii, space, touchTargets, typeScale } = useThemeTokens();
   const [linkError, setLinkError] = useState(false);
-  const disabled = busy || !canChat || !value.trim();
+  const editable = !busy && canChat && !historyBlocked;
+  const disabled = !editable || !value.trim();
   return <View style={{ gap: space.xs, paddingHorizontal: space.lg, paddingBottom: space.sm }}>
     {!keyboardOpen ? children : null}
     {remaining !== undefined ? <AppText variant="micro" tone="muted" style={{ textAlign: "center" }}>{t("remaining_messages", { count: remaining })}</AppText> : null}
-    {!canChat ? <AppText variant="caption" tone="secondary" style={{ textAlign: "center" }}>{t("access_unavailable")}</AppText> : null}
+    {accessNotice ? <AppText variant="caption" tone="secondary" accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{t(accessNotice)}</AppText> : null}
     {!canChat && upgrade ? <Button label={upgrade.label} onPress={upgrade.onPress} /> : null}
     {error ? <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{error}</AppText> : null}
     <View style={[cardShadow, { backgroundColor: palette.surface, borderRadius: radii.card, padding: space.sm, gap: space.xs }]}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
         <Image source={art.puhuDefault} contentFit="contain" style={{ width: 28, height: 28, marginTop: space.sm }} />
-        <TextInput accessibilityLabel={t("input_label")} value={value} onChangeText={onChange} multiline
-          placeholder={t("input_placeholder")} placeholderTextColor={palette.secondary} editable={!busy && canChat}
+        <TextInput ref={inputRef} accessibilityLabel={t("input_label")} value={value} onChangeText={onChange} multiline
+          placeholder={t("input_placeholder")} placeholderTextColor={palette.secondary} editable={editable}
           style={{ flex: 1, minHeight: touchTargets.min, maxHeight: 222, paddingVertical: space.sm, paddingHorizontal: 0, color: palette.main, fontSize: typeScale.body.fontSize, fontFamily: fontFamilyFor(typeScale.body.fontWeight) }} />
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={busy ? t("sending_cta") : t("send_cta")}
@@ -146,18 +149,15 @@ export function CoachComposer({ value, busy, canChat, error, remaining, keyboard
         {busy ? <ActivityIndicator color={palette.ctaPlayInk} /> : <Plane2Icon size={20} color={palette.ctaPlayInk} />}
       </Pressable>
     </View>
-    {!keyboardOpen ? <>
-      <AppText variant="micro" tone="secondary" style={styles.notice}>{t("disclaimer")}</AppText>
-      <AppText variant="micro" tone="secondary" style={styles.notice}>{t("privacy_notice")}</AppText>
+    {!keyboardOpen ? <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", columnGap: space.xs }}>
+      <AppText variant="micro" tone="secondary" style={{ flexShrink: 1, textAlign: "center" }}>{t("privacy_notice")}</AppText>
       <Pressable accessibilityRole="link" onPress={() => {
         setLinkError(false);
         void Linking.openURL(signupLegalUrl("privacy", locale)).catch(() => setLinkError(true));
-      }} style={{ minHeight: touchTargets.min, alignItems: "center", justifyContent: "center" }}>
-        <AppText variant="micro" style={{ color: palette.progress }}>{t("privacy_link")}</AppText>
+      }} style={{ minWidth: touchTargets.min, minHeight: touchTargets.min, alignItems: "center", justifyContent: "center" }}>
+        <AppText variant="micro" style={{ textDecorationLine: "underline" }}>{t("privacy_link")}</AppText>
       </Pressable>
-    </> : null}
+    </View> : null}
     {linkError ? <AppText tone="danger" variant="caption">{common("error_body")}</AppText> : null}
   </View>;
 }
-
-const styles = StyleSheet.create({ notice: { fontSize: 10, lineHeight: 13, textAlign: "center" } });

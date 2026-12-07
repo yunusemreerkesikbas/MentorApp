@@ -1,4 +1,19 @@
-import type { CoachConversationMessagesDto } from "@mentor/types";
+import type { CoachConversationMessagesDto, CoachMessageDto } from "@mentor/types";
+
+export function nextCoachMessagePage({ page, pageSize, total }: CoachConversationMessagesDto) {
+  return page * pageSize < total ? page + 1 : undefined;
+}
+
+/** A new message on another device can shift a row onto the next offset-based page. */
+export function mergeCoachMessagePages(pages: CoachConversationMessagesDto[]): CoachMessageDto[] {
+  const messages = new Map<string, CoachMessageDto>();
+  for (const { items } of pages) {
+    for (const item of items) {
+      if (!messages.has(item.id)) messages.set(item.id, item);
+    }
+  }
+  return [...messages.values()];
+}
 
 export type CoachChatRoute = {
   seed?: string;

@@ -29,6 +29,10 @@ export function isCommunityPath(pathname: string): boolean {
   return /(?:^|\/)(?:community|topluluk)(?:\/|$)/.test(pathname);
 }
 
+export function isPuhuChatPath(pathname: string): boolean {
+  return /^\/(?:(?:tr|en)\/)?(?:coach\/chat|koc\/sohbet)\/?$/.test(pathname);
+}
+
 /**
  * Surfaces that replace the app header + tab bar on mobile.
  * The notebook keeps them: it is a daily habit inside the app, not a canvas that needs the chrome gone.

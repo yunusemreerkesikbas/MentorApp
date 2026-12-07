@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, View, type ScrollViewInstance } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { View, type TextInput } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiClientError } from "@mentor/api-client";
 import { CoachCommunitySource } from "../../../components/coach/coach-community-source.js";
-import { CoachMessageBubble } from "../../../components/coach/coach-message-bubble.js";
-import { CoachChatBackdrop, CoachComposer, CoachHistoryButton, CoachHistorySheet, CoachWelcome } from "../../../components/coach/coach-chat-chrome.js";
+import { CoachTranscript, type LiveCoachReply } from "../../../components/coach/coach-transcript.js";
+import { CoachComposer, CoachHistoryButton, CoachHistorySheet, CoachWelcome } from "../../../components/coach/coach-chat-chrome.js";
 import { useKeyboardOpen } from "../../../components/navigation/role-tab-bar.js";
 import {
-  AppText,
   Chip,
   ScreenLoadingSkeleton,
   StateView,
@@ -18,9 +17,10 @@ import {
   fetchCoachAccess,
   fetchCoachProfile,
   listCoachConversations,
-  listCoachMessages,
 } from "../../../lib/coach-api.js";
-import { afterConversationDelete, communityPlanTarget, openCoachChat, restoreDraft, settleAfterReply, type CoachChatRoute } from "../../../lib/coach-chat-state.js";
+import { afterConversationDelete, communityPlanTarget, mergeCoachMessagePages, openCoachChat, restoreDraft, settleAfterReply, type CoachChatRoute } from "../../../lib/coach-chat-state.js";
+import { coachComposerAccess } from "../../../lib/coach-composer-access.js";
+import { coachMessageHistory } from "../../../lib/coach-message-history.js";
 import { getForumCoachBridge } from "../../../lib/forum-api.js";
 import { haptics } from "../../../lib/haptics.js";
 import { tabBarClearance } from "../../../lib/layout.js";
@@ -48,7 +48,7 @@ export default function CoachScreen() {
 function CoachChat({ entry }: { entry: CoachChatRoute }) {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { palette, space } = useThemeTokens();
+  const { mode, palette, space } = useThemeTokens();
   const t = useTranslations("coach");
   const tCommon = useTranslations("common");
   const tPuhu = useTranslations("puhu");
@@ -59,9 +59,9 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   const [ephemeralFollowUps, setEphemeralFollowUps] = useState<string[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   // The reply being written: `user` is the sent text (null on regenerate), `replacing` the reply it rewrites.
-  const [live, setLive] = useState<{ user: string | null; coach: string; replacing?: string } | null>(null);
+  const [live, setLive] = useState<LiveCoachReply | null>(null);
   const keyboardOpen = useKeyboardOpen();
-  const transcriptRef = useRef<ScrollViewInstance>(null);
+  const composerInput = useRef<ComponentRef<typeof TextInput>>(null);
 
   const accessQuery = useQuery({
     queryKey: ["coach", "access"],
@@ -79,26 +79,18 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
     ? conversationsQuery.data?.[0]?.id ?? null
     : chat.conversationId;
 
-  const messagesQuery = useQuery({
-    queryKey: ["coach", "messages", resolvedConversationId],
-    queryFn: () => loadMessages(resolvedConversationId!),
-    enabled: Boolean(resolvedConversationId),
-  });
+  const messagesQuery = useInfiniteQuery(coachMessageHistory(resolvedConversationId));
+  const pages = messagesQuery.data?.pages;
+  const messages = useMemo(() => mergeCoachMessagePages(pages ?? []), [pages]);
+  const latestPage = pages?.[0];
+  const transcriptError = messagesQuery.isLoadingError || (chat.conversationId === undefined && conversationsQuery.isLoadingError);
 
-  // API returns newest-first; display oldest -> newest
-  const chronologicalMessages = messagesQuery.data?.items
-    ? [...messagesQuery.data.items].reverse()
-    : [];
-
-  const canChat = accessQuery.data?.canChat ?? true;
+  const { canChat, remaining, notice } = coachComposerAccess(accessQuery.data);
   const paywall = usePaywall();
   const { locale } = useLocale();
   const upgrade = !canChat && accessQuery.data?.reason === "PAYMENT_PREMIUM_REQUIRED" && paywall.canSell
     ? { label: (locale === "en" ? premiumEn : premiumTr).coachUpgrade, onPress: () => paywall.open("coach.chat") }
     : undefined;
-  const remainingMessages =
-    accessQuery.data?.freeCoinMessagesRemainingToday ??
-    accessQuery.data?.dailyMessagesRemaining;
   // A new chat from a community question reads the bridge; an existing thread carries its source.
   const pendingThreadId = chat.context.contextCommunityThreadId;
   const bridgeQuery = useQuery({
@@ -114,17 +106,16 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   }, [bridgeFailed]);
   const communityCard = pendingThreadId
     ? bridgeQuery.data ? { source: bridgeQuery.data } : null
-    : messagesQuery.data?.origin ? { source: messagesQuery.data.communitySource } : null;
-  const communityConversationId = communityPlanTarget(messagesQuery.data, resolvedConversationId);
+    : latestPage?.origin ? { source: latestPage.communitySource } : null;
+  const communityConversationId = communityPlanTarget(latestPage, resolvedConversationId);
 
-  const lastCoachId = [...chronologicalMessages].reverse().find((message) => message.role !== "USER")?.id ?? null;
+  const lastCoachId = messages.find((message) => message.role !== "USER")?.id ?? null;
   const isInitialLoading = !live && (
     profileQuery.isPending ||
     (chat.conversationId === undefined && conversationsQuery.isPending) ||
-    messagesQuery.isLoading);
+    (Boolean(resolvedConversationId) && messagesQuery.isPending));
 
-  const refreshCoach = async (convId?: string | null) => {
-    const targetId = convId ?? resolvedConversationId;
+  const refreshCoach = useCallback(async (targetId?: string | null) => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["coach", "access"] }),
       queryClient.invalidateQueries({ queryKey: ["coach", "conversations"] }),
@@ -139,7 +130,17 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
       queryClient.invalidateQueries({ queryKey: ["economy", "balance"] }),
       queryClient.invalidateQueries({ queryKey: ["plan-tasks"] }),
     ]);
-  };
+  }, [queryClient]);
+  const refreshActions = useCallback(() => { void refreshCoach(resolvedConversationId); }, [refreshCoach, resolvedConversationId]);
+  const saveFeedbackInHistory = useCallback((id: string, feedback: number | null) => {
+    queryClient.setQueryData(coachMessageHistory(resolvedConversationId).queryKey, (history) => history && ({
+      ...history,
+      pages: history.pages.map((page) => ({
+        ...page,
+        items: page.items.map((message) => message.id === id ? { ...message, feedback } : message),
+      })),
+    }));
+  }, [queryClient, resolvedConversationId]);
 
   const handleSend = async (overrideText?: string) => {
     const text = (overrideText ?? chat.draft).trim();
@@ -193,8 +194,12 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
 
   // The saved rows are in the cache before the live bubble goes, so the reply never blinks out.
   const settleReply = (conversationId: string) => settleAfterReply(
-    () => queryClient.fetchQuery({ queryKey: ["coach", "messages", conversationId], queryFn: () => loadMessages(conversationId), staleTime: 0 }),
-    () => refreshCoach(conversationId),
+    async () => {
+      const history = coachMessageHistory(conversationId);
+      await queryClient.cancelQueries({ queryKey: history.queryKey, exact: true });
+      await queryClient.fetchInfiniteQuery({ ...history, staleTime: 0 });
+    },
+    () => refreshCoach(),
   );
 
   // A broken stream may already have used quota or Coin (web refreshPremiumQuota + notifyEconomyChanged).
@@ -224,8 +229,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
-      <CoachChatBackdrop />
+    <View style={{ flex: 1, backgroundColor: mode === "light" ? palette.surface : palette.bg }}>
       <View style={{ paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs }}>
         <CoachHistoryButton onPress={() => setHistoryOpen(true)} />
         {communityCard ? <View style={{ marginTop: space.sm }}><CoachCommunitySource source={communityCard.source} /></View> : null}
@@ -234,69 +238,52 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
         <View style={{ flex: 1, overflow: "hidden" }}>
           <ScreenLoadingSkeleton />
         </View>
-      ) : messagesQuery.isError ? (
+      ) : transcriptError ? (
         <View style={{ flex: 1, justifyContent: "center", paddingHorizontal: space.lg }}>
           <StateView
             title={tCommon("error_title")}
             body={tCommon("error_body")}
             actionLabel={tCommon("retry")}
-            onAction={() => void messagesQuery.refetch()}
+            onAction={() => void (messagesQuery.isLoadingError ? messagesQuery.refetch() : conversationsQuery.refetch())}
             tone="error"
           />
         </View>
-      ) : chronologicalMessages.length === 0 && !live ? (
+      ) : messages.length === 0 && !live ? (
         <CoachWelcome compact={Boolean(communityCard)} />
       ) : (
-        <ScrollView
-          ref={transcriptRef}
-          keyboardShouldPersistTaps="handled"
-          contentInsetAdjustmentBehavior="automatic"
-          style={{ flex: 1 }}
-          onContentSizeChange={() => transcriptRef.current?.scrollToEnd({ animated: false })}
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingVertical: space.sm,
-            paddingHorizontal: space.lg,
-            gap: space.md,
-          }}
-        >
-          {chronologicalMessages.map((msg) => live?.replacing === msg.id && live.coach ? null : (
-            <CoachMessageBubble
-              key={msg.id}
-              message={msg}
-              onActionMutated={() => void refreshCoach()}
-              onRegenerate={msg.id === lastCoachId && !sending ? () => void handleRegenerate() : undefined}
-              communityConversationId={communityConversationId}
-            />
-          ))}
-          {live?.user ? <CoachMessageBubble message={{ id: "live-user", role: "USER", content: live.user, sources: [], feedback: null, createdAt: "" }}
-            onActionMutated={() => undefined} /> : null}
-          {live && (live.coach || !live.replacing) ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              {/* Only "typing" is announced: a live region on the growing text re-reads every chunk in TalkBack. */}
-              {live.coach ? <AppText variant="body" tone="main" style={{ flex: 1 }}>{live.coach}</AppText> : (
-                <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                  <ActivityIndicator color={palette.secondary} />
-                  <AppText variant="caption" tone="secondary">{tPuhu("typing")}</AppText>
-                </View>
-              )}
-            </View>
-          ) : null}
-        </ScrollView>
+        <CoachTranscript
+          key={resolvedConversationId ?? "new"}
+          messages={messages}
+          live={live}
+          lastCoachId={lastCoachId}
+          busy={sending}
+          communityConversationId={communityConversationId}
+          hasOlder={messagesQuery.hasNextPage}
+          loadingOlder={messagesQuery.isFetchingNextPage}
+          olderError={messagesQuery.isFetchNextPageError}
+          historyBusy={messagesQuery.isFetching}
+          onLoadOlder={() => { void messagesQuery.fetchNextPage({ cancelRefetch: false }); }}
+          onRegenerate={() => { void handleRegenerate(); }}
+          onFeedbackSaved={saveFeedbackInHistory}
+          onActionMutated={refreshActions}
+        />
       )}
       <View style={{ paddingBottom: keyboardOpen ? space.xs : tabBarClearance(insets.bottom) - space.md }}>
-        <CoachComposer value={chat.draft} busy={sending} canChat={canChat} error={errorMessage} keyboardOpen={keyboardOpen}
-          remaining={remainingMessages} upgrade={upgrade}
+        <CoachComposer inputRef={composerInput} value={chat.draft} busy={sending} canChat={canChat} historyBlocked={isInitialLoading || transcriptError} error={errorMessage} keyboardOpen={keyboardOpen}
+          remaining={remaining} accessNotice={notice} upgrade={upgrade}
           onChange={(draft) => setChat((current) => ({ ...current, draft }))} onSend={() => void handleSend()}>
           {!isInitialLoading && !live &&
-          !messagesQuery.isError &&
+          !transcriptError &&
           (profileQuery.data?.calibrationStatus === "COMPLETED" ||
             profileQuery.data?.calibrationStatus === "SKIPPED") ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.sm, paddingBottom: space.sm }}>
-              {(chronologicalMessages.length === 0
+              {(messages.length === 0
                 ? [t("starter_plan"), t("starter_focus"), t("starter_exam")]
                 : ephemeralFollowUps).map((prompt) => <Chip key={prompt} label={prompt}
-                  onPress={() => setChat((current) => ({ ...current, draft: prompt }))}
+                  onPress={() => {
+                    setChat((current) => ({ ...current, draft: prompt }));
+                    if (canChat) composerInput.current?.focus();
+                  }}
                   style={{ backgroundColor: palette.surface, borderWidth: 0 }} />)}
             </View>
           ) : null}
@@ -307,5 +294,3 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
     </View>
   );
 }
-
-const loadMessages = (conversationId: string) => listCoachMessages(conversationId, 40);

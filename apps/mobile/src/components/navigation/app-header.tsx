@@ -17,9 +17,12 @@ import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "../ui/text.js";
-import { ThemeLamp } from "./theme-lamp.js";
+import { THEME_LAMP_SIZE, ThemeLamp } from "./theme-lamp.js";
 
 const AVATAR_SIZE = 44;
+const BELL_SIZE = 44;
+const ACTION_GAP = 4;
+const ROW_PADDING = 16;
 
 /**
  * The app's top bar on tab screens, from the web's phone header (`app-nav.tsx`): avatar and
@@ -52,8 +55,9 @@ export function AppHeader() {
   });
   const balance = balanceQuery.data ?? null;
   const unread = unreadQuery.data ?? 0;
+  const rowPadding = compact ? space.sm : ROW_PADDING;
 
-  return (
+  const header = (
     <View
       style={[
         styles.bar,
@@ -64,7 +68,7 @@ export function AppHeader() {
         },
       ]}
     >
-      <View style={[styles.row, compact && { gap: space.sm, paddingHorizontal: space.sm }]}>
+      <View style={[styles.row, { paddingHorizontal: rowPadding }, compact && { gap: space.sm }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("profile_link")}
@@ -131,7 +135,7 @@ export function AppHeader() {
               />
             </View>
           ) : null}
-          <ThemeLamp />
+          <View style={styles.lampSlot} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
@@ -152,6 +156,16 @@ export function AppHeader() {
         </View>
       </View>
     </View>
+  );
+
+  return (
+    <>
+      {header}
+      <ThemeLamp
+        top={insets.top + (APP_HEADER_HEIGHT - THEME_LAMP_SIZE) / 2}
+        right={rowPadding + BELL_SIZE + ACTION_GAP}
+      />
+    </>
   );
 }
 
@@ -217,7 +231,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingHorizontal: 16,
   },
   avatar: {
     width: AVATAR_SIZE,
@@ -252,7 +265,7 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: ACTION_GAP,
   },
   pills: {
     flexDirection: "row",
@@ -267,9 +280,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
+  lampSlot: {
+    width: THEME_LAMP_SIZE,
+  },
   bell: {
-    width: 44,
-    height: 44,
+    width: BELL_SIZE,
+    height: BELL_SIZE,
     alignItems: "center",
     justifyContent: "center",
   },
