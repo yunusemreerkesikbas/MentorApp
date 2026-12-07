@@ -54,11 +54,11 @@ const LEGAL_COPY = {
   kvkk: {
     tr: `## Veri Sorumlusunun Kimliği
 
-6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında veri sorumlusu ${CONTROLLER_TR} adresindeki Yunus Emre Erkesikbaş'tır. Bu metin, PuhuKoç web uygulamasındaki kişisel veri işleme faaliyetleri hakkında ilgili kişileri bilgilendirir.
+6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında veri sorumlusu ${CONTROLLER_TR} adresindeki Yunus Emre Erkesikbaş'tır. Bu metin, PuhuKoç web sitesi ile iOS ve Android mobil uygulamalarındaki kişisel veri işleme faaliyetleri hakkında ilgili kişileri bilgilendirir.
 
 ## İşlenen Kişisel Veriler
 
-Hesap ve iletişim verileri (ad soyad, kullanıcı adı, e-posta), üyelik ve güvenlik kayıtları, sınav türü ve hedefleri, çalışma planı ve seansları, deneme sonuçları, duygu check-in'leri, yüklenen görseller, yanlış defteri ve hedef panosu içerikleri, AI koç görüşmeleri, topluluk gönderileri ve etkileşimleri, insan koçluğu bağlantı ve ilerleme sinyalleri, abonelik ve ödeme işlem referansları, cihaz ve teknik günlükler işlenebilir. Kart bilgileri PuhuKoç tarafından saklanmaz; ödeme sağlayıcısı iyzico tarafından işlenir. Doğum tarihi toplanmaz; kayıt sırasında yalnızca 13 yaş ve üzeri olunduğuna dair öz beyan alınır.
+Hesap ve iletişim verileri (ad soyad, kullanıcı adı, e-posta), üyelik ve güvenlik kayıtları, sınav türü ve hedefleri, çalışma planı ve seansları, deneme sonuçları, duygu check-in'leri, yüklenen görseller, yanlış defteri ve hedef panosu içerikleri, AI koç görüşmeleri, topluluk gönderileri ve etkileşimleri, insan koçluğu bağlantı ve ilerleme sinyalleri, abonelik ve ödeme işlem referansları, cihaz ve teknik günlükler işlenebilir. Mobil uygulamada bunlara ek olarak bildirim belirteci (push token), uygulama ve işletim sistemi sürümü, hata kayıtları ve uygulama mağazası abonelik işlem referansları işlenir. Kart bilgileri PuhuKoç tarafından saklanmaz; web ödemeleri iyzico, mobil uygulama içi satın almalar Apple App Store veya Google Play tarafından işlenir. Doğum tarihi toplanmaz; kayıt sırasında yalnızca 13 yaş ve üzeri olunduğuna dair öz beyan alınır.
 
 ## İşleme Amaçları ve Hukuki Sebepler
 
@@ -66,11 +66,17 @@ Veriler; hesabın kurulması ve güvenli işletilmesi, sözleşmenin ifası, ça
 
 ## Aktarım ve Yurt Dışı Hizmet Sağlayıcıları
 
-Hizmetin çalışması için veriler, amaçla sınırlı ve gerekli olduğu ölçüde Render (uygulama barındırma), Neon (veritabanı), Cloudflare (güvenlik, Turnstile ve R2 depolama), Resend (işlemsel e-posta), iyzico (ödeme), Sentry (hata izleme), Google (OAuth, sınırlı reklamlar ve yalnız izin verilirse Analytics), OpenAI (metin ve içerik tabanlı AI işlemleri) ve Gemini (görselden konu sınıflandırma) gibi hizmet sağlayıcılarla paylaşılabilir. AI sağlayıcılarına mümkün olduğunca kişisel veriden arındırılmış özet gönderilir; ödeme, kimlik ve iletişim bilgileri AI istemlerine kasıtlı olarak dahil edilmez. Sağlayıcıların yurt dışında bulunması veya yurt dışındaki altyapıdan hizmet vermesi halinde KVKK'nın yurt dışı aktarım hükümleri uygulanır.
+Hizmetin çalışması için veriler, amaçla sınırlı ve gerekli olduğu ölçüde Render (uygulama barındırma), Neon (veritabanı), Cloudflare (güvenlik, Turnstile ve R2 depolama), Resend (işlemsel e-posta), iyzico (web ödemeleri), Apple ve Google (uygulama mağazaları, uygulama içi satın alma, Apple ile giriş ve Google ile giriş), RevenueCat (mağaza aboneliklerinin doğrulanması ve yönetimi), Expo (mobil bildirimlerin iletilmesi ve uygulama güncellemeleri), Sentry (hata izleme; mobil uygulamada yalnız hesap kimliğiyle), Google (OAuth, web'de sınırlı reklamlar, mobil uygulamada AdMob reklamları ve yalnız izin verilirse Analytics), OpenAI (metin ve içerik tabanlı AI işlemleri) ve Gemini (görselden konu sınıflandırma) gibi hizmet sağlayıcılarla paylaşılabilir. AI sağlayıcılarına mümkün olduğunca kişisel veriden arındırılmış özet gönderilir; ödeme, kimlik ve iletişim bilgileri AI istemlerine kasıtlı olarak dahil edilmez.
+
+## Yurt Dışına Aktarım (KVKK m.9)
+
+iyzico dışındaki hizmet sağlayıcıların sunucuları veya altyapıları başta Amerika Birleşik Devletleri ve Avrupa Birliği ülkeleri olmak üzere yurt dışında bulunabilir. Bu nedenle yukarıdaki veriler, hizmetin sunulması için zorunlu olduğu ölçüde yurt dışına aktarılır. Aktarımlar KVKK m.9 uyarınca, Kişisel Verileri Koruma Kurulu'nca hakkında yeterlilik kararı verilmiş ülkelere ya da yeterlilik kararı bulunmayan durumlarda Kurul'ca ilan edilen standart sözleşmeler gibi uygun güvencelerden biri sağlanarak yapılır. Aktarılan veriler, ilgili sağlayıcının hizmeti için gerekli olanla sınırlıdır.
 
 ## Saklama ve Güvenlik
 
 Türkiye'deki uygun anonim ve Free ziyaretçilere blog yazısı sonunda tek, kişiselleştirilmemiş Google reklamı otomatik gösterilebilir. Premium ve STAFF reklamsızdır. Analitik tercihi reklam gösterimini değiştirmez; Google Analytics yalnız ayrı kabul sonrasında yüklenir. Kişiselleştirilmiş reklam ve davranışsal hedefleme kapalıdır. Google, reklamı iletmek için IP adresini; programatik sınırlı reklam açıkken sahte trafik ve kötüye kullanım tespiti için çerez ve yerel depolamayı kullanabilir ve yurt dışında veri işleyebilir. Google'ın [veri kullanımı açıklaması](https://policies.google.com/technologies/partner-sites) bu işlemeyi açıklar. Profilde veya içerikte daha sıkı çocuk/genç reklam koruması uygulanır; profil, sınav sonucu ve AI görüşmeleri reklam sağlayıcısına gönderilmez. Analitik tercihi [çerez tercihleri](/cerez-tercihleri) ekranında değiştirilebilir; analitiği reddetmek reklamları kaldırmaz.
+
+Mobil uygulamada Free kullanıcılara Google AdMob aracılığıyla kişiselleştirilmemiş banner reklamlar ve kullanıcının kendi isteğiyle izlediği ödüllü reklamlar gösterilebilir; Premium kullanıcılar reklam görmez. Reklam istekleri kişiselleştirme kapalı ve yaşa uygun içerik derecelendirmesiyle yapılır; reklam kimliğiyle uygulamalar arası takip yapılmaz ve bunun için izin istenmez. Ödüllü reklamın tamamlandığını doğrulamak için Google, hesap kimliğini ve reklam oturum kimliğini PuhuKoç sunucusuna iletir. Google, reklamı iletmek ve kötüye kullanımı önlemek için cihaz ve ağ bilgilerini yurt dışında işleyebilir.
 
 Veriler yalnız işleme amacı, sözleşme ilişkisi, güvenlik ihtiyacı ve uygulanabilir yasal yükümlülükler için gerekli süre boyunca tutulur. Hesap silme talebinde profil ve davranışsal serbest metin silinir veya anonimleştirilir; ödeme, güvenlik, uyuşmazlık ve append-only defter kayıtları mevzuat ya da hakların korunması için gerekli olduğu ölçüde anonim veya sınırlı biçimde korunabilir. Erişim kontrolü, RLS, şifreleme, kısa ömürlü oturumlar, kayıt ve izleme tedbirleri uygulanır.
 
@@ -83,11 +89,11 @@ KVKK m.11 uyarınca verilerinizin işlenip işlenmediğini öğrenme, bilgi iste
 Bekleme listesine yazdığın e-posta adresini yalnızca PuhuKoç açıldığında ve davetin hazır olduğunda sana haber vermek için işleriz. Kayıt olduğunda bu kayıt silinir. Kayıt olmazsan listeye katıldığın, davet edildiysen davet edildiğin tarihten 6 ay sonra otomatik olarak silinir.`,
     en: `## Data Controller
 
-The data controller under Turkish Law No. 6698 is Yunus Emre Erkesikbaş at ${CONTROLLER_EN}. This notice explains personal-data processing in the PuhuKoç web application. The Turkish version is binding.
+The data controller under Turkish Law No. 6698 is Yunus Emre Erkesikbaş at ${CONTROLLER_EN}. This notice explains personal-data processing on the PuhuKoç website and its iOS and Android mobile apps. The Turkish version is binding.
 
 ## Data We Process
 
-PuhuKoç may process account and contact data, membership and security records, exam goals, study plans and sessions, mock-exam results, mood check-ins, uploaded media, notebook and vision-board content, AI-coach conversations, community activity, human-coaching links and progress signals, subscription and payment references, and device or technical logs. Card details are processed by iyzico and are not stored by PuhuKoç. No date of birth is collected; signup records only a self-declaration that the user is at least 13.
+PuhuKoç may process account and contact data, membership and security records, exam goals, study plans and sessions, mock-exam results, mood check-ins, uploaded media, notebook and vision-board content, AI-coach conversations, community activity, human-coaching links and progress signals, subscription and payment references, and device or technical logs. The mobile apps also process a push-notification token, app and OS version, error reports, and app-store subscription references. Card details are not stored by PuhuKoç: web payments are processed by iyzico and in-app purchases by the Apple App Store or Google Play. No date of birth is collected; signup records only a self-declaration that the user is at least 13.
 
 ## Purposes and Legal Grounds
 
@@ -95,11 +101,17 @@ Data is used to create and secure accounts, perform the service contract, provid
 
 ## Providers and International Transfers
 
-Necessary data may be shared, in a purpose-limited way, with Render (application hosting), Neon, Cloudflare, Resend, iyzico, Sentry, Google, OpenAI, and Gemini. AI requests use data-minimised summaries where possible and intentionally exclude payment and direct identity details. International-transfer requirements under applicable Turkish law are followed when a provider operates abroad.
+Necessary data may be shared, in a purpose-limited way, with Render (application hosting), Neon, Cloudflare, Resend, iyzico (web payments), Apple and Google (app stores, in-app purchases, Sign in with Apple and Google sign-in), RevenueCat (app-store subscription validation), Expo (mobile push delivery and app updates), Sentry (error monitoring; in the mobile apps with the account ID only), Google (also AdMob ads in the mobile apps), OpenAI, and Gemini. AI requests use data-minimised summaries where possible and intentionally exclude payment and direct identity details.
+
+## International Transfers (Article 9)
+
+Except for iyzico, providers' servers or infrastructure may be located abroad, mainly in the United States and the European Union, so the data above is transferred abroad to the extent needed to provide the service. Transfers follow Article 9 of Law No. 6698: to countries with an adequacy decision of the Personal Data Protection Board or, where there is none, under an appropriate safeguard such as the standard contracts announced by the Board. Transferred data is limited to what each provider's service needs.
 
 ## Retention, Security and Your Rights
 
 Eligible anonymous and Free visitors in Turkey may automatically see one non-personalized Google ad at the end of a blog article. Premium and STAFF stay ad-free. Analytics choices do not change ad delivery; Google Analytics loads only after separate acceptance. Personalized ads and behavioral targeting are disabled. Google may use IP addresses for delivery and, when programmatic limited ads are enabled, cookies and local storage for invalid traffic and abuse detection, with processing abroad. See [Google's data-use explanation](https://policies.google.com/technologies/partner-sites). The stricter child/teen protection of the profile and article is applied; profiles, exam results and AI conversations are not sent to the ad provider. Analytics choices can be changed in [cookie preferences](/en/cookie-preferences); rejecting analytics does not remove ads.
+
+In the mobile apps, Free users may see non-personalized Google AdMob banners and rewarded ads they choose to watch; Premium users see no ads. Ad requests are non-personalized with an age-appropriate content rating; the advertising ID is not used for cross-app tracking and no tracking permission is requested. To confirm a completed rewarded ad, Google sends the account ID and the ad-session ID to the PuhuKoç server. Google may process device and network data abroad to deliver ads and prevent abuse.
 
 Data is retained only for the service, security, legal duty, or dispute period that requires it. Account deletion removes or anonymises profile data and behavioural free text, while limited payment, security, dispute, and append-only ledger records may remain where legally necessary. You may exercise the rights listed in Article 11 of Law No. 6698 by writing to **destek@puhukoc.com** or the postal address above.
 
@@ -110,7 +122,7 @@ We use the email address you enter on the waitlist only to let you know when Puh
   privacy: {
     tr: `## Kapsam
 
-Bu politika PuhuKoç'un web uygulaması, hesap, AI koç, çalışma araçları, topluluk, insan koçluğu, abonelik ve destek özelliklerinde bilgilerin nasıl kullanıldığını sade dille açıklar. KVKK kapsamındaki ayrıntılı hukuki bilgilendirme için KVKK Aydınlatma Metni geçerlidir.
+Bu politika PuhuKoç'un web sitesi ve iOS/Android mobil uygulamalarında hesap, AI koç, çalışma araçları, topluluk, insan koçluğu, abonelik ve destek özelliklerinde bilgilerin nasıl kullanıldığını sade dille açıklar. KVKK kapsamındaki ayrıntılı hukuki bilgilendirme için KVKK Aydınlatma Metni geçerlidir.
 
 ## Topladığımız ve Ürettiğimiz Bilgiler
 
@@ -122,7 +134,7 @@ Bilgiler hesabı çalıştırmak, kişisel çalışma deneyimi sunmak, ilerlemey
 
 ## Sağlayıcılar, Analitik ve AI
 
-Altyapıda Render, Neon, Cloudflare, Resend, iyzico ve Sentry; giriş, sınırlı reklamlar ve izinli analitikte Google; AI metin işlemlerinde OpenAI; görsel konu sınıflandırmada Gemini kullanılabilir. Google Analytics yalnız açık tercih sonrasında yüklenir. AI sağlayıcılarına gönderilen içerik veri minimizasyonu ve maskeleme kurallarına tabidir; yine de kullanıcıların e-posta, telefon, kimlik veya ödeme bilgilerini sohbetlere yazmaması gerekir.
+Altyapıda Render, Neon, Cloudflare, Resend, iyzico ve Sentry; giriş, sınırlı reklamlar, mobil uygulamadaki AdMob reklamları ve izinli analitikte Google; uygulama içi satın almada Apple ve Google mağazaları ile abonelik doğrulamada RevenueCat; mobil bildirimler ve uygulama güncellemelerinde Expo; AI metin işlemlerinde OpenAI; görsel konu sınıflandırmada Gemini kullanılabilir. Bu sağlayıcıların bir kısmı yurt dışındadır; aktarımlar KVKK Aydınlatma Metni'ndeki yurt dışı aktarım bölümüne göre yapılır. Google Analytics yalnız açık tercih sonrasında yüklenir. AI sağlayıcılarına gönderilen içerik veri minimizasyonu ve maskeleme kurallarına tabidir; yine de kullanıcıların e-posta, telefon, kimlik veya ödeme bilgilerini sohbetlere yazmaması gerekir.
 
 ## Tercihleriniz ve Güvenlik
 
@@ -130,10 +142,12 @@ Altyapıda Render, Neon, Cloudflare, Resend, iyzico ve Sentry; giriş, sınırl�
 
 Türkiye'deki uygun anonim ve Free ziyaretçilere blog yazısı sonunda tek, kişiselleştirilmemiş Google reklamı otomatik gösterilebilir. Premium ve STAFF reklamsızdır. Analitik tercihi reklam gösterimini değiştirmez; Google Analytics yalnız ayrı kabul sonrasında yüklenir. Kişiselleştirilmiş reklam ve davranışsal hedefleme kapalıdır. Google, reklamı iletmek için IP adresini; programatik sınırlı reklam açıkken sahte trafik ve kötüye kullanım tespiti için çerez ve yerel depolamayı kullanabilir ve yurt dışında veri işleyebilir. Google'ın [veri kullanımı açıklaması](https://policies.google.com/technologies/partner-sites) bu işlemeyi açıklar. Profilde veya içerikte daha sıkı çocuk/genç reklam koruması uygulanır; profil, sınav sonucu ve AI görüşmeleri reklam sağlayıcısına gönderilmez. Analitik tercihi [çerez tercihleri](/cerez-tercihleri) ekranında değiştirilebilir; analitiği reddetmek reklamları kaldırmaz.
 
-Analitik tercihi çerez tercihleri ekranından değiştirilebilir. AI hafızası ve insan koçluğu paylaşımı kendi ekranlarından yönetilir. Hesap ayarlarından verilerinize erişebilir, düzeltme isteyebilir veya hesap silme sürecini başlatabilirsiniz. Sorular ve hak talepleri **destek@puhukoc.com** adresine gönderilebilir.`,
+Mobil uygulamada Free kullanıcılara AdMob aracılığıyla kişiselleştirilmemiş reklamlar ve isteğe bağlı ödüllü reklamlar gösterilebilir; reklam kimliğiyle uygulamalar arası takip yapılmaz. Premium kullanıcılar reklam görmez.
+
+Analitik tercihi çerez tercihleri ekranından değiştirilebilir. Mobil bildirim izni cihazın ayarlarından kapatılabilir. AI hafızası ve insan koçluğu paylaşımı kendi ekranlarından yönetilir. Hesap ayarlarından verilerinize erişebilir, düzeltme isteyebilir veya hesap silme sürecini başlatabilirsiniz. Sorular ve hak talepleri **destek@puhukoc.com** adresine gönderilebilir.`,
     en: `## Scope
 
-This policy explains in plain language how PuhuKoç uses information across accounts, AI coaching, study tools, community, human coaching, subscriptions, and support. The Turkish KVKK Notice contains the binding legal detail.
+This policy explains in plain language how PuhuKoç uses information on its website and iOS/Android apps across accounts, AI coaching, study tools, community, human coaching, subscriptions, and support. The Turkish KVKK Notice contains the binding legal detail.
 
 ## Information and Uses
 
@@ -143,7 +157,7 @@ Information is used to operate accounts, personalise study tools, show progress,
 
 ## Providers, Analytics and AI
 
-PuhuKoç may use Render, Neon, Cloudflare, Resend, iyzico, Sentry, Google, OpenAI, and Gemini. Google Analytics loads only after an affirmative choice. AI payloads are minimised and masked, but users should not type identity, contact, or payment details into chats.
+PuhuKoç may use Render, Neon, Cloudflare, Resend, iyzico, Sentry, Google (including AdMob in the mobile apps), Apple and Google app stores, RevenueCat, Expo, OpenAI, and Gemini. Some of these providers are abroad; transfers follow the international-transfer section of the KVKK Notice. Google Analytics loads only after an affirmative choice. AI payloads are minimised and masked, but users should not type identity, contact, or payment details into chats.
 
 ## Controls
 
@@ -151,7 +165,9 @@ PuhuKoç may use Render, Neon, Cloudflare, Resend, iyzico, Sentry, Google, OpenA
 
 Eligible anonymous and Free visitors in Turkey may automatically see one non-personalized Google ad at the end of a blog article. Premium and STAFF stay ad-free. Analytics choices do not change ad delivery; Google Analytics loads only after separate acceptance. Personalized ads and behavioral targeting are disabled. Google may use IP addresses for delivery and, when programmatic limited ads are enabled, cookies and local storage for invalid traffic and abuse detection, with processing abroad. See [Google's data-use explanation](https://policies.google.com/technologies/partner-sites). The stricter child/teen protection of the profile and article is applied; profiles, exam results and AI conversations are not sent to the ad provider. Analytics choices can be changed in [cookie preferences](/en/cookie-preferences); rejecting analytics does not remove ads.
 
-Analytics choices can be changed on the cookie-preferences page. AI memory and human-coaching sharing have their own controls. Account settings provide access, correction, and deletion paths. Questions may be sent to **destek@puhukoc.com**.`,
+In the mobile apps, Free users may see non-personalized AdMob ads and optional rewarded ads; the advertising ID is not used for cross-app tracking. Premium users see no ads.
+
+Analytics choices can be changed on the cookie-preferences page. Mobile push notifications can be turned off in the device settings. AI memory and human-coaching sharing have their own controls. Account settings provide access, correction, and deletion paths. Questions may be sent to **destek@puhukoc.com**.`,
   },
   terms: {
     tr: `## Taraflar ve Kabul
@@ -315,7 +331,7 @@ export const LEGAL_DOCUMENTS: Record<LegalSlug, LegalDoc> = {
   "kvkk-aydinlatma": {
     slug: "kvkk-aydinlatma",
     status: "FINAL",
-    updatedAt: "2026-10-31",
+    updatedAt: "2026-12-07",
     tr: {
       title: "KVKK Aydınlatma Metni",
       description:
@@ -333,7 +349,7 @@ export const LEGAL_DOCUMENTS: Record<LegalSlug, LegalDoc> = {
   "gizlilik-politikasi": {
     slug: "gizlilik-politikasi",
     status: "FINAL",
-    updatedAt: "2026-10-31",
+    updatedAt: "2026-12-07",
     tr: {
       title: "Gizlilik Politikası",
       description:
