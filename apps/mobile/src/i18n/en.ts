@@ -903,6 +903,7 @@ export const enMessages: TranslationCatalog = {
     starter_focus: "Anxiety showed up. Can we pause?",
     starter_exam: "A small plan for this week",
     access_unavailable: "New messages are unavailable right now. You can try again later.",
+    access_insufficient_balance: "Your balance is too low to send a new message. You can earn chat access from your profile.",
     action_accept_cta: "Apply",
     action_cancel_cta: "Dismiss",
     action_accepted: "Applied",

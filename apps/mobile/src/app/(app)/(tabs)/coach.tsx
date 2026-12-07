@@ -21,6 +21,7 @@ import {
   listCoachMessages,
 } from "../../../lib/coach-api.js";
 import { afterConversationDelete, communityPlanTarget, openCoachChat, restoreDraft, settleAfterReply, type CoachChatRoute } from "../../../lib/coach-chat-state.js";
+import { coachComposerAccess } from "../../../lib/coach-composer-access.js";
 import { getForumCoachBridge } from "../../../lib/forum-api.js";
 import { haptics } from "../../../lib/haptics.js";
 import { tabBarClearance } from "../../../lib/layout.js";
@@ -90,15 +91,12 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
     ? [...messagesQuery.data.items].reverse()
     : [];
 
-  const canChat = accessQuery.data?.canChat ?? true;
+  const { canChat, remaining, notice } = coachComposerAccess(accessQuery.data);
   const paywall = usePaywall();
   const { locale } = useLocale();
   const upgrade = !canChat && accessQuery.data?.reason === "PAYMENT_PREMIUM_REQUIRED" && paywall.canSell
     ? { label: (locale === "en" ? premiumEn : premiumTr).coachUpgrade, onPress: () => paywall.open("coach.chat") }
     : undefined;
-  const remainingMessages =
-    accessQuery.data?.freeCoinMessagesRemainingToday ??
-    accessQuery.data?.dailyMessagesRemaining;
   // A new chat from a community question reads the bridge; an existing thread carries its source.
   const pendingThreadId = chat.context.contextCommunityThreadId;
   const bridgeQuery = useQuery({
@@ -286,7 +284,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
       )}
       <View style={{ paddingBottom: keyboardOpen ? space.xs : tabBarClearance(insets.bottom) - space.md }}>
         <CoachComposer value={chat.draft} busy={sending} canChat={canChat} error={errorMessage} keyboardOpen={keyboardOpen}
-          remaining={remainingMessages} upgrade={upgrade}
+          remaining={remaining} accessNotice={notice} upgrade={upgrade}
           onChange={(draft) => setChat((current) => ({ ...current, draft }))} onSend={() => void handleSend()}>
           {!isInitialLoading && !live &&
           !messagesQuery.isError &&
