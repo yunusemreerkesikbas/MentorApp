@@ -43,13 +43,15 @@ boyunca Puhu, reklam ve satın alma açık, kayıt açılış gününe kadar dav
    **e-posta + şifreyle** girilebilen (Apple formu kullanıcı adı + şifre ister). Davetli modda şifreyle kayıt kapalı
    (`signup.pilot.enabled=true` yalnız e-postası doğrulanmış davetliye izin verir, `signup-admission.ts`). Yol:
    `signup.enabled=true` olduğunu doğrula (kapalıysa her kayıt reddedilir), `signup.pilot.enabled=false` yap,
-   demo hesabı şifreyle aç, hemen `true`'ya geri al (birkaç dakikalık açık pencere);
+   demo hesabı şifreyle aç, hemen `true`'ya geri al (birkaç dakikalık açık pencere). API bayrakları süreç içinde
+   önbellekler ve doğrudan SQL yazımını görmez: her SQL değişikliğinden sonra Render'da API'yi yeniden başlat ve
+   `GET /v1/app/availability` → `signupWaitlist` ile etkin durumu doğrula (açıkken `false`, geri alınca `true`);
    ya da 2026-11-06 öncesinden kalan şifreli bir test hesabını kullan.
    birkaç plan/görev verisi olsun. E-posta + şifre yalnız konsoldaki "Sign-in information" alanına girilir;
    repoya ve sohbete yazılmaz.
 5. **Deploy'lar.** Web (`.well-known` dosyaları) ve API (store/sync sınırı, push token uç noktası) canlıda olmalı.
    API'de `AI_PROVIDER` ve `VISION_PROVIDER` `disabled` olmamalı (`render.yaml`: `openai` / `gemini`); `disabled`
-   iken `ai.enabled=true` Puhu'yu açmaz. Deploy sonrası `GET /v1/content/availability` → `aiCoach: true`.
+   iken `ai.enabled=true` Puhu'yu açmaz. Deploy sonrası `GET /v1/app/availability` → `aiCoach: true`.
 
 ## 3. App Review notu (App Store Connect → App Review Information → Notes)
 

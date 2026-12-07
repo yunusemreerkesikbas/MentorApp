@@ -47,7 +47,8 @@
   `SENTRY_AUTH_TOKEN` is set. The upload runs in the local shell, which never sees EAS variables: set
   `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` there before publishing (a token without the other two
   stops the script before anything ships; no token publishes with a warning and unreadable OTA stack traces).
-  If only the upload fails, retry it with `npx sentry-expo-upload-sourcemaps dist`. Production publishes need the owner's OK. A release build applies a new update
+  If only the upload fails, retry it from `apps/mobile` (where `dist` is) with
+  `SENTRY_URL=https://sentry.io/ npx sentry-expo-upload-sourcemaps dist` (or your own `SENTRY_URL`). Production publishes need the owner's OK. A release build applies a new update
   on the next cold start. Check a build's runtime with `npx expo-updates runtimeversion:resolve --platform <os>`.
 - **Crash reporting (`@sentry/react-native`, 2026-12-06).** Errors only, no performance traces, no default
   PII; the account id is the only user field (`src/lib/crash-reporting-options.ts`). No DSN or a development

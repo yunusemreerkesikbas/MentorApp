@@ -46,7 +46,7 @@ if (uploadSourceMaps) {
   run(
     "npx",
     ["sentry-expo-upload-sourcemaps", "dist"],
-    "The update is published; only the source map upload failed. Retry it with: npx sentry-expo-upload-sourcemaps dist",
+    `The update is published; only the source map upload failed. Retry it from apps/mobile with: SENTRY_URL=${process.env.SENTRY_URL ?? "https://sentry.io/"} npx sentry-expo-upload-sourcemaps dist`,
   );
 } else {
   console.warn("SENTRY_AUTH_TOKEN is not set: this update's source maps were not uploaded to Sentry.");
