@@ -8,12 +8,25 @@ import {
   APP_SIDEBAR_EXPANDED_PX,
   DEFAULT_APP_SIDEBAR_OPEN,
   isBoardEditorPath,
+  isPuhuChatPath,
   isCommunityPath,
   isDefaultCollapsedSidebarPath,
   isImmersiveEditorPath,
   hidesMobileAppChrome,
   parseAppSidebarCookie,
 } from "./app-sidebar";
+
+describe("isPuhuChatPath", () => {
+  it.each(["/coach/chat", "/koc/sohbet", "/tr/koc/sohbet/", "/en/coach/chat"])(
+    "hides the Coin pill on %s",
+    (pathname) => expect(isPuhuChatPath(pathname)).toBe(true),
+  );
+
+  it.each(["/coach", "/koc", "/my-coach", "/community/coach/chat"])(
+    "keeps the normal Coin policy on %s",
+    (pathname) => expect(isPuhuChatPath(pathname)).toBe(false),
+  );
+});
 
 describe("parseAppSidebarCookie", () => {
   it("defaults to expanded when the cookie is missing", () => {

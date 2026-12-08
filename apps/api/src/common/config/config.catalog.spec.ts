@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG_CATALOG, type ConfigKey } from "./config.catalog";
 
+it("defaults to a shared monthly AI budget of 10 USD", () => {
+  const budget = CONFIG_CATALOG["ai.budget.monthly_cap_usd_cents"];
+  expect(budget.schema.parse(budget.default)).toBe(1_000);
+});
+
 // docs/plans/2026-11-01-coin-economy-rebalance-design.md: ×10 denomination, daily Coin, ads ≤ a study day.
 describe("2026-11-01 economy rebalance defaults", () => {
   const expected: Record<string, number> = {

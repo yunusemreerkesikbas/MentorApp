@@ -133,18 +133,15 @@ export const CoachComposer = forwardRef<
           </button>
         </div>
       </div>
-      <div
-        className="mx-auto mt-1.5 max-w-2xl px-1 text-center text-[10px] leading-tight"
+      <p
+        className="mx-auto mt-1.5 max-w-2xl px-1 text-center text-micro leading-tight"
         style={{ color: "var(--color-secondary)" }}
       >
-        <p>{translate("disclaimer")}</p>
-        <p className="mt-1">
-          {translate("privacy_notice")} {" "}
-          <LegalLink slug="gizlilik-politikasi">
-            {translate("privacy_link")}
-          </LegalLink>
-        </p>
-      </div>
+        {translate("privacy_notice")}{" "}
+        <LegalLink slug="gizlilik-politikasi" tone="plain">
+          {translate("privacy_link")}
+        </LegalLink>
+      </p>
     </div>
   );
 });

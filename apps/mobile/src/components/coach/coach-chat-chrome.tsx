@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Image } from "expo-image";
 import { PanelRightIcon } from "@solar-icons/react-native/linear/panel-right";
@@ -109,10 +109,12 @@ export function CoachHistorySheet({ open, conversations, selectedId, onClose, on
   </BottomSheet>;
 }
 
-export function CoachComposer({ value, busy, canChat, error, remaining, accessNotice, keyboardOpen, upgrade, onChange, onSend, children }: {
+export function CoachComposer({ inputRef, value, busy, canChat, historyBlocked, error, remaining, accessNotice, keyboardOpen, upgrade, onChange, onSend, children }: {
+  inputRef: Ref<ComponentRef<typeof TextInput>>;
   value: string;
   busy: boolean;
   canChat: boolean;
+  historyBlocked: boolean;
   error: string | null;
   remaining?: number;
   accessNotice?: CoachComposerAccessNotice;
@@ -128,7 +130,8 @@ export function CoachComposer({ value, busy, canChat, error, remaining, accessNo
   const { locale } = useLocale();
   const { palette, radii, space, touchTargets, typeScale } = useThemeTokens();
   const [linkError, setLinkError] = useState(false);
-  const disabled = busy || !canChat || !value.trim();
+  const editable = !busy && canChat && !historyBlocked;
+  const disabled = !editable || !value.trim();
   return <View style={{ gap: space.xs, paddingHorizontal: space.lg, paddingBottom: space.sm }}>
     {!keyboardOpen ? children : null}
     {remaining !== undefined ? <AppText variant="micro" tone="muted" style={{ textAlign: "center" }}>{t("remaining_messages", { count: remaining })}</AppText> : null}
@@ -138,8 +141,8 @@ export function CoachComposer({ value, busy, canChat, error, remaining, accessNo
     <View style={[cardShadow, { backgroundColor: palette.surface, borderRadius: radii.card, padding: space.sm, gap: space.xs }]}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
         <Image source={art.puhuDefault} contentFit="contain" style={{ width: 28, height: 28, marginTop: space.sm }} />
-        <TextInput accessibilityLabel={t("input_label")} value={value} onChangeText={onChange} multiline
-          placeholder={t("input_placeholder")} placeholderTextColor={palette.secondary} editable={!busy && canChat}
+        <TextInput ref={inputRef} accessibilityLabel={t("input_label")} value={value} onChangeText={onChange} multiline
+          placeholder={t("input_placeholder")} placeholderTextColor={palette.secondary} editable={editable}
           style={{ flex: 1, minHeight: touchTargets.min, maxHeight: 222, paddingVertical: space.sm, paddingHorizontal: 0, color: palette.main, fontSize: typeScale.body.fontSize, fontFamily: fontFamilyFor(typeScale.body.fontWeight) }} />
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={busy ? t("sending_cta") : t("send_cta")}

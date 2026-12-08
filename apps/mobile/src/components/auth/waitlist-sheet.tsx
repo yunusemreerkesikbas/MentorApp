@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 import { Image } from "expo-image";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { CloseIcon } from "@solar-icons/react-native/linear/close";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { View } from "react-native";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { DraggableSheet } from "../ui/draggable-sheet.js";
 import { AppText } from "../ui/text.js";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles these literal asset paths. */
@@ -20,50 +19,37 @@ export function WaitlistSheet({ title, badge, description, joined, closeLabel, c
   onClose: () => void;
   children: ReactNode;
 }) {
-  const insets = useSafeAreaInsets();
-  const { palette, radii, space, touchTargets } = useThemeTokens();
+  const { palette, radii, space } = useThemeTokens();
 
   return (
-    <View style={{ flex: 1, justifyContent: "flex-end", paddingTop: insets.top + space.sm }}>
-      <Pressable accessible={false} importantForAccessibility="no" disabled={closeDisabled} onPress={onClose}
-        style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }]} />
-      <ScrollView
-        accessibilityViewIsModal
-        keyboardShouldPersistTaps="handled"
-        style={{ flexGrow: 0, backgroundColor: palette.surface, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet }}
-        contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.lg, paddingBottom: insets.bottom + space["2xl"] }}
-      >
-        <View aria-hidden style={{ height: space.lg, justifyContent: "center", marginBottom: -space.sm }}>
-          <View style={{ alignSelf: "center", width: 36, height: space.xs, borderRadius: radii.pill, backgroundColor: palette.secondary, opacity: 0.4 }} />
-        </View>
-        <View>
-          <Image accessible={false} source={joined ? joinedArt : idleArt}
-            style={{ height: 168, borderRadius: radii.button }} contentFit="cover"
-            contentPosition={{ top: joined ? "40%" : "30%" }} />
-          <Pressable accessibilityRole="button" accessibilityLabel={closeLabel}
-            accessibilityState={{ disabled: closeDisabled }} disabled={closeDisabled} onPress={onClose}
-            style={{
-              position: "absolute", right: space.sm, top: space.sm,
-              width: touchTargets.min, height: touchTargets.min, borderRadius: radii.pill,
-              backgroundColor: palette.surface, alignItems: "center", justifyContent: "center",
-              opacity: closeDisabled ? 0.55 : 1,
-            }}>
-            <CloseIcon color={palette.main} size={22} />
-          </Pressable>
-        </View>
-        <View style={{ gap: space.sm }}>
-          <AppText variant="caption" tone={joined ? "success" : "warning"}
-            style={{
-              alignSelf: "flex-start", paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radii.pill,
-              backgroundColor: joined ? palette.successBg : palette.warningBg, overflow: "hidden",
-            }}>
-            {badge}
-          </AppText>
-          <AppText variant="title" accessibilityRole="header">{title}</AppText>
-          <AppText tone="secondary" accessibilityLiveRegion="polite">{description}</AppText>
-        </View>
-        {children}
-      </ScrollView>
-    </View>
+    <DraggableSheet
+      visible
+      onClose={onClose}
+      closeLabel={closeLabel}
+      closeDisabled={closeDisabled}
+      avoidKeyboard
+      scrollable
+      bodyContentStyle={{ gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.md }}
+    >
+      <Image
+        accessible={false}
+        source={joined ? joinedArt : idleArt}
+        style={{ height: 168, borderRadius: radii.button }}
+        contentFit="cover"
+        contentPosition={{ top: joined ? "40%" : "30%" }}
+      />
+      <View style={{ gap: space.sm }}>
+        <AppText variant="caption" tone={joined ? "success" : "warning"}
+          style={{
+            alignSelf: "flex-start", paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radii.pill,
+            backgroundColor: joined ? palette.successBg : palette.warningBg, overflow: "hidden",
+          }}>
+          {badge}
+        </AppText>
+        <AppText variant="title" accessibilityRole="header">{title}</AppText>
+        <AppText tone="secondary" accessibilityLiveRegion="polite">{description}</AppText>
+      </View>
+      {children}
+    </DraggableSheet>
   );
 }

@@ -94,6 +94,8 @@
 
 ## 5. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-07 — Analysis canvas matches web on mobile.** The mobile Analysis screen uses the web canvas tokens in both themes. Open Analysis to see the same background on the progress, mistakes, and result-entry views. See [mobile Analysis](../../apps/mobile/src/app/%28app%29/%28tabs%29/analysis.tsx) and [the shared color tokens](../../packages/ui/src/tokens.ts).
+
 - **2026-12-03 — Android Plan form input and accessibility.** In Plan, open **Add task** or **Edit
   task** and use the numeric keyboard for **Study duration**. The fields are exposed to the native
   accessibility hierarchy, and durations outside 5–200 minutes still show the existing validation.

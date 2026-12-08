@@ -305,6 +305,7 @@ export function DraggableSheet({
   const sheetInner = (
     <Animated.View
       accessibilityViewIsModal
+      onAccessibilityEscape={requestClose}
       onLayout={(event) => {
         const measured = event.nativeEvent.layout.height;
         if (measured > 0) heightSV.set(measured);
@@ -362,6 +363,7 @@ export function DraggableSheet({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={closeLabel}
+          disabled={closeDisabled}
           onPress={requestClose}
           style={StyleSheet.absoluteFill}
         />
@@ -410,8 +412,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   handleZone: {
-    paddingTop: 10,
-    paddingBottom: 4,
+    paddingTop: 12,
+    paddingBottom: 8,
     alignItems: "center",
   },
   grabHandle: {

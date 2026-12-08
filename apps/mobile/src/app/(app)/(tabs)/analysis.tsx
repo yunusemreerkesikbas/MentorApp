@@ -5,6 +5,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { needsFocusDueCount, parseAnalysisTab, type AnalysisTab, type AnalysisViewTab } from "@mentor/core";
 import { ExamType, type MockExamDto } from "@mentor/types";
+import { colors, colorsDark } from "@mentor/ui/tokens";
 import { AnalysisFocusCard } from "../../../components/analysis/analysis-focus-card.js";
 import { AnalysisHeader } from "../../../components/analysis/analysis-header.js";
 import { AnalysisLink } from "../../../components/analysis/analysis-link.js";
@@ -35,7 +36,7 @@ export default function AnalysisScreen() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const { user } = useAuth();
   const { locale } = useLocale();
-  const { palette, space } = useThemeTokens();
+  const { mode, palette, space } = useThemeTokens();
   const tReport = useTranslations("recapReport");
   const tRecap = useTranslations("recap");
   const tHistory = useTranslations("analysisHistory");
@@ -125,12 +126,12 @@ export default function AnalysisScreen() {
   const openExamMistakes = (mockExamId: string) => openNotebook({ mockExamId }, false);
   const isLoading = taxonomyQuery.isPending || (Boolean(examId) && analysisQuery.isPending && activeTab !== "entry");
 
-  return (
+  const content = (
     <ScrollView
       ref={scrollRef}
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic"
-      style={{ flex: 1, backgroundColor: palette.bg, marginBottom: keyboardOpen ? 0 : tabBarClearance(insets.bottom) }}
+      style={{ flex: 1, marginBottom: keyboardOpen ? 0 : tabBarClearance(insets.bottom) }}
       refreshControl={
         <RefreshControl
           refreshing={taxonomyQuery.isRefetching || analysisQuery.isRefetching}
@@ -219,4 +220,6 @@ export default function AnalysisScreen() {
       ) : null}
     </ScrollView>
   );
+
+  return <View style={{ flex: 1, backgroundColor: mode === "dark" ? colorsDark.bg : colors.bg }}>{content}</View>;
 }

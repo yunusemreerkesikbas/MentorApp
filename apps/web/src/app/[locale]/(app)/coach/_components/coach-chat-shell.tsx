@@ -28,7 +28,6 @@ import { CoachEmptyLanding } from "./coach-empty-landing";
 import { CoachFollowUpChips } from "./coach-follow-up-chips";
 import { CoachHistoryDrawer } from "./coach-history-drawer";
 import { CoachHistoryPanel } from "./coach-history-panel";
-import { CoachChatBackdrop } from "./coach-chat-backdrop";
 import { CoachStarterChips } from "./coach-starter-chips";
 import { CoachQuotaHint } from "./coach-quota-hint";
 import { CoachTranscript, type ChatMessage } from "./coach-transcript";
@@ -491,9 +490,7 @@ export function CoachChatShell() {
     "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] transition-colors hover:bg-[color-mix(in_srgb,var(--color-main)_5%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] motion-reduce:transition-none";
 
   return (
-    <div className="relative flex h-[calc(100dvh-4rem-80px-env(safe-area-inset-bottom))] w-full overflow-hidden lg:h-screen lg:max-h-none">
-      <CoachChatBackdrop />
-
+    <div className="relative flex h-[calc(100dvh-4rem-80px-env(safe-area-inset-bottom))] w-full overflow-hidden bg-[var(--color-bg)] lg:h-screen lg:max-h-none">
       <motion.aside
         className="relative z-[1] hidden h-full shrink-0 overflow-hidden border-r bg-[color-mix(in_srgb,var(--color-surface)_85%,transparent)] backdrop-blur-md lg:flex lg:flex-col"
         style={{

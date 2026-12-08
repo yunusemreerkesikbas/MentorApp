@@ -1,6 +1,30 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { afterConversationDelete, communityPlanTarget, ghostNarrationRequest, memoryEditValid, openCoachChat, restoreDraft, settleAfterReply } from "./coach-chat-state.ts";
+import type { CoachConversationMessagesDto } from "@mentor/types";
+import { afterConversationDelete, communityPlanTarget, ghostNarrationRequest, memoryEditValid, mergeCoachMessagePages, nextCoachMessagePage, openCoachChat, restoreDraft, settleAfterReply } from "./coach-chat-state.ts";
+
+function messagePage(page: number, total: number, ids: string[]): CoachConversationMessagesDto {
+  return {
+    page, pageSize: 2, total, origin: null, communitySource: null,
+    items: ids.map((id) => ({ id, role: "USER", content: id, sources: [], feedback: null, createdAt: "" })),
+  };
+}
+
+it("stops fetching history after the final page, including an exact page boundary", () => {
+  assert.equal(nextCoachMessagePage(messagePage(1, 3, ["m3", "m2"])), 2);
+  assert.equal(nextCoachMessagePage(messagePage(2, 3, ["m1"])), undefined);
+  assert.equal(nextCoachMessagePage(messagePage(1, 2, ["m2", "m1"])), undefined);
+});
+
+it("keeps the first copy of overlapping messages in newest-first order", () => {
+  const recent = messagePage(1, 4, ["m3", "m2"]);
+  const older = messagePage(2, 4, ["m2", "m1"]);
+  older.items[0]!.content = "stale";
+  assert.deepEqual(
+    mergeCoachMessagePages([recent, older]).map(({ id, content }) => [id, content]),
+    [["m3", "m3"], ["m2", "m2"], ["m1", "m1"]],
+  );
+});
 
 it("opens each linked deneme as its own draft with that deneme's context", () => {
   assert.deepEqual(openCoachChat({ seed: "Birinci deneme", contextMockExamId: "first" }), {

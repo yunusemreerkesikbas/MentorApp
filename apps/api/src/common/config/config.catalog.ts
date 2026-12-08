@@ -808,7 +808,7 @@ export const CONFIG_CATALOG = {
     "Max photo→subject categorizations a premium user may run per rolling 30-day window.",
   ),
   "ai.budget.monthly_cap_usd_cents": aiCount(
-    0,
+    1_000,
     100_000_000,
     "Monthly AI spend cap in US cents (0 = no cap; e.g. 5000 = $50). Over cap → all AI blocked until next month (§7).",
   ),
