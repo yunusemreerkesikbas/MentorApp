@@ -1,5 +1,5 @@
 import { useState, type ComponentRef, type ReactNode, type Ref } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Image } from "expo-image";
 import { PanelRightIcon } from "@solar-icons/react-native/linear/panel-right";
 import { Plane2Icon } from "@solar-icons/react-native/linear/plane-2";
@@ -20,6 +20,8 @@ import { useThemeTokens } from "../../providers/theme-provider.js";
 import { BottomSheet } from "../panel/primitives.js";
 import { AppText, Button, Chip, ConfirmDialog } from "../ui/index.js";
 import { CoachProfileMemoryCard } from "./coach-profile-memory-card.js";
+
+export { AmbientBackdrop as CoachChatBackdrop } from "../ui/ambient-backdrop.js";
 
 export function CoachHistoryButton({ onPress }: { onPress: () => void }) {
   const t = useTranslations("coach");
@@ -149,15 +151,18 @@ export function CoachComposer({ inputRef, value, busy, canChat, historyBlocked, 
         {busy ? <ActivityIndicator color={palette.ctaPlayInk} /> : <Plane2Icon size={20} color={palette.ctaPlayInk} />}
       </Pressable>
     </View>
-    {!keyboardOpen ? <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", columnGap: space.xs }}>
-      <AppText variant="micro" tone="secondary" style={{ flexShrink: 1, textAlign: "center" }}>{t("privacy_notice")}</AppText>
+    {!keyboardOpen ? <>
+      <AppText variant="micro" tone="secondary" style={styles.notice}>{t("disclaimer")}</AppText>
+      <AppText variant="micro" tone="secondary" style={styles.notice}>{t("privacy_notice")}</AppText>
       <Pressable accessibilityRole="link" onPress={() => {
         setLinkError(false);
         void Linking.openURL(signupLegalUrl("privacy", locale)).catch(() => setLinkError(true));
-      }} style={{ minWidth: touchTargets.min, minHeight: touchTargets.min, alignItems: "center", justifyContent: "center" }}>
-        <AppText variant="micro" style={{ textDecorationLine: "underline" }}>{t("privacy_link")}</AppText>
+      }} style={{ minHeight: touchTargets.min, alignItems: "center", justifyContent: "center" }}>
+        <AppText variant="micro" style={{ color: palette.progress }}>{t("privacy_link")}</AppText>
       </Pressable>
-    </View> : null}
+    </> : null}
     {linkError ? <AppText tone="danger" variant="caption">{common("error_body")}</AppText> : null}
   </View>;
 }
+
+const styles = StyleSheet.create({ notice: { fontSize: 10, lineHeight: 13, textAlign: "center" } });

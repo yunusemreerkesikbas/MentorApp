@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiClientError } from "@mentor/api-client";
 import { CoachCommunitySource } from "../../../components/coach/coach-community-source.js";
 import { CoachTranscript, type LiveCoachReply } from "../../../components/coach/coach-transcript.js";
-import { CoachComposer, CoachHistoryButton, CoachHistorySheet, CoachWelcome } from "../../../components/coach/coach-chat-chrome.js";
+import { CoachChatBackdrop, CoachComposer, CoachHistoryButton, CoachHistorySheet, CoachWelcome } from "../../../components/coach/coach-chat-chrome.js";
 import { useKeyboardOpen } from "../../../components/navigation/role-tab-bar.js";
 import {
   Chip,
@@ -48,7 +48,7 @@ export default function CoachScreen() {
 function CoachChat({ entry }: { entry: CoachChatRoute }) {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { mode, palette, space } = useThemeTokens();
+  const { palette, space } = useThemeTokens();
   const t = useTranslations("coach");
   const tCommon = useTranslations("common");
   const tPuhu = useTranslations("puhu");
@@ -229,7 +229,8 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: mode === "light" ? palette.surface : palette.bg }}>
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <CoachChatBackdrop />
       <View style={{ paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs }}>
         <CoachHistoryButton onPress={() => setHistoryOpen(true)} />
         {communityCard ? <View style={{ marginTop: space.sm }}><CoachCommunitySource source={communityCard.source} /></View> : null}
