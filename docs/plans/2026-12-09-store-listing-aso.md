@@ -1,6 +1,6 @@
 # Mağaza metinleri (ASO) · App Store + Google Play (2026-12-09)
 
-Durum: **taslak; sahip soruları cevapladı (2026-12-09). Göndermeden önce: deneme kontrolü ve /destek yayını.** Konsol işlerini sahip yapar; bu belge ne yazılacağını söyler.
+Durum: **taslak; sahip soruları cevapladı (2026-12-09). Göndermeden önce: Play'de deneme teklifi ve /destek yayını (App Store denemesi kuruldu).** Konsol işlerini sahip yapar; bu belge ne yazılacağını söyler.
 Önceki belgeler: [App Review hazırlığı](./2026-12-01-app-review-prep.md), [mobil açılış planı](./2026-12-06-mobile-launch-plan.md).
 
 ## Neden şimdi
@@ -135,8 +135,10 @@ metinde doğal geçiyor; ayrıca tekrar eklenmedi (Play anahtar kelime yığın�
    analiz, haftalık hikâye, hedef panosu ve kilit ekranı, topluluk, koç davet kodu.
 3. Ücretsiz deneme: 7 gün (2026-12-09). Konsoldan doğrulanacak, yukarıdaki kontrol notuna bak.
    2026-12-09 kontrol: App Store Connect'te tek abonelik var (`premium_monthly`, Ready for Review) ve **tanıtım
-   teklifi yok**. Teklif kurulmazsa açıklamadaki deneme satırı silinmeli. Play: tarayıcıdaki üç Google hesabının
-   hiçbiri bir Play geliştirici hesabına bağlı değil, kontrol edilemedi.
+   teklifi yok**. Aynı gün kuruldu: `premium_monthly` için tanıtım teklifi, ücretsiz 1 hafta, 9 Ara 2026'dan
+   bitişsiz, 175 ülke/bölge (teklif yalnız uygulamanın satıldığı yerde geçerli). App Store tarafı tamam.
+   Play: tarayıcıdaki üç Google hesabının hiçbiri bir Play geliştirici hesabına bağlı değil; Play'deki 7 günlük
+   teklif hâlâ kurulmadı. Play açıklamasına deneme satırı, teklif kurulunca eklenmeli.
 4. Destek URL'si: yeni `https://puhukoc.com/destek` sayfası (e-posta + kısa SSS). İnceleme gönderilmeden önce
    web'e deploy edilmiş olmalı.
 
