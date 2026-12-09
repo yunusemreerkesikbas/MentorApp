@@ -10,6 +10,7 @@ import type {
   VisionPort,
 } from "../../domain/vision.port";
 import { PHOTO_CLASSIFY_SYSTEM } from "../../domain/photo-classify.constants";
+import { releaseBody } from "./gemini-llm.adapter";
 
 /**
  * Gemini Flash vision adapter (fetch — no extra dependency). Classifies exam question photos
@@ -72,6 +73,7 @@ export class GeminiVisionAdapter implements VisionPort {
         this.logger.error(
           `Gemini vision ${res.status}`,
         );
+        releaseBody(res);
         throw new DomainError(
           ErrorCode.AI_PROVIDER_ERROR,
           HttpStatus.SERVICE_UNAVAILABLE,

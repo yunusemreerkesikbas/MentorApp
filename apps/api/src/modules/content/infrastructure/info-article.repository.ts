@@ -29,7 +29,7 @@ export class InfoArticleRepository {
 
   async findOfficialSources(db: DatabaseTx, family: string, intent: "APPLICATION" | "RESULT_PLACEMENT" | "PROCESS" | "EXAM_DATE", limit: number) {
     const predicate = intent === "RESULT_PLACEMENT"
-      ? sql`${infoArticles.slug} ~ '(^|-)(sonuc[a-z]*|yerlestirme[a-z]*)(-|$)'`
+      ? sql`${infoArticles.slug} ~ '(^|-)(sonuc[a-z]*|yerlestirme[a-z]*|tercih[a-z]*)(-|$)'`
       : eq(infoArticles.category, intent === "APPLICATION" ? "APPLICATION" : "EXAM_PROCESS");
     return db.select({ slug: infoArticles.slug, title: infoArticles.title, sourceUrl: infoArticles.sourceUrl })
       .from(infoArticles)

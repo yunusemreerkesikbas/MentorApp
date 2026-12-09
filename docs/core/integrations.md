@@ -38,8 +38,11 @@
   requires one `POST /v1/admin/ai/reembed` run so stored and query vectors stay compatible.
 - Production runs text + vision on one OpenAI key: `AI_PROVIDER=openai`, `VISION_PROVIDER=openai`,
   `OPENAI_MODEL=gpt-6-luna` (render.yaml). A new model needs its price in `ai-model-pricing.ts` and a
-  `OPENAI_EVAL_MODEL=<model> pnpm test:eval:openai` run first.
-- Gemini fallback only: paid-tier Google AI Studio key → `GEMINI_API_KEY`,
+  `OPENAI_EVAL_MODEL=<model> pnpm --filter @mentor/api test:eval:openai` run first.
+- Gemini fallback only. **Before switching any provider to `gemini` in production, list Gemini again
+  as an AI processor in the KVKK and privacy texts (`apps/web/src/lib/legal.ts`, both languages) and
+  ship that first** — the Gemini adapters send prompts and uploaded photos to Google.
+  Paid-tier Google AI Studio key → `GEMINI_API_KEY`,
   `VISION_PROVIDER=gemini` + `GEMINI_MODEL` (default `gemini-3.5-flash-lite`; `gemini-2.0-flash` was shut down 2026-06-01). Dev/test: `VISION_PROVIDER=fake`.
 - Uploads: `STORAGE_PROVIDER=r2` + `R2_*` in prod; every client PUT uses the short-lived
   `/v1/storage/uploads/:ticket` capability. The legacy direct fake-storage route is removed.
