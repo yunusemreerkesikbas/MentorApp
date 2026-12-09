@@ -67,3 +67,15 @@
 - **2026-10-28..30 — `Resend` Migration, Interrupted-Job Quarantine & Closed-Social Suppression:** Replaced Postmark with `Resend` (`puhukoc.com` SPF/DKIM/DMARC + Cloudflare Email Routing for `destek@puhukoc.com`), added heartbeat/DEAD-quarantine fencing in `JobRunnerService`, and suppressed social/room notifications when social flags are off.
 - **2026-10-13..25 — Invite Notifications & Pilot Daily-Reminder Email Switch:** Added `InviteEventsListener` (`register: puhu`) and `notifications.daily_reminder.email_enabled` pilot cost switch.
 - **2026-07-16..09-14 — W5 Foundation, SSE Inbox, Web Push & Coach Digest (`0018–0020`, `APP-054`, `APP-094`):** Shipped `JobQueuePort`, `ConfigRegistryModule`, SSE notification drawer, VAPID web push with SSRF DNS guards, and coach risk digest cron.
+
+### 2026-12-08 · Bounded realtime connections
+
+Notification stream admission reserves capacity before checking the login session. Configure `notifications.stream.max_per_session` (default 3), `max_per_user` (6) and `max_per_instance` (256) in the same namespace. Saturation rejects new connections with 429. Limits apply within each API process. Connections on the same session share a 25-second validation heartbeat and close together on revocation. See `notification-stream.service.ts` and its admission/revocation tests.
+
+### 2026-12-08 · Mobile prelaunch hardening
+
+Apply migration 0148 before the API. Daily reminder mail defaults off. The worker checks the current verified address and saved preference, then reserves one attempt from a shared daily reminder budget (default 50 per UTC day). Legacy jobs without a user ID are skipped. Expo registrations are bound to a login session. Legacy tokens must register again; revoked sessions receive no new deliveries. Lock-screen previews use generic inbox copy to cover offline sign-out. See SendEmailHandler and SendPushHandler.
+
+### 2026-12-09 · Shared Resend delivery budget
+
+Apply migration 0149 before updating workers. All Resend calls reserve one attempt immediately before network dispatch. The daily UTC cap defaults to 100 and protects 20 attempts for password recovery. Recovery may also consume unused general capacity. Configure `notifications.email.resend_daily_limit` and `notifications.email.recovery_daily_reserve` against the deployment allowance. A zero total pauses Resend. Console delivery is unmetered. Network failures retain the charge because provider receipt can be uncertain. Exhaustion causes queued deliveries to follow the existing bounded retry and DEAD-job policy. Expired identity tokens are checked before dispatch. See ResendBudgetService and ResendEmailAdapter.

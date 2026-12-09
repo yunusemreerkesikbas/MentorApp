@@ -112,6 +112,14 @@ const EAS_PROJECT_ID = process.env["EXPO_PUBLIC_EAS_PROJECT_ID"] ?? "3f80d24f-79
 export default ({ config }: ConfigContext): ExpoConfig => {
   const appEnv = process.env["APP_ENV"] ?? "development";
   const isProd = appEnv === "production";
+  const appCheckEnabled = process.env.EXPO_PUBLIC_APP_CHECK_ENABLED === "true";
+  const iosServicesFile = process.env.GOOGLE_SERVICES_PLIST ?? (existsSync("./GoogleService-Info.plist") ? "./GoogleService-Info.plist" : undefined);
+  const apiUrl = process.env["EXPO_PUBLIC_API_URL"]?.replace(/\/$/, "");
+  // The internal store dev client uses the store identifier for sandbox billing against QA.
+  const storeDevClient = process.env["EAS_BUILD_PROFILE"] === "development-store";
+  if (isProd && !storeDevClient && apiUrl !== "https://api.puhukoc.com") {
+    throw new Error("Set EXPO_PUBLIC_API_URL to https://api.puhukoc.com for a production build or update.");
+  }
   // `name` names the native Xcode target, and prebuild and EAS strip "ç" differently
   // (PuhuKocstaging vs PuhuKostaging), so iOS signing fails. Keep it ASCII; the
   // home-screen label still says "PuhuKoç" through the two overrides below.
@@ -134,6 +142,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     icon: "./assets/icon.png",
     ios: {
       supportsTablet: false,
+      ...(appCheckEnabled ? {
+        googleServicesFile: iosServicesFile,
+        entitlements: { "com.apple.developer.devicecheck.appattest-environment": "production" },
+      } : {}),
       bundleIdentifier: isProd ? "com.puhukoc.app" : `com.puhukoc.app.${appEnv}`,
       // App Store rule 4.8: Google sign-in on iOS needs Sign in with Apple next to it.
       usesAppleSignIn: true,
@@ -169,6 +181,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         : {}),
     },
     plugins: [
+      ...(appCheckEnabled ? [
+        "@react-native-firebase/app", "@react-native-firebase/app-check",
+        ["expo-build-properties", { ios: { useFrameworks: "static", forceStaticLinking: ["RNFBApp", "RNFBAppCheck"] } }] as [string, Record<string, unknown>],
+      ] : []),
       [
         "expo-router",
         {
@@ -213,7 +229,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     extra: {
       appEnv,
       admob: { units: admobUnits(isProd) },
-      apiUrl: process.env["EXPO_PUBLIC_API_URL"] ?? "http://localhost:3001",
+      apiUrl: apiUrl ?? "http://localhost:3001",
       eas: { projectId: EAS_PROJECT_ID },
     },
   };

@@ -87,17 +87,17 @@ export class NotificationsService {
     });
   }
 
-  async registerMobilePushToken(userId: string, input: MobilePushTokenInput): Promise<void> {
+  async registerMobilePushToken(userId: string, sessionId: string, input: MobilePushTokenInput): Promise<void> {
     const maxSubscriptions = (await this.registry.get("notifications.push.max_subscriptions")) as number;
-    await withUserContext(this.db, { userId }, async (tx) => {
-      await this.mobileTokens.upsertWithinLimit(tx, userId, input, maxSubscriptions);
+    await withServiceContext(this.db, async (tx) => {
+      await this.mobileTokens.upsertWithinLimit(tx, userId, { ...input, sessionId }, maxSubscriptions);
       await this.preferences.getOrCreate(tx, userId);
     });
   }
 
-  async unregisterMobilePushToken(userId: string, token: string): Promise<void> {
+  async unregisterMobilePushToken(userId: string, sessionId: string, token: string): Promise<void> {
     await withUserContext(this.db, { userId }, async (tx) => {
-      await this.mobileTokens.deleteByToken(tx, userId, token);
+      await this.mobileTokens.deleteByToken(tx, userId, token, sessionId);
     });
   }
 

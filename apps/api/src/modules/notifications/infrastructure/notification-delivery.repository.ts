@@ -1,10 +1,21 @@
 import { Injectable } from "@nestjs/common";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { DatabaseTx } from "../../../database/drizzle";
 import { notificationDeliveries } from "../../../database/schema";
 
 @Injectable()
 export class NotificationDeliveryRepository {
+  async reserveReminderAttempt(tx: DatabaseTx, limit: number): Promise<boolean> {
+    if (limit < 1) return false;
+    const result = await tx.execute(sql`
+      INSERT INTO notification_optional_email_usage (day, attempts)
+      VALUES ((now() AT TIME ZONE 'UTC')::date, 1)
+      ON CONFLICT (day) DO UPDATE SET attempts = notification_optional_email_usage.attempts + 1
+      WHERE notification_optional_email_usage.attempts < ${limit}
+      RETURNING day`);
+    return result.rows.length > 0;
+  }
+
   async exists(tx: DatabaseTx, data: {
     userId: string; channel: string; template: string; dedupeKey: string;
   }): Promise<boolean> {

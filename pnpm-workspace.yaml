@@ -35,6 +35,7 @@ auditConfig:
     # Remove once expo-mcp moves to zod >=4.6.6.
     - GHSA-mrhx-c7xc-m3w5
 allowBuilds:
+  '@firebase/util': false
   "@nestjs/core": true
   '@parcel/watcher': true
   "@scarf/scarf": false
@@ -45,5 +46,6 @@ allowBuilds:
   # core-js postinstall is only a funding message — no functional build needed (admin/Duralux dep).
   core-js: false
   esbuild: true
+  protobufjs: false
   sharp: true
   unrs-resolver: true

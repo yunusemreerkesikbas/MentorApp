@@ -71,6 +71,7 @@ export class DailyReminderService {
         );
         if (ok) {
           await this.queue.enqueue(JobName.SEND_EMAIL, {
+            userId: user.userId,
             to: user.email,
             template: EmailTemplate.DAILY_REMINDER,
             variables: { displayName: user.displayName },

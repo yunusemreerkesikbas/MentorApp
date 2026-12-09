@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../../../../config/env.validation";
 import { ErrorCode } from "../../../../common/errors/error-code";
 import type { LlmStreamEvent } from "../../domain/llm.port";
+import { estimateCostMicros } from "../../domain/ai.constants";
 import { OpenAiLlmAdapter } from "./openai-llm.adapter";
 import { OpenAiVisionAdapter } from "./openai-vision.adapter";
 import { samplingParams } from "./openai-responses.util";
@@ -161,7 +162,7 @@ describe("OpenAI adapters", () => {
 
       await expect(
         new OpenAiLlmAdapter(createConfig()).complete({ system: "system", user: "user" }),
-      ).rejects.toMatchObject({ code: ErrorCode.AI_PROVIDER_ERROR });
+      ).rejects.toMatchObject({ code: ErrorCode.AI_PROVIDER_ERROR, costMicros: estimateCostMicros(MODEL, 5, 1) });
     });
 
     it("redacts provider error bodies and logs the request id", async () => {
@@ -250,6 +251,13 @@ describe("OpenAI adapters", () => {
           },
         },
       ]);
+    });
+
+    it("rejects a stream that ends after a delta without terminal usage", async () => {
+      fetchMock.mockResolvedValue(new Response('data: {"type":"response.output_text.delta","delta":"partial"}\n\n'));
+      await expect(collectEvents(new OpenAiLlmAdapter(createConfig()).completeStream({
+        system: "system", user: "user",
+      }))).rejects.toMatchObject({ code: ErrorCode.AI_PROVIDER_ERROR, costMicros: undefined });
     });
 
     it("maps a response.failed stream event to AI_PROVIDER_ERROR", async () => {

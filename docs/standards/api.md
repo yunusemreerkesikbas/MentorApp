@@ -81,3 +81,11 @@
 | **`mentorship`** (`W8`) | `/v1/mentorship/{overview,invite-code,students/*,templates/*,brief,followups/*,applications/*,invitations/*,my-coach/*}` | Human coach workspace: student roster & risk flags, 1–21 task batch assignment (`plan_tasks.coach_note`), AI homework suggestions & cohort/student briefs, weekly reports (preview/finalize/share), follow-up decisions, self-service coach registration, and sponsored student seats. |
 
 > For detailed endpoint payloads, state machines, and edge cases, see the corresponding document in [`docs/features/`](../features/README.md).
+
+### 2026-12-08 · Mobile prelaunch hardening
+
+Notification SSE returns 429 on connection capacity exhaustion. Expo registration binds the token to the authenticated session. Public bounded media reads have a 60 requests/minute per-tracker ceiling. Existing response shapes are preserved.
+
+Transactional delivery uses the shared UTC Resend budget before each provider request. Registration and recovery keep their existing API response contracts. See the [notifications delivery limits](../features/notifications.md).
+
+Mobile password login, signup, waitlist, recovery and phone verification use the X-Firebase-AppCheck header in enforced mode. Each POST requires a fresh limited-use token, including retries. The API checks the registered app ID and consumes the proof. See the [native authentication rollout](../features/identity.md).

@@ -64,7 +64,7 @@ describe("DailyReminderService", () => {
   });
 
   it("enqueues email and push when eligible", async () => {
-    const { service, queue } = makeService();
+    const { service, queue } = makeService({ dailyEmailEnabled: true });
     const result = await service.dispatchForToday();
     expect(result.skipped).toBe(0);
     expect(result.enqueued).toBe(2);

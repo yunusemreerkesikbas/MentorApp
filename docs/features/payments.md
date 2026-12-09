@@ -76,3 +76,7 @@
 - **2026-10-02..15 — Serialized Checkout Reservations, Automatic Web Trials & Phone-Optional Trial Switch (`0120–0126`):** Serialized paid/trial reservations under account locks, removed the manual trial/paid toggle (eligible accounts automatically start with the 7-day trial), aligned paywall benefit rows with live web features, and added `payments.trial.phone_verification_required`.
 - **2026-09-01..27 — Natural-Expiry Cron Sweeper, Purchase Channel Flags & Coach Seat Plans (`APP-096`):** Added `/v1/internal/cron/expire-subscriptions` (`hasRunOut` vs. `hasLostAccess`), student/coach web-to-store channel flags, `PaymentRefunded.sourcePaymentId` job integration, and `coach-plus-5/10/20` seat plans.
 - **2026-07-15..08-30 — W4 Foundation, Paywall Visual Parity & Promotions Wiring (`0015`, `0040`, `WP-I`):** Shipped `PaymentsPort` (`fake`/`iyzico`), `EntitlementService` + `PremiumGuard`, `INCOMPLETE` verification gate, provider refund + `payments.payment.refunded` event, `/abonelik` + `/abonelik/sonuc` overlay, and `PromotionsModule` checkout/webhook pricing integration.
+
+### 2026-12-08 · Mobile prelaunch hardening
+
+Mobile Premium uses an account-specific subscription query. Store actions trigger bounded confirmation polling with one request in flight. StoreSubscriptionsService shares simultaneous sync calls for the same account on one API instance.

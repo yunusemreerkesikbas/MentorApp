@@ -4,7 +4,7 @@ import { Test } from "@nestjs/testing";
 import cookieParser from "cookie-parser";
 import { Pool } from "pg";
 import request from "./browser-request";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { UserRole } from "@mentor/types";
 import { EmbedArticleHandler } from "../src/modules/ai/application/handlers/embed-article.handler";
 
@@ -141,6 +141,7 @@ describe("ai coach RAG grounding (e2e)", () => {
       "postgres://mentor:mentor@localhost:5433/mentor_test";
     pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
+    vi.stubEnv("EDITORIAL_EMBEDDINGS_ENABLED", "true");
     const { AppModule } = await import("../src/app.module");
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -169,6 +170,7 @@ describe("ai coach RAG grounding (e2e)", () => {
   }, 90_000);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     if (pool) await cleanupArticles();
     await app?.close();
     await pool?.end();

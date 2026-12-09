@@ -21,10 +21,10 @@ export interface AiBudgetStatus {
 }
 
 /**
- * Global monthly AI budget guard (§7). Blocks ALL LLM calls once calendar-month spend reaches the
+ * Global monthly AI budget guard (Â§7). Blocks ALL LLM calls once calendar-month spend reaches the
  * admin-configured cap (`ai.budget.monthly_cap_usd_cents`), auto-recovering when the month rolls
  * over or the cap is raised. Month-to-date spend is cached briefly to avoid a per-request aggregation;
- * the cache is per-instance, so overspend is bounded by (TTL × request rate × instances).
+ * the cache is per-instance, so overspend is bounded by (TTL Ã— request rate Ã— instances).
  */
 @Injectable()
 export class AiBudgetGuard {
@@ -36,7 +36,7 @@ export class AiBudgetGuard {
     private readonly reservations: AiBudgetReservationRepository,
   ) {}
 
-  /** UTC first-of-month — the budget window resets here. */
+  /** UTC first-of-month â€” the budget window resets here. */
   private startOfMonth(): Date {
     const now = new Date();
     return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -63,7 +63,7 @@ export class AiBudgetGuard {
     return (await this.spentThisMonth()) < capMicros;
   }
 
-  /** Throw AI_BUDGET_EXCEEDED (503) when over budget — call before any billable LLM request. */
+  /** Throw AI_BUDGET_EXCEEDED (503) when over budget â€” call before any billable LLM request. */
   async assertWithinBudget(): Promise<void> {
     if (!(await this.isWithinBudget())) {
       throw new DomainError(
@@ -86,17 +86,21 @@ export class AiBudgetGuard {
   }
 
   /** Atomically holds a conservative allowance so concurrent calls cannot all pass the same cap. */
-  async acquire(): Promise<string | null> {
+  async acquire(lifetime: "short" | "billing-month" = "short"): Promise<string | null> {
     const capMicros = await this.capMicros();
     if (capMicros <= 0) return null;
     const reservationCents = await this.config.get(
       "ai.budget.reservation_usd_cents",
     );
+    const windowStart = this.startOfMonth();
+    const expiresAt = lifetime === "billing-month"
+      ? new Date(Date.UTC(windowStart.getUTCFullYear(), windowStart.getUTCMonth() + 1, 1))
+      : new Date(Date.now() + RESERVATION_TTL_MS);
     const id = await this.reservations.reserveIfAvailable({
       capMicros,
       amountMicros: reservationCents * MICROS_PER_CENT,
-      windowStart: this.startOfMonth(),
-      expiresAt: new Date(Date.now() + RESERVATION_TTL_MS),
+      windowStart,
+      expiresAt,
     });
     if (!id) {
       throw new DomainError(
@@ -105,6 +109,10 @@ export class AiBudgetGuard {
       );
     }
     return id;
+  }
+
+  async recordInterruptedCost(id: string | null, amountMicros: number): Promise<void> {
+    if (id) await this.reservations.setAmount(id, amountMicros);
   }
 
   async release(id: string | null | undefined): Promise<void> {

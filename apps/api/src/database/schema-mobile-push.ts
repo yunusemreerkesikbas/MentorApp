@@ -6,6 +6,7 @@ import { users } from "./schema";
 export const mobilePushTokens = pgTable("mobile_push_tokens", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  sessionId: uuid("session_id"),
   token: text("token").notNull(),
   platform: text("platform").$type<"ios" | "android">().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

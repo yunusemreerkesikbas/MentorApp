@@ -1,5 +1,6 @@
 import { Global, Module } from "@nestjs/common";
 import { LoggerEmailAdapter } from "../../shared/adapters/email/logger-email.adapter";
+import { ResendBudgetService } from "../../shared/adapters/email/resend-budget.service";
 import { ResendEmailAdapter } from "../../shared/adapters/email/resend-email.adapter";
 import { RoutingEmailAdapter } from "../../shared/adapters/email/routing-email.adapter";
 import { ExpoPushAdapter } from "../../shared/adapters/push/expo-push.adapter";
@@ -109,6 +110,7 @@ import { NotificationsController } from "./presentation/notifications.controller
     AnnouncementRepository,
     CronSecretGuard,
     LoggerEmailAdapter,
+    ResendBudgetService,
     ResendEmailAdapter,
     RoutingEmailAdapter,
     ExpoPushAdapter,

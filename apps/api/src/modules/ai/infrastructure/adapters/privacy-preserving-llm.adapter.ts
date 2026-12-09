@@ -8,6 +8,7 @@ import type {
   LlmResult,
   LlmStreamEvent,
 } from "../../domain/llm.port";
+import { InterruptedCompletionError } from "../../domain/interrupted-completion.error";
 import { RAW_LLM_PORT } from "../../domain/llm.port";
 import { AiBudgetGuard } from "../../application/ai-budget.guard";
 
@@ -19,8 +20,8 @@ const TURKISH_MOBILE = /\b(?:\+?90[\s.-]?)?(?:0?5\d{2})[\s.-]?\d{3}[\s.-]?\d{2}[
 const NATIONAL_ID = /\b\d{11}\b/gu;
 const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/gu;
 const USERNAME = /(^|\s)@[A-Z0-9_.-]{2,}/giu;
-const DECLARED_NAME = /\b(?:benim\s+)?(?:adım|adim|ismim)\s+[\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,2}/giu;
-const DECLARED_ADDRESS = /\b(?:adresim|adresim şu|adresim su)\s*:?\s*[^\n.!?]{4,160}/giu;
+const DECLARED_NAME = /\b(?:benim\s+)?(?:adÄ±m|adim|ismim)\s+[\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,2}/giu;
+const DECLARED_ADDRESS = /\b(?:adresim|adresim ÅŸu|adresim su)\s*:?\s*[^\n.!?]{4,160}/giu;
 
 /**
  * Removes common direct identifiers before user-authored text crosses the provider boundary.
@@ -29,14 +30,14 @@ const DECLARED_ADDRESS = /\b(?:adresim|adresim şu|adresim su)\s*:?\s*[^\n.!?]{4
  */
 export function minimizeUserPrompt(value: string): string {
   return value
-    .replace(URL, "[bağlantı]")
+    .replace(URL, "[baÄŸlantÄ±]")
     .replace(EMAIL, "[e-posta]")
     .replace(IBAN, "[IBAN]")
     .replace(LONG_PAYMENT_NUMBER, "[kart]")
     .replace(TURKISH_MOBILE, "[telefon]")
     .replace(NATIONAL_ID, "[kimlik]")
     .replace(IPV4, "[IP]")
-    .replace(USERNAME, "$1[kullanıcı]")
+    .replace(USERNAME, "$1[kullanÄ±cÄ±]")
     .replace(DECLARED_NAME, "[ad]")
     .replace(DECLARED_ADDRESS, "[adres]");
 }
@@ -68,10 +69,12 @@ export class PrivacyPreservingLlmAdapter implements LlmPort {
 
   async complete(input: LlmCompleteInput, admitChat?: () => Promise<string>): Promise<LlmResult> {
     await this.assertEnabled();
-    const budgetReservationId = await this.budget.acquire();
+    const budgetReservationId = await this.budget.acquire("billing-month");
+    let dispatched = false;
     try {
       const minimized = minimizeInput(input);
       const chatQuotaAttemptId = await admitChat?.();
+      dispatched = true;
       const result = await this.delegate.complete(minimized);
       return {
         ...result,
@@ -79,21 +82,22 @@ export class PrivacyPreservingLlmAdapter implements LlmPort {
         ...(chatQuotaAttemptId ? { chatQuotaAttemptId } : {}),
       };
     } catch (error) {
-      await this.budget.release(budgetReservationId);
+      await this.handleFailure(budgetReservationId, dispatched, error);
       throw error;
     }
   }
 
   async *completeStream(input: LlmCompleteInput, admitChat?: () => Promise<string>): AsyncIterable<LlmStreamEvent> {
     await this.assertEnabled();
-    const budgetReservationId = await this.budget.acquire();
-    let handedOff = false;
+    const budgetReservationId = await this.budget.acquire("billing-month");
+
+    let dispatched = false;
     try {
       const minimized = minimizeInput(input);
       const chatQuotaAttemptId = await admitChat?.();
+      dispatched = true;
       for await (const event of this.delegate.completeStream(minimized)) {
         if (event.final) {
-          handedOff = true;
           yield {
             final: {
               ...event.final,
@@ -105,9 +109,19 @@ export class PrivacyPreservingLlmAdapter implements LlmPort {
           yield event;
         }
       }
-    } finally {
-      if (!handedOff) await this.budget.release(budgetReservationId);
+    } catch (error) {
+      await this.handleFailure(budgetReservationId, dispatched, error);
+      throw error;
     }
+  }
+
+  private async handleFailure(id: string | null, dispatched: boolean, error: unknown): Promise<void> {
+    if (!dispatched || (error instanceof InterruptedCompletionError && error.costMicros === 0)) {
+      await this.budget.release(id);
+    } else if (error instanceof InterruptedCompletionError && error.costMicros !== undefined) {
+      await this.budget.recordInterruptedCost(id, error.costMicros);
+    }
+    // A dispatched call with unknown usage keeps its original allowance until month end.
   }
 
   async embed(text: string): Promise<number[]> {

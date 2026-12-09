@@ -2321,6 +2321,39 @@ export const notificationPreferences = pgTable("notification_preferences", {
     .defaultNow(),
 });
 
+/** Non-identifying shared send-attempt counter. The DB date is evaluated in UTC. */
+export const optionalEmailUsage = pgTable(
+  "notification_optional_email_usage",
+  {
+    day: date("day").primaryKey(),
+    attempts: integer("attempts").notNull(),
+  },
+  () => [
+    pgPolicy("optional_email_service", {
+      for: "all",
+      using: sql`current_setting('app.role', true) = 'SERVICE'`,
+      withCheck: sql`current_setting('app.role', true) = 'SERVICE'`,
+    }),
+  ],
+).enableRLS();
+
+/** One UTC row for all Resend attempts across API instances. */
+export const resendDailyUsage = pgTable(
+  "notification_resend_daily_usage",
+  {
+    day: date("day").primaryKey(),
+    attempts: integer("attempts").notNull(),
+    generalAttempts: integer("general_attempts").notNull(),
+  },
+  () => [
+    pgPolicy("resend_usage_service", {
+      for: "all",
+      using: sql`current_setting('app.role', true) = 'SERVICE'`,
+      withCheck: sql`current_setting('app.role', true) = 'SERVICE'`,
+    }),
+  ],
+).enableRLS();
+
 /** Idempotent delivery log — prevents duplicate daily reminders etc. */
 export const notificationDeliveries = pgTable(
   "notification_deliveries",

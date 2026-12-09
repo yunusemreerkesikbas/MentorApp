@@ -3,13 +3,15 @@ import { firstValueFrom } from "rxjs";
 import { take } from "rxjs/operators";
 import { NotificationStreamService, REALTIME_QUEUE_TTL_MS } from "./notification-stream.service";
 
+const limits = { get: () => 6 };
+
 /**
  * Regression: the live "study_invite" cue used to be fire-and-forget, so it was lost
  * whenever the recipient had no open SSE stream at that instant (the common case when
  * they're in another window). It must survive briefly and flush on the next connect.
  */
 function makeService(): NotificationStreamService {
-  return new NotificationStreamService({ validateSession: vi.fn().mockResolvedValue({ id: "u1" }) } as never);
+  return new NotificationStreamService({ validateSession: vi.fn().mockResolvedValue({ id: "u1" }) } as never, limits as never);
 }
 
 const USER = "u1";

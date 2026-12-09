@@ -33,32 +33,41 @@ export function awaitStoreConfirmation(options: {
   before: SubscriptionView | null | undefined;
   sync: () => Promise<SubscriptionView>;
   apply: (next: SubscriptionView) => void;
+  isCurrent?: () => boolean;
+  canRead?: () => boolean;
   pollMs: number;
   limitMs: number;
 }): void {
   current?.stop();
-  const started = Date.now();
+  let inFlight = false;
   let done = false;
   const finish = (event: StoreAwaitEvent) => {
     if (done) return;
     done = true;
     clearInterval(timer);
+    clearTimeout(deadline);
     current = null;
     emit(event);
   };
   const read = async () => {
     if (done) return;
-    if (Date.now() - started > options.limitMs) return finish("gave-up");
+    if (options.isCurrent?.() === false) return finish("gave-up");
+    if (inFlight || options.canRead?.() === false) return;
+    inFlight = true;
     try {
       const next = await options.sync();
       if (done) return;
+      if (options.isCurrent?.() === false) return finish("gave-up");
       options.apply(next);
       if (storeMoved(options.before, next)) finish("moved");
     } catch {
       // The next tick asks again.
+    } finally {
+      inFlight = false;
     }
   };
   const timer = setInterval(() => void read(), options.pollMs);
+  const deadline = setTimeout(() => finish("gave-up"), options.limitMs);
   current = { stop: () => finish("gave-up") };
   emit("started");
   void read();

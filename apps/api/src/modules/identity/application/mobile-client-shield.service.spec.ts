@@ -17,6 +17,7 @@ function makeShield(opts: {
   verifier?: MobileAttestationVerifier;
 } = {}) {
   const rates = {
+    consumeMobileIntake: vi.fn(async (_bucket: string) => ({ allowed: true, retryAfter: 0 })),
     consumeIp: vi.fn(async () => ({
       allowed: opts.allowed ?? true,
       retryAfter: opts.retryAfter ?? 0,
@@ -86,6 +87,25 @@ describe("MobileClientShieldService", () => {
     expect(rates.consumeIp).toHaveBeenCalledWith("login", "203.0.113.10", "mobile:login");
   });
 
+  it("rejects new mobile signup when the shared intake is full despite available IP quota", async () => {
+    const { shield, rates } = makeShield();
+    rates.consumeMobileIntake.mockResolvedValueOnce({ allowed: false, retryAfter: 17 });
+    await expect(shield.verifyForTurnstileBypass(CLEAN_MOBILE_REQ, "signup"))
+      .rejects.toMatchObject({ httpStatus: 429, details: { retryAfter: 17 } });
+  });
+
+  it.each(["signup", "waitlist", "forgot"] as const)("keeps the shared %s limit after successful device verification", async (bucket) => {
+    const verify = vi.fn(async () => true);
+    const { shield, rates } = makeShield({ mode: "enforced", verifier: { verify } });
+    rates.consumeMobileIntake.mockResolvedValueOnce({ allowed: false, retryAfter: 17 });
+    const req = { ...CLEAN_MOBILE_REQ, headers: { "x-client-platform": "mobile", "x-firebase-appcheck": "fixture" } } as unknown as Request;
+    await expect(shield.verifyForTurnstileBypass(req, bucket)).rejects.toMatchObject({
+      httpStatus: 429, details: { retryAfter: 17 },
+    });
+    expect(verify).toHaveBeenCalledWith(req, bucket);
+    expect(rates.consumeMobileIntake).toHaveBeenCalledWith(bucket);
+  });
+
   it("throws 429 TOO_MANY_REQUESTS when strict mobile request exceeds mobile IP rate limit", async () => {
     const { shield } = makeShield({ allowed: false, retryAfter: 42 });
     const turnstile = makeTurnstileProd();
@@ -108,7 +128,7 @@ describe("MobileClientShieldService", () => {
 
     const reqWithAttest = {
       ...CLEAN_MOBILE_REQ,
-      headers: { "x-client-platform": "mobile", "x-app-attest": "attest-token" },
+      headers: { "x-client-platform": "mobile", "x-firebase-appcheck": "attest-token" },
     } as unknown as Request;
     const { shield: noVerifier } = makeShield({ mode: "enforced" });
     await expect(noVerifier.verifyForTurnstileBypass(reqWithAttest, "signup")).rejects.toMatchObject({

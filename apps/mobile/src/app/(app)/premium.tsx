@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,7 +15,7 @@ import { premiumTr } from "../../i18n/premium-tr.js";
 import { PaywallView } from "../../components/premium/paywall-view.js";
 import { SubscriptionCard } from "../../components/premium/subscription-card.js";
 import { readPaywallFeature, readPaywallLimit } from "../../lib/paywall.js";
-import { useSubscriptionQuery } from "../../lib/premium.js";
+import { subscriptionKey, useSubscriptionQuery } from "../../lib/premium.js";
 import { awaitStoreConfirmation, isAwaitingStore, subscribeStoreAwait } from "../../lib/store-confirmation.js";
 import { classifyPurchaseError, matchStorePackages, storeQueryNeedsRetry, storeScreenMode } from "../../lib/store-purchase-view.js";
 import {
@@ -33,13 +33,7 @@ import { useToast } from "../../providers/toast-provider.js";
 
 type CopyKey = keyof typeof premiumTr;
 const THIS_STORE = Platform.OS === "ios" ? "APP_STORE" : "PLAY_STORE";
-/** How often an open store-subscription card asks the server to re-read RevenueCat. */
-const STORE_POLL_MS = 15_000;
-/**
- * After the store's sheet: ask every 3 s for up to 90 s, until the store's word arrives. The API
- * allows 30 syncs a minute per user; this leaves room for the other polls.
- */
-const AWAIT_POLL_MS = 3_000;
+const AWAIT_POLL_MS = 6_000;
 const AWAIT_LIMIT_MS = 90_000;
 
 export default function PremiumScreen() {
@@ -49,7 +43,9 @@ export default function PremiumScreen() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const { palette, space } = useThemeTokens();
-  const { user } = useAuth();
+  const { user, getSessionVersion } = useAuth();
+  const version = getSessionVersion();
+  const sameSession = () => version === getSessionVersion();
   const { locale } = useLocale();
   const params = useLocalSearchParams<{ feature?: string; limit?: string; max?: string }>();
   const feature = readPaywallFeature(params.feature);
@@ -82,8 +78,8 @@ export default function PremiumScreen() {
    * follow Premium, and they were cached under the old standing.
    */
   function apply(next: SubscriptionView) {
-    const before = queryClient.getQueryData<SubscriptionView | null>(["subscription"]);
-    queryClient.setQueryData(["subscription"], next);
+    const before = queryClient.getQueryData<SubscriptionView | null>(subscriptionKey(user?.id));
+    queryClient.setQueryData(subscriptionKey(user?.id), next);
     const changed =
       before?.entitlement.isPremium !== next.entitlement.isPremium ||
       before?.subscription?.cancelAtPeriodEnd !== next.subscription?.cancelAtPeriodEnd ||
@@ -95,15 +91,17 @@ export default function PremiumScreen() {
   async function settle(after: "buy" | "restore") {
     try {
       const next = await syncStoreSubscription();
+      if (!sameSession()) return;
       apply(next);
       const on = next.entitlement.isPremium;
       // Premium is on: back to the screen that asked, where its scene (PremiumMomentsHost) plays.
       if (on) return close();
       toast.show(t(after === "buy" ? "doneLater" : "restoreEmpty"));
     } catch {
+      if (!sameSession()) return;
       // The store took the payment; the webhook still opens Premium.
       toast.show(t(after === "buy" ? "doneLater" : "failed"));
-      void queryClient.invalidateQueries({ queryKey: ["subscription"] });
+      void queryClient.invalidateQueries({ queryKey: subscriptionKey(user?.id) });
     }
   }
 
@@ -112,8 +110,9 @@ export default function PremiumScreen() {
     setBusy(kind);
     try {
       await action();
-      await settle(kind);
+      if (sameSession()) await settle(kind);
     } catch (err) {
+      if (!sameSession()) return;
       const failure = classifyPurchaseError(err);
       if (failure !== "cancelled") toast.show(t(failure));
     } finally {
@@ -126,8 +125,11 @@ export default function PremiumScreen() {
   async function manage(store: "APP_STORE" | "PLAY_STORE") {
     if (!user) return;
     await openStoreSubscriptions(store, user.id);
+    if (!sameSession()) return;
     awaitStoreConfirmation({
-      before: queryClient.getQueryData<SubscriptionView | null>(["subscription"]),
+      isCurrent: sameSession,
+      canRead: () => AppState.currentState === "active",
+      before: queryClient.getQueryData<SubscriptionView | null>(subscriptionKey(user?.id)),
       sync: syncStoreSubscription,
       apply,
       pollMs: AWAIT_POLL_MS,
@@ -141,19 +143,6 @@ export default function PremiumScreen() {
   // shows a short note instead.
   useEffect(() => subscribeStoreAwait((event) => event === "moved" && close()), []);
 
-  // A store subscription changes in the store, not here: its sheet may return at once (iOS) and the
-  // store tells RevenueCat seconds later. While its card is open, the server re-reads RevenueCat.
-  const watchStore = mode === "store" && Boolean(view?.subscription?.store) && !awaiting;
-  useEffect(() => {
-    if (!watchStore) return;
-    const read = () =>
-      void syncStoreSubscription()
-        .then(apply)
-        .catch(() => undefined);
-    read();
-    const timer = setInterval(read, STORE_POLL_MS);
-    return () => clearInterval(timer);
-  }, [watchStore]);
   // The screen's own stack, not the router's: opened from a link, Premium is the stack's first
   // screen and the router may still think there is somewhere to go back to.
   const close = () =>

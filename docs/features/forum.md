@@ -88,3 +88,7 @@
 - **2026-08-08..16 — Community Hub Editorial Redesign, Reaction Details & Tag Suggestions:** Shipped Discovery V2 layout, paginated emoji reactor lists, and moderated student tag suggestions.
 - **2026-07-31..08-01 — Community → Puhu Coach Bridge:** Shipped `/v1/forum/threads/:id/coach-bridge` and `COMMUNITY_COACH` plan-task provenance.
 - **2026-06-22..07-25 — W7 Forum Foundation (Slices 1–6 & `APP-016–APP-023`):** Shipped zones, flat feed, Q&A acceptance, moderation queue, public SEO `QAPage`, attachments, bookmarks, polls, and follow feed (`Akış`).
+
+### 2026-12-08 · Mobile prelaunch hardening
+
+New image uploads are re-encoded before storage to remove metadata. Orientation and size limits are enforced. Review pre-existing images separately. The mobile feed virtualizes paged cards with FlatList. Notebook entry photos can be cropped before upload. See sanitize-upload.ts and community-feed-view.tsx.

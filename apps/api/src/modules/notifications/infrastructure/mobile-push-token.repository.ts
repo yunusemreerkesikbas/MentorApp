@@ -13,7 +13,7 @@ export class MobilePushTokenRepository {
   async upsertWithinLimit(
     tx: DatabaseTx,
     userId: string,
-    data: { token: string; platform: MobilePushPlatform },
+    data: { token: string; sessionId: string; platform: MobilePushPlatform },
     maxSubscriptions: number,
   ): Promise<MobilePushTokenRow> {
     await tx.execute(
@@ -29,23 +29,24 @@ export class MobilePushTokenRepository {
   async upsert(
     tx: DatabaseTx,
     userId: string,
-    data: { token: string; platform: MobilePushPlatform },
+    data: { token: string; sessionId: string; platform: MobilePushPlatform },
   ): Promise<MobilePushTokenRow> {
     const rows = await tx
       .insert(mobilePushTokens)
-      .values({ userId, token: data.token, platform: data.platform })
+      .values({ userId, sessionId: data.sessionId, token: data.token, platform: data.platform })
       .onConflictDoUpdate({
         target: mobilePushTokens.token,
-        set: { userId, platform: data.platform, updatedAt: new Date() },
+        set: { userId, sessionId: data.sessionId, platform: data.platform, updatedAt: new Date() },
       })
       .returning();
     return rows[0]!;
   }
 
-  async deleteByToken(tx: DatabaseTx, userId: string, token: string): Promise<void> {
+  async deleteByToken(tx: DatabaseTx, userId: string, token: string, sessionId?: string): Promise<void> {
     await tx
       .delete(mobilePushTokens)
-      .where(and(eq(mobilePushTokens.userId, userId), eq(mobilePushTokens.token, token)));
+      .where(and(eq(mobilePushTokens.userId, userId), eq(mobilePushTokens.token, token),
+        sessionId ? eq(mobilePushTokens.sessionId, sessionId) : undefined));
   }
 
   async listByUserId(tx: DatabaseTx, userId: string): Promise<MobilePushTokenRow[]> {

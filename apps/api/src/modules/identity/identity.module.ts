@@ -16,7 +16,8 @@ import { AppleAuthService } from "./application/apple-auth.service";
 import { AppleAuthController } from "./presentation/apple-auth.controller";
 import { TokenService } from "./application/token.service";
 import { TurnstileService } from "./application/turnstile.service";
-import { MobileClientShieldService } from "./application/mobile-client-shield.service";
+import { FirebaseAppCheckVerifier } from "./infrastructure/firebase-app-check.verifier";
+import { MOBILE_ATTESTATION_VERIFIER, MobileClientShieldService } from "./application/mobile-client-shield.service";
 import { UsersService } from "./application/users.service";
 import { FollowService } from "./application/follow.service";
 import { BuddyService } from "./application/buddy.service";
@@ -67,6 +68,7 @@ import { NetgsmSmsAdapter } from "./infrastructure/netgsm-sms.adapter";
     TokenService,
     TurnstileService,
     MobileClientShieldService,
+    { provide: MOBILE_ATTESTATION_VERIFIER, useClass: FirebaseAppCheckVerifier },
     UsersService,
     FollowService,
     BuddyService,
