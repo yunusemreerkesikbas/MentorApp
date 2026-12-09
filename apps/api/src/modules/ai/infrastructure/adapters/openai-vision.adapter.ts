@@ -10,7 +10,7 @@ import type {
   VisionPort,
 } from "../../domain/vision.port";
 import { PHOTO_CLASSIFY_SYSTEM } from "../../domain/photo-classify.constants";
-import { collectOutputText, providerErrorLog } from "./openai-responses.util";
+import { collectOutputText, providerErrorLog, samplingParams } from "./openai-responses.util";
 
 const OPENAI_URL = "https://api.openai.com/v1/responses";
 
@@ -66,7 +66,7 @@ export class OpenAiVisionAdapter implements VisionPort {
           ],
           text: { format: { type: "json_object" } },
           // Same bounds as the Gemini vision adapter (§7 cost cap).
-          ...(!model.startsWith("gpt-5") ? { temperature: 0.1 } : {}),
+          ...samplingParams(model, 0.1),
           max_output_tokens: 128,
         }),
       });

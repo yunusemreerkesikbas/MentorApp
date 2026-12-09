@@ -11,6 +11,11 @@ import {
 } from "../../domain/ai.constants";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+
+/** Error bodies are never logged; cancel them so undici frees the connection. Never throws. */
+export function releaseBody(res: Response): void {
+  res.body?.cancel().catch(() => undefined);
+}
 /** pgvector column size — every embed provider must produce exactly this many dims. */
 const EMBED_DIMENSIONS = 1536;
 
@@ -66,14 +71,15 @@ export class GeminiLlmAdapter implements LlmPort {
     const apiKey = this.apiKey();
     const model = this.config.get("GEMINI_MODEL", { infer: true });
     try {
-      const res = await fetch(`${GEMINI_BASE}/${model}:generateContent?key=${apiKey}`, {
+      const res = await fetch(`${GEMINI_BASE}/${model}:generateContent`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
         body: JSON.stringify(this.buildBody(input)),
       });
       if (!res.ok) {
-        this.logger.error(`Gemini ${res.status}: ${await res.text().catch(() => "")}`);
+        this.logger.error(`Gemini ${res.status}`);
+        releaseBody(res);
         throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
       }
       const data = (await res.json()) as GeminiChunk;
@@ -87,7 +93,7 @@ export class GeminiLlmAdapter implements LlmPort {
       };
     } catch (err) {
       if (err instanceof DomainError) throw err;
-      this.logger.error(`Gemini request failed: ${String(err)}`);
+      this.logger.error(`Gemini request failed`);
       throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
     }
   }
@@ -99,18 +105,19 @@ export class GeminiLlmAdapter implements LlmPort {
 
     let res: Response;
     try {
-      res = await fetch(`${GEMINI_BASE}/${model}:streamGenerateContent?alt=sse&key=${apiKey}`, {
+      res = await fetch(`${GEMINI_BASE}/${model}:streamGenerateContent?alt=sse`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
         body: JSON.stringify(this.buildBody(input)),
       });
-    } catch (err) {
-      this.logger.error(`Gemini stream request failed: ${String(err)}`);
+    } catch {
+      this.logger.error(`Gemini stream request failed`);
       throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
     }
     if (!res.ok || !res.body) {
-      this.logger.error(`Gemini stream ${res.status}: ${await res.text().catch(() => "")}`);
+      this.logger.error(`Gemini stream ${res.status}`);
+      releaseBody(res);
       throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
     }
 
@@ -141,8 +148,8 @@ export class GeminiLlmAdapter implements LlmPort {
           }
         }
       }
-    } catch (err) {
-      this.logger.error(`Gemini stream read failed: ${String(err)}`);
+    } catch {
+      this.logger.error(`Gemini stream read failed`);
       throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
     }
 
@@ -163,9 +170,9 @@ export class GeminiLlmAdapter implements LlmPort {
     const apiKey = this.apiKey();
     const model = this.config.get("GEMINI_EMBED_MODEL", { infer: true });
     try {
-      const res = await fetch(`${GEMINI_BASE}/${model}:embedContent?key=${apiKey}`, {
+      const res = await fetch(`${GEMINI_BASE}/${model}:embedContent`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
         body: JSON.stringify({
           content: { parts: [{ text }] },
@@ -173,7 +180,8 @@ export class GeminiLlmAdapter implements LlmPort {
         }),
       });
       if (!res.ok) {
-        this.logger.error(`Gemini embed ${res.status}: ${await res.text().catch(() => "")}`);
+        this.logger.error(`Gemini embed ${res.status}`);
+        releaseBody(res);
         throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
       }
       const data = (await res.json()) as { embedding?: { values?: number[] } };
@@ -186,7 +194,7 @@ export class GeminiLlmAdapter implements LlmPort {
       return vector;
     } catch (err) {
       if (err instanceof DomainError) throw err;
-      this.logger.error(`Gemini embed failed: ${String(err)}`);
+      this.logger.error(`Gemini embed failed`);
       throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
     }
   }
