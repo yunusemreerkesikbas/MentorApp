@@ -45,6 +45,15 @@ export async function PublicFooter({ wide = false }: { wide?: boolean } = {}) {
               {translate("footer_cookie")}
             </Link>
           </li>
+          <li>
+            <Link
+              href="/support"
+              className="text-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2"
+              style={{ color: "var(--color-secondary)" }}
+            >
+              {translate("footer_support")}
+            </Link>
+          </li>
         </ul>
       </div>
     </footer>

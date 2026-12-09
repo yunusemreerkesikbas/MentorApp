@@ -99,6 +99,9 @@ export async function LandingFooter() {
           </nav>
           <div className="flex flex-wrap items-center gap-x-4">
             <p className="mr-auto text-caption text-[var(--landing-on-night-soft)]">© {new Date().getFullYear()} PuhuKoç</p>
+            <Link href="/support" className={BAR_LINK}>
+              {legal("footer_support")}
+            </Link>
             <Link href="/cookie-preferences" className={BAR_LINK}>
               {legal("footer_cookie")}
             </Link>
