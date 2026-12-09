@@ -9,7 +9,7 @@
 | **Own JWT** | Auth (access/refresh) | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | MVP |
 | **Netgsm** | Turkey mobile verification SMS, application-owned OTP | `SMS_PROVIDER`, `NETGSM_*`, `PHONE_OTP_SECRET`, `PHONE_FINGERPRINT_SECRET` | Coach/trial rollout |
 | **OpenAI** | AI text, embeddings + vision classification | `OPENAI_API_KEY`, `OPENAI_*_MODEL`, `AI_PROVIDER`, `VISION_PROVIDER` | MVP |
-| **Gemini** | AI vision (photo→categorize) | `GEMINI_API_KEY`, `GEMINI_MODEL`, `VISION_PROVIDER` | MVP (premium) |
+| **Gemini** | Optional fallback for text/vision (not used in production since 2026-12-09) | `GEMINI_API_KEY`, `GEMINI_MODEL`, `VISION_PROVIDER` | Fallback |
 | **iyzico** | Subscription/payments | `IYZICO_*` | MVP |
 | **Cloudflare R2** | Object storage — **two buckets**: public (avatars, forum ekleri, makale görselleri) + private (`mock-exams/`, `notebook/`, `vision-board/`). Kurulum: [`storage-r2.md`](./storage-r2.md) | `STORAGE_PROVIDER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`, `R2_PUBLIC_BASE_URL`, `R2_JURISDICTION` | MVP |
 | **Cloudflare Turnstile** | Bot/Sybil | `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | MVP |
@@ -36,8 +36,11 @@
   makes four low-cost real calls (chat, stream, embedding, vision), and is never part of `pnpm test`.
 - `OPENAI_EMBED_MODEL` must return 1536 finite dimensions. Changing `AI_PROVIDER`/embedding model
   requires one `POST /v1/admin/ai/reembed` run so stored and query vectors stay compatible.
-- Google AI Studio key → `GEMINI_API_KEY` (vision, rate-limit + premium). Photo categorize:
-  `VISION_PROVIDER=gemini` + `GEMINI_MODEL` (default `gemini-2.0-flash`). Dev/test: `VISION_PROVIDER=fake`.
+- Production runs text + vision on one OpenAI key: `AI_PROVIDER=openai`, `VISION_PROVIDER=openai`,
+  `OPENAI_MODEL=gpt-6-luna` (render.yaml). A new model needs its price in `ai-model-pricing.ts` and a
+  `OPENAI_EVAL_MODEL=<model> pnpm test:eval:openai` run first.
+- Gemini fallback only: paid-tier Google AI Studio key → `GEMINI_API_KEY`,
+  `VISION_PROVIDER=gemini` + `GEMINI_MODEL` (default `gemini-3.5-flash-lite`; `gemini-2.0-flash` was shut down 2026-06-01). Dev/test: `VISION_PROVIDER=fake`.
 - Uploads: `STORAGE_PROVIDER=r2` + `R2_*` in prod; every client PUT uses the short-lived
   `/v1/storage/uploads/:ticket` capability. The legacy direct fake-storage route is removed.
 

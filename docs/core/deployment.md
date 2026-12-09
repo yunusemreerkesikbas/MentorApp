@@ -49,7 +49,7 @@ Production boot **forbids** `fake` or `console` adapters (`PAYMENTS_PROVIDER=fak
 
 | Capability | Env Var | Allowed Prod Values | Closed-Trial Safe Mode |
 |---|---|---|---|
-| AI (Text & Vision) | `AI_PROVIDER` | `hybrid` \| `disabled` | `AI_PROVIDER=disabled` + config `ai.enabled=false` (returns `503 AI_DISABLED`; startup skips provider key requirement) |
+| AI (Text & Vision) | `AI_PROVIDER`, `VISION_PROVIDER` | `openai` \| `disabled` (both together) | `AI_PROVIDER=disabled` + config `ai.enabled=false` (returns `503 AI_DISABLED`; startup skips provider key requirement) |
 | Payments | `PAYMENTS_PROVIDER` | `iyzico` \| `disabled` | `PAYMENTS_PROVIDER=disabled` + `payments.web.enabled=false` |
 | Email | `EMAIL_PROVIDER` | `resend` \| `disabled` | `EMAIL_PROVIDER=resend` (free tier) or `disabled` |
 | SMS OTP | `SMS_PROVIDER` | `netgsm` \| `disabled` | `SMS_PROVIDER=disabled` (while `payments.trial.phone_verification_required=false` and `mentorship.seats.sponsorship_enabled=false`) |

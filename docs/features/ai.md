@@ -9,7 +9,7 @@
 
 `AIModule` is the intelligence layer of PuhuKoç. It uses **structured context injection (never model
 training or fine-tuning)** over a provider-neutral `LlmPort` (`OpenAI` default) and `VisionPort`
-(`Gemini Flash` / `OpenAI`).
+(`OpenAI` in production; `Gemini` kept as an env-switch fallback).
 
 - **Identity & Voice (`docs/copy/voice.md`):**
   - In user-facing UI and chrome, the AI coach is named **Puhu** (`"Puhu, yapay zekâ koçun"`, `"Puhu’yla planla"`; Turkish writes `"yapay zekâ"`, never `"AI"`).
@@ -72,6 +72,7 @@ training or fine-tuning)** over a provider-neutral `LlmPort` (`OpenAI` default) 
 
 - **2026-12-07 — Mobile chat explains insufficient balance.** When the API denies a new message because of insufficient balance, the composer explains the reason and hides the remaining daily count until sending is available again. Saved conversations stay readable, and the composer does not display a balance or per-message price. See [mobile composer access](../../apps/mobile/src/lib/coach-composer-access.ts) and [composer](../../apps/mobile/src/components/coach/coach-chat-chrome.tsx).
 
+- **2026-12-09 — One provider: OpenAI `gpt-6-luna` for text and vision.** `gemini-2.0-flash` (the old vision default) was shut down by Google on 2026-06-01 and `gpt-4o-mini` retires on 2027-01-14. render.yaml now sets `OPENAI_MODEL=gpt-6-luna` and `VISION_PROVIDER=openai`. GPT-5 and later reasoning models reject `temperature`, so the OpenAI adapters send `reasoning.effort` (`minimal` for the GPT-5 family, `none` for newer models) instead, which keeps the small output caps for the answer. Prompt eval (20 cases, 3 runs) showed at most 2 hard fails (one, `plan-adaptation-note-free-days-tr`, fails on every model) and fewer review warnings than `gpt-4o-mini` at about two-thirds of the cost. See [sampling params](../../apps/api/src/modules/ai/infrastructure/adapters/openai-responses.util.ts) and [model pricing](../../apps/api/src/config/ai-model-pricing.ts).
 - **2026-12-07 — Puhu chat chrome and copy parity.** Web hides the Coin balance on the Puhu chat route in desktop and mobile chrome. XP remains visible when enabled. Android and iOS show a Copy reply button on saved Puhu replies with localized clipboard feedback. The Expo Clipboard dependency must be present in the installed binary. See [web app navigation](../../apps/web/src/components/app-nav.tsx) and [mobile copy action](../../apps/mobile/src/components/coach/coach-copy-reply-button.tsx).
 - **2026-12-07 — Web history scroll position.** Load older messages from the top of a Puhu thread to read previous pages. The first existing message stays in place after React commits the older page, including when the last page removes the load button. The scroll anchor is discarded on failed requests or when switching threads. See [web transcript](../../apps/web/src/app/%5Blocale%5D/%28app%29/coach/_components/coach-transcript.tsx) and [history smoke cases](../../apps/web/e2e/coach.spec.ts).
 - **2026-12-07 — Shared monthly AI budget defaults to USD 10.** The application uses `ai.budget.monthly_cap_usd_cents=1000` in environments with no override. Verify the effective value under Admin → Config before rollout, since a persisted override takes precedence. The guard uses a UTC calendar month and reserves capacity before provider requests. See [the config catalog](../../apps/api/src/common/config/config.catalog.ts) and [the budget guard](../../apps/api/src/modules/ai/application/ai-budget.guard.ts).
@@ -100,3 +101,9 @@ training or fine-tuning)** over a provider-neutral `LlmPort` (`OpenAI` default) 
 - **2026-09-23..26 — Adaptive Planning Brief & Mentorship Coach AI:** Shipped `plan-adaptation/brief` and human-coach AI briefs/homework suggestions (`MentorshipModule`).
 - **2026-08-01..02 — Personalized Mentor V2 & Community Coach Bridge:** Shipped `CoachTurnPlanner`, consent-based structured `coach_memory_facts`, confirmable message actions, and `/v1/forum/threads/:id/coach-bridge`.
 - **2026-07-15..20 — W3 MVP Foundation (`0012–0014`):** Shipped `LlmPort`/`VisionPort`, SSE streaming, pgvector RAG, official-info data card interceptor, and OpenAI Responses API eval suite.
+
+### 2026-12-08 · Mobile prelaunch hardening
+
+Official chat now searches published, verified articles by family and intent without a provider embedding. Date questions use the verified calendar. Active text and vision models require configured positive prices at boot. Editorial re-index jobs and incomplete provider responses still require billing reconciliation. See ChatService and ai-model-pricing.ts.
+
+Gemini adapters send credentials in the API-key header and omit upstream response bodies and exception text from diagnostics.

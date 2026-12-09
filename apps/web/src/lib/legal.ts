@@ -66,7 +66,7 @@ Veriler; hesabın kurulması ve güvenli işletilmesi, sözleşmenin ifası, ça
 
 ## Aktarım ve Yurt Dışı Hizmet Sağlayıcıları
 
-Hizmetin çalışması için veriler, amaçla sınırlı ve gerekli olduğu ölçüde Render (uygulama barındırma), Neon (veritabanı), Cloudflare (güvenlik, Turnstile ve R2 depolama), Resend (işlemsel e-posta), iyzico (web ödemeleri), Apple ve Google (uygulama mağazaları, uygulama içi satın alma, Apple ile giriş ve Google ile giriş), RevenueCat (mağaza aboneliklerinin doğrulanması ve yönetimi), Expo (mobil bildirimlerin iletilmesi ve uygulama güncellemeleri), Sentry (hata izleme; mobil uygulamada yalnız hesap kimliğiyle), Google (OAuth, web'de sınırlı reklamlar, mobil uygulamada AdMob reklamları ve yalnız izin verilirse Analytics), OpenAI (metin ve içerik tabanlı AI işlemleri) ve Gemini (görselden konu sınıflandırma) gibi hizmet sağlayıcılarla paylaşılabilir. AI sağlayıcılarına mümkün olduğunca kişisel veriden arındırılmış özet gönderilir; ödeme, kimlik ve iletişim bilgileri AI istemlerine kasıtlı olarak dahil edilmez.
+Hizmetin çalışması için veriler, amaçla sınırlı ve gerekli olduğu ölçüde Render (uygulama barındırma), Neon (veritabanı), Cloudflare (güvenlik, Turnstile ve R2 depolama), Resend (işlemsel e-posta), iyzico (web ödemeleri), Apple ve Google (uygulama mağazaları, uygulama içi satın alma, Apple ile giriş ve Google ile giriş), RevenueCat (mağaza aboneliklerinin doğrulanması ve yönetimi), Expo (mobil bildirimlerin iletilmesi ve uygulama güncellemeleri), Sentry (hata izleme; mobil uygulamada yalnız hesap kimliğiyle), Google (OAuth, web'de sınırlı reklamlar, mobil uygulamada AdMob reklamları ve yalnız izin verilirse Analytics), OpenAI (metin ve görsel tabanlı yapay zekâ işlemleri) gibi hizmet sağlayıcılarla paylaşılabilir. AI sağlayıcılarına mümkün olduğunca kişisel veriden arındırılmış özet gönderilir; ödeme, kimlik ve iletişim bilgileri AI istemlerine kasıtlı olarak dahil edilmez.
 
 ## Yurt Dışına Aktarım (KVKK m.9)
 
@@ -101,7 +101,7 @@ Data is used to create and secure accounts, perform the service contract, provid
 
 ## Providers and International Transfers
 
-Necessary data may be shared, in a purpose-limited way, with Render (application hosting), Neon, Cloudflare, Resend, iyzico (web payments), Apple and Google (app stores, in-app purchases, Sign in with Apple and Google sign-in), RevenueCat (app-store subscription validation), Expo (mobile push delivery and app updates), Sentry (error monitoring; in the mobile apps with the account ID only), Google (also AdMob ads in the mobile apps), OpenAI, and Gemini. AI requests use data-minimised summaries where possible and intentionally exclude payment and direct identity details.
+Necessary data may be shared, in a purpose-limited way, with Render (application hosting), Neon, Cloudflare, Resend, iyzico (web payments), Apple and Google (app stores, in-app purchases, Sign in with Apple and Google sign-in), RevenueCat (app-store subscription validation), Expo (mobile push delivery and app updates), Sentry (error monitoring; in the mobile apps with the account ID only), Google (also AdMob ads in the mobile apps), and OpenAI (text and image AI processing). AI requests use data-minimised summaries where possible and intentionally exclude payment and direct identity details.
 
 ## International Transfers (Article 9)
 
@@ -134,7 +134,7 @@ Bilgiler hesabı çalıştırmak, kişisel çalışma deneyimi sunmak, ilerlemey
 
 ## Sağlayıcılar, Analitik ve AI
 
-Altyapıda Render, Neon, Cloudflare, Resend, iyzico ve Sentry; giriş, sınırlı reklamlar, mobil uygulamadaki AdMob reklamları ve izinli analitikte Google; uygulama içi satın almada Apple ve Google mağazaları ile abonelik doğrulamada RevenueCat; mobil bildirimler ve uygulama güncellemelerinde Expo; AI metin işlemlerinde OpenAI; görsel konu sınıflandırmada Gemini kullanılabilir. Bu sağlayıcıların bir kısmı yurt dışındadır; aktarımlar KVKK Aydınlatma Metni'ndeki yurt dışı aktarım bölümüne göre yapılır. Google Analytics yalnız açık tercih sonrasında yüklenir. AI sağlayıcılarına gönderilen içerik veri minimizasyonu ve maskeleme kurallarına tabidir; yine de kullanıcıların e-posta, telefon, kimlik veya ödeme bilgilerini sohbetlere yazmaması gerekir.
+Altyapıda Render, Neon, Cloudflare, Resend, iyzico ve Sentry; giriş, sınırlı reklamlar, mobil uygulamadaki AdMob reklamları ve izinli analitikte Google; uygulama içi satın almada Apple ve Google mağazaları ile abonelik doğrulamada RevenueCat; mobil bildirimler ve uygulama güncellemelerinde Expo; yapay zekâ metin ve görsel işlemlerinde OpenAI kullanılabilir. Bu sağlayıcıların bir kısmı yurt dışındadır; aktarımlar KVKK Aydınlatma Metni'ndeki yurt dışı aktarım bölümüne göre yapılır. Google Analytics yalnız açık tercih sonrasında yüklenir. AI sağlayıcılarına gönderilen içerik veri minimizasyonu ve maskeleme kurallarına tabidir; yine de kullanıcıların e-posta, telefon, kimlik veya ödeme bilgilerini sohbetlere yazmaması gerekir.
 
 ## Tercihleriniz ve Güvenlik
 
@@ -157,7 +157,7 @@ Information is used to operate accounts, personalise study tools, show progress,
 
 ## Providers, Analytics and AI
 
-PuhuKoç may use Render, Neon, Cloudflare, Resend, iyzico, Sentry, Google (including AdMob in the mobile apps), Apple and Google app stores, RevenueCat, Expo, OpenAI, and Gemini. Some of these providers are abroad; transfers follow the international-transfer section of the KVKK Notice. Google Analytics loads only after an affirmative choice. AI payloads are minimised and masked, but users should not type identity, contact, or payment details into chats.
+PuhuKoç may use Render, Neon, Cloudflare, Resend, iyzico, Sentry, Google (including AdMob in the mobile apps), Apple and Google app stores, RevenueCat, Expo, and OpenAI. Some of these providers are abroad; transfers follow the international-transfer section of the KVKK Notice. Google Analytics loads only after an affirmative choice. AI payloads are minimised and masked, but users should not type identity, contact, or payment details into chats.
 
 ## Controls
 
@@ -331,7 +331,7 @@ export const LEGAL_DOCUMENTS: Record<LegalSlug, LegalDoc> = {
   "kvkk-aydinlatma": {
     slug: "kvkk-aydinlatma",
     status: "FINAL",
-    updatedAt: "2026-12-07",
+    updatedAt: "2026-12-09",
     tr: {
       title: "KVKK Aydınlatma Metni",
       description:
@@ -349,7 +349,7 @@ export const LEGAL_DOCUMENTS: Record<LegalSlug, LegalDoc> = {
   "gizlilik-politikasi": {
     slug: "gizlilik-politikasi",
     status: "FINAL",
-    updatedAt: "2026-12-07",
+    updatedAt: "2026-12-09",
     tr: {
       title: "Gizlilik Politikası",
       description:

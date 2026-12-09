@@ -1,3 +1,4 @@
+import { MODEL_PRICING_MICROS_PER_TOKEN } from "./ai-model-pricing";
 import { z } from "zod";
 import { googleAdUnitPathSchema } from "@mentor/validation";
 import { validateProductionSecurity } from "./env-production-locks";
@@ -60,7 +61,7 @@ const envSchema = z.object({
   OPENAI_MODEL: z.string().default("gpt-4o-mini"),
   OPENAI_EMBED_MODEL: z.string().default("text-embedding-3-small"),
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().default("gemini-2.0-flash"),
+  GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
   /** Must support outputDimensionality=1536 (pgvector column size). */
   GEMINI_EMBED_MODEL: z.string().default("gemini-embedding-001"),
   VISION_PROVIDER: z.enum(["disabled", "fake", "gemini", "openai"]).default("fake"),
@@ -153,6 +154,13 @@ export function isDevToolingAllowed(env: Pick<Env, "NODE_ENV" | "APP_ENV">): boo
 
 /** Cross-field locks that single-field rules can't express. */
 const envSchemaWithLocks = envSchema.superRefine((env, ctx) => {
+  for (const [provider, key] of [["openai", "OPENAI_MODEL"], ["gemini", "GEMINI_MODEL"]] as const) {
+    if (env.AI_PROVIDER !== provider && env.VISION_PROVIDER !== provider) continue;
+    const price = Object.hasOwn(MODEL_PRICING_MICROS_PER_TOKEN, env[key]) && MODEL_PRICING_MICROS_PER_TOKEN[env[key]];
+    if (!price || price.input <= 0 || price.output <= 0) {
+      ctx.addIssue({ code: "custom", path: [key], message: "An active provider requires a model with configured positive pricing." });
+    }
+  }
   validateProductionSecurity(env, ctx);
   validateStorageAccess(env, ctx);
   if ((env.AI_PROVIDER === "disabled") !== (env.VISION_PROVIDER === "disabled")) {

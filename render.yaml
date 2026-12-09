@@ -65,10 +65,12 @@ services:
         value: openai
       - key: OPENAI_API_KEY
         sync: false
+      # One provider and one key for text + vision. Changing the model needs its price in
+      # apps/api/src/config/ai-model-pricing.ts (boot fails otherwise) and a prompt eval run.
+      - key: OPENAI_MODEL
+        value: gpt-6-luna
       - key: VISION_PROVIDER
-        value: gemini
-      - key: GEMINI_API_KEY
-        sync: false
+        value: openai
       - key: STORAGE_PROVIDER
         value: r2
       - key: R2_ACCOUNT_ID

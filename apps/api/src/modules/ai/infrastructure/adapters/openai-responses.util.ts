@@ -4,6 +4,19 @@
  * live here once.
  */
 
+/**
+ * Sampling params for a Responses request. Reasoning models (GPT-5 and later) reject `temperature`
+ * and spend reasoning tokens out of `max_output_tokens` — with our small caps (600 chat, 128 vision)
+ * the default `medium` effort can leave no room for the answer. So they get the lowest effort:
+ * `minimal` on the original GPT-5 family (it has no `none`), `none` on everything newer.
+ * Only the pre-reasoning chat families keep `temperature`.
+ */
+export function samplingParams(model: string, temperature: number): Record<string, unknown> {
+  if (/^gpt-4(o|\.1)/.test(model)) return { temperature };
+  const effort = model === "gpt-5" || model.startsWith("gpt-5-") ? "minimal" : "none";
+  return { reasoning: { effort } };
+}
+
 /** Redacted provider-error log line: status + request id only, never the response body. */
 export function providerErrorLog(operation: string, response: Response): string {
   const requestId = response.headers.get("x-request-id");

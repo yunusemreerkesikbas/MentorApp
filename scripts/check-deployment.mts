@@ -118,11 +118,13 @@ for (const config of blueprints) {
   assert.equal(value(api, "R2_JURISDICTION"), "eu");
   assert.equal(value(api, "PAYMENTS_PROVIDER"), "disabled");
   assert.equal(value(api, "AI_PROVIDER"), "openai");
-  assert.equal(value(api, "VISION_PROVIDER"), "gemini");
+  assert.equal(value(api, "VISION_PROVIDER"), "openai");
+  assert.equal(value(api, "OPENAI_MODEL"), "gpt-6-luna");
+  assert.equal(api.envVars.find((env) => env.key === "GEMINI_API_KEY"), undefined, `${api.name}: Gemini is not a production provider`);
   assert.equal(value(api, "STORAGE_PROVIDER"), "r2");
   assert.equal(value(api, "RESEND_FROM"), "noreply@puhukoc.com");
   const suppliedSecrets = ["DATABASE_URL", "DATABASE_MIGRATION_URL", "EDGE_ORIGIN_SECRET", "RESEND_API_KEY", "TURNSTILE_SECRET_KEY",
-    "CLOUDFLARE_ACCESS_TEAM_DOMAIN", "CLOUDFLARE_ACCESS_AUD", "OPENAI_API_KEY", "GEMINI_API_KEY"];
+    "CLOUDFLARE_ACCESS_TEAM_DOMAIN", "CLOUDFLARE_ACCESS_AUD", "OPENAI_API_KEY"];
   for (const key of suppliedSecrets) {
     assert.deepEqual(api.envVars.find((env) => env.key === key), { key, sync: false }, `${api.name}: ${key} must be supplied separately`);
   }

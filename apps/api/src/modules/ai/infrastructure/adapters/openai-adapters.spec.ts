@@ -7,6 +7,7 @@ import { ErrorCode } from "../../../../common/errors/error-code";
 import type { LlmStreamEvent } from "../../domain/llm.port";
 import { OpenAiLlmAdapter } from "./openai-llm.adapter";
 import { OpenAiVisionAdapter } from "./openai-vision.adapter";
+import { samplingParams } from "./openai-responses.util";
 
 const MODEL = "gpt-4o-mini";
 const EMBED_MODEL = "text-embedding-3-small";
@@ -105,6 +106,17 @@ describe("OpenAI adapters", () => {
         completionTokens: 4,
         model: MODEL,
       });
+    });
+
+    it.each([
+      ["gpt-4o-mini", { temperature: 0.7 }],
+      ["gpt-4.1-mini", { temperature: 0.7 }],
+      ["gpt-5", { reasoning: { effort: "minimal" } }],
+      ["gpt-5-mini", { reasoning: { effort: "minimal" } }],
+      ["gpt-6-luna", { reasoning: { effort: "none" } }],
+      ["gpt-5.6-luna", { reasoning: { effort: "none" } }],
+    ])("sends the right sampling params for %s", (model, expected) => {
+      expect(samplingParams(model, 0.7)).toEqual(expected);
     });
 
     it("omits sampling temperature for GPT-5 reasoning models", async () => {
