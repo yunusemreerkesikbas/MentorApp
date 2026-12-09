@@ -134,6 +134,8 @@ metinde doğal geçiyor; ayrıca tekrar eklenmedi (Play anahtar kelime yığın�
    Liste: Puhu ile haftalık plan, zaman çizelgesi, çalışma masası, Yanlış Defterim tekrar günü, deneme ekleme ve
    analiz, haftalık hikâye, hedef panosu ve kilit ekranı, topluluk, koç davet kodu.
 3. Ücretsiz deneme: 7 gün (2026-12-09). Konsoldan doğrulanacak, yukarıdaki kontrol notuna bak.
+   2026-12-09 kontrol denemesi yapılamadı: App Store Connect oturum istiyor, tarayıcıdaki Google hesabı Play
+   geliştirici hesabının üyesi değil. Bakılacak ürünler: `premium_monthly`, `premium_yearly`.
 4. Destek URL'si: yeni `https://puhukoc.com/destek` sayfası (e-posta + kısa SSS). İnceleme gönderilmeden önce
    web'e deploy edilmiş olmalı.
 
