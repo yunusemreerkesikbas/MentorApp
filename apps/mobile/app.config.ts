@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { URL } from "node:url";
 import type { ExpoConfig, ConfigContext } from "expo/config";
 import { AndroidConfig, withStringsXml } from "expo/config-plugins";
 
@@ -116,7 +117,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const iosServicesFile = process.env.GOOGLE_SERVICES_PLIST ?? (existsSync("./GoogleService-Info.plist") ? "./GoogleService-Info.plist" : undefined);
   const apiUrl = process.env["EXPO_PUBLIC_API_URL"]?.replace(/\/$/, "");
   if (process.env.EAS_BUILD_PROFILE === "pilot-testflight") {
-    const origin = URL.canParse(apiUrl ?? "") ? new URL(apiUrl!) : undefined;
+    const origin = apiUrl && URL.canParse(apiUrl) ? new URL(apiUrl) : undefined;
     if (origin?.protocol !== "https:" ||
         origin.hostname === "api.puhukoc.com" ||
         origin.hostname === "api.puhukoc.com." ||

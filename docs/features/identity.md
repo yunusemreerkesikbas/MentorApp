@@ -145,3 +145,4 @@ The pilot-testflight profile checks EXPO_PUBLIC_API_URL before generating native
 ### 2026-12-10 · App Check dependency patch
 
 Pin the Firebase Firestore dependency on grpc-js to 1.14.7 through the pnpm workspace override for GHSA-m9gg-hp2v-232j. Frozen installs pick up the patched dependency through pnpm-lock.yaml.
+The Expo config imports the Node URL implementation so the pilot origin check also passes React Native TypeScript validation.
