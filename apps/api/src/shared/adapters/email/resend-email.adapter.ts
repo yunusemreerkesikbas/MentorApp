@@ -5,6 +5,8 @@ import type { Env } from "../../../config/env.validation";
 import type { EmailPort } from "../../ports/email.port";
 import { renderEmail } from "./email-render";
 
+import { ResendBudgetService } from "./resend-budget.service";
+
 const EMAIL_REQUEST_TIMEOUT_MS = 10_000;
 
 function emailLang(vars: Record<string, unknown>): "tr" | "en" {
@@ -21,6 +23,7 @@ export class ResendEmailAdapter implements EmailPort {
   constructor(
     private readonly config: ConfigService<Env, true>,
     private readonly i18n: I18nService,
+    private readonly budget: ResendBudgetService,
   ) {}
 
   async sendTransactional(input: {
@@ -42,6 +45,7 @@ export class ResendEmailAdapter implements EmailPort {
       t: (key, args) => this.optional(`notifications.${key}`, args ?? {}, lang),
     });
 
+    await this.budget.reserve(input.template);
     let res: Response;
     try {
       res = await fetch("https://api.resend.com/emails", {

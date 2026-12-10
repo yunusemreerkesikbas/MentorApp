@@ -44,6 +44,8 @@ export const routing = defineRouting({
     },
     "/reset-password": { tr: "/sifre-sifirla", en: "/reset-password" },
     "/account-deletion": { tr: "/hesap-silme", en: "/account-deletion" },
+    /** Public support page; the App Store and Play listings point their support URL here. */
+    "/support": { tr: "/destek", en: "/support" },
     "/onboarding": { tr: "/baslangic", en: "/onboarding" },
     "/cookie-preferences": {
       tr: "/cerez-tercihleri",

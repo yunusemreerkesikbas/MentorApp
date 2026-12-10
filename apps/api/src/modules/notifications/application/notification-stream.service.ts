@@ -1,8 +1,10 @@
-import { Injectable, type MessageEvent, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import { HttpStatus, Injectable, type MessageEvent, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { from, interval, Observable, Subject } from "rxjs";
-import { exhaustMap } from "rxjs/operators";
-import { UnauthorizedError } from "../../../common/errors/domain-error";
+import { exhaustMap, share } from "rxjs/operators";
+import { ConfigRegistryService } from "../../../common/config/config-registry.service";
+import { ErrorCode } from "../../../common/errors/error-code";
+import { DomainError, UnauthorizedError } from "../../../common/errors/domain-error";
 import { TokenService } from "../../identity/application/token.service";
 
 const STREAM_TOKEN_TTL_MS = 60_000;
@@ -16,9 +18,13 @@ export class NotificationStreamService implements OnModuleInit, OnModuleDestroy 
   private readonly tokens = new Map<string, StreamPrincipal & { exp: number }>();
   private readonly streams = new Map<string, Set<Subject<MessageEvent>>>();
   private readonly pending = new Map<string, { data: Record<string, unknown>; exp: number }>();
+  private readonly perUser = new Map<string, number>();
+  private readonly perSession = new Map<string, number>();
+  private readonly heartbeats = new Map<string, Observable<unknown>>();
+  private connections = 0;
   private cleanupTimer?: ReturnType<typeof setInterval>;
 
-  constructor(private readonly sessions: TokenService) {}
+  constructor(private readonly sessions: TokenService, private readonly config: ConfigRegistryService) {}
 
   onModuleInit(): void {
     this.cleanupTimer = setInterval(() => {
@@ -50,16 +56,54 @@ export class NotificationStreamService implements OnModuleInit, OnModuleDestroy 
   }
 
   async createStream(userId: string, sessionId: string): Promise<Observable<MessageEvent>> {
-    await this.sessions.validateSession(sessionId, userId);
+    const [sessionLimit, userLimit, instanceLimit] = await Promise.all([
+      this.config.get("notifications.stream.max_per_session"),
+      this.config.get("notifications.stream.max_per_user"),
+      this.config.get("notifications.stream.max_per_instance"),
+    ]);
+    const sessionCount = this.perSession.get(sessionId) ?? 0;
+    const userCount = this.perUser.get(userId) ?? 0;
+    if (sessionCount >= sessionLimit || userCount >= userLimit || this.connections >= instanceLimit) {
+      throw new DomainError(ErrorCode.TOO_MANY_REQUESTS, HttpStatus.TOO_MANY_REQUESTS);
+    }
+    // Reserve before awaiting I/O so concurrent opens count toward every limit.
+    this.connections++;
+    this.perSession.set(sessionId, sessionCount + 1);
+    this.perUser.set(userId, userCount + 1);
+    const release = () => {
+      this.connections--;
+      this.decrement(this.perUser, userId);
+      this.decrement(this.perSession, sessionId);
+      if (!this.perSession.has(sessionId)) this.heartbeats.delete(sessionId);
+    };
+    try {
+      await this.sessions.validateSession(sessionId, userId);
+    } catch (error) {
+      release();
+      throw error;
+    }
+    // A client can disconnect before Nest subscribes to its authenticated stream.
+    let available = true;
+    const expiry = setTimeout(() => { available = false; release(); }, STREAM_TOKEN_TTL_MS);
+    expiry.unref();
     return new Observable<MessageEvent>((subscriber) => {
+      if (!available) { subscriber.complete(); return; }
+      available = false;
+      clearTimeout(expiry);
       const subject = new Subject<MessageEvent>();
       let set = this.streams.get(userId);
       if (!set) { set = new Set(); this.streams.set(userId, set); }
       set.add(subject);
       const live = subject.subscribe(subscriber);
-      const heartbeat = interval(HEARTBEAT_INTERVAL_MS).pipe(
-        exhaustMap(() => from(this.sessions.validateSession(sessionId, userId))),
-      ).subscribe({
+      let checks = this.heartbeats.get(sessionId);
+      if (!checks) {
+        checks = interval(HEARTBEAT_INTERVAL_MS).pipe(
+          exhaustMap(() => from(this.sessions.validateSession(sessionId, userId))),
+          share(),
+        );
+        this.heartbeats.set(sessionId, checks);
+      }
+      const heartbeat = checks.subscribe({
         next: () => subscriber.next({ data: "" }),
         // Revocation, account deletion, expiry or a failed auth lookup closes the stream.
         error: () => subscriber.complete(),
@@ -70,10 +114,17 @@ export class NotificationStreamService implements OnModuleInit, OnModuleDestroy 
       return () => {
         heartbeat.unsubscribe();
         live.unsubscribe();
+        release();
         set.delete(subject);
         if (set.size === 0) this.streams.delete(userId);
       };
     });
+  }
+
+  private decrement(counts: Map<string, number>, id: string): void {
+    const remaining = counts.get(id)! - 1;
+    if (remaining > 0) counts.set(id, remaining);
+    else counts.delete(id);
   }
 
   pushRealtimeEvent(userId: string, event: string, extra?: Record<string, unknown>, queueTtlMs?: number): void {

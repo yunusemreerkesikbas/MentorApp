@@ -1,5 +1,6 @@
 /** Stable i18n keys under `notifications.inApp.*` ([docs/copy/voice.md](../../../../../../docs/copy/voice.md)). */
 export const NotificationCopyKey = {
+  MOBILE_INBOX: "mobileInbox",
   STREAK_BROKEN: "streakBroken",
   STREAK_MILESTONE_7: "streakMilestone7",
   STREAK_MILESTONE_14: "streakMilestone14",

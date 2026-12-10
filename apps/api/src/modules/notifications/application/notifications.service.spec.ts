@@ -126,16 +126,16 @@ describe("NotificationsService push channel", () => {
     const { service, mobileTokens, preferences, tx } = setup();
     const token = "ExponentPushToken[abcdefghijklmnopqrstuv]";
 
-    await service.registerMobilePushToken(STUDENT, { token, platform: "android" });
+    await service.registerMobilePushToken(STUDENT, "session", { token, platform: "android" });
     expect(mobileTokens.upsertWithinLimit).toHaveBeenCalledWith(
       tx,
       STUDENT,
-      { token, platform: "android" },
+      { token, sessionId: "session", platform: "android" },
       5,
     );
     expect(preferences.getOrCreate).toHaveBeenCalledWith(tx, STUDENT);
 
-    await service.unregisterMobilePushToken(STUDENT, token);
-    expect(mobileTokens.deleteByToken).toHaveBeenCalledWith(tx, STUDENT, token);
+    await service.unregisterMobilePushToken(STUDENT, "session", token);
+    expect(mobileTokens.deleteByToken).toHaveBeenCalledWith(tx, STUDENT, token, "session");
   });
 });

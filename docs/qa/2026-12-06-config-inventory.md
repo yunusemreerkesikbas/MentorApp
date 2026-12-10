@@ -309,7 +309,7 @@ Aralıklar kayıt şemasının kabul ettiği değerlerdir. Sayısal değerler, p
 | [`dev.email.console_enabled`](../../apps/api/src/common/config/config.catalog.ts#L292) | Açık (dev/staging) | Açık / kapalı | Açıkken e-posta gönderilmez; alıcı, şablon ve link API konsoluna basılır. Kapatınca prod gibi Resend'le gider. Yalnız stage/dev'de görünür. |
 | [`notifications.jobs.poll_interval_seconds`](../../apps/api/src/common/config/config.catalog.ts#L553) | 10 | 1–3.600 | API'nin bekleyen işleri yoklama aralığı (sn). Süre runner başlarken okunur. |
 | [`notifications.jobs.running_timeout_seconds`](../../apps/api/src/common/config/config.catalog.ts#L558) | 900 | 60–86.400 | Son heartbeat üzerinden bu kadar saniye geçen işi DEAD durumuna alır. Sonuç operatör incelemesine gider. |
-| [`notifications.daily_reminder.email_enabled`](../../apps/api/src/common/config/config.catalog.ts#L562) | Açık | Açık / kapalı | Günlük öğrenci hatırlatmasının e-posta kanalını açar. Uygulama içi kutu ve izinli push ayrı çalışır. |
+| [`notifications.daily_reminder.email_enabled`](../../apps/api/src/common/config/config.catalog.ts#L562) | Kapalı | Açık / kapalı | Günlük öğrenci hatırlatmasının e-posta kanalını açar. Uygulama içi kutu ve izinli push ayrı çalışır. |
 | [`notifications.push.max_subscriptions`](../../apps/api/src/common/config/config.catalog.ts#L566) | 5 | 1–20 | Kullanıcı başına saklanan tarayıcı push kaydı tavanı. |
 | [`notifications.push.request_timeout_ms`](../../apps/api/src/common/config/config.catalog.ts#L571) | 10.000 | 1–30.000 | Push DNS veya sağlayıcı teslimatı için azami süre, milisaniye. |
 

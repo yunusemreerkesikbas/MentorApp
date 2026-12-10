@@ -10,10 +10,12 @@ import { useAuth } from "../providers/auth-provider.js";
  * only on `/premium` (`store-purchases.ts`), and only while the backend opens the student store
  * channel (`PlanDto.storePurchaseEnabled`) and the build carries a RevenueCat key.
  */
+export const subscriptionKey = (userId?: string) => ["subscription", userId] as const;
+
 export function useSubscriptionQuery() {
   const { user } = useAuth();
   return useQuery({
-    queryKey: ["subscription"],
+    queryKey: subscriptionKey(user?.id),
     queryFn: () => http<SubscriptionView>("/v1/subscription"),
     staleTime: 60_000,
     enabled: Boolean(user),

@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
-import { AppState } from "react-native";
 import { usePathname } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
 import * as SecureStore from "expo-secure-store";
 import { isCoach } from "@mentor/core";
-import type { SubscriptionView } from "@mentor/types";
 import { formatMessage } from "../../i18n/index.js";
 import { premiumEn } from "../../i18n/premium-en.js";
 import { premiumTr } from "../../i18n/premium-tr.js";
 import { formatDisplayDate } from "../../lib/display-date.js";
 import { useSubscriptionView } from "../../lib/premium.js";
 import { nextPremiumMoment, type PremiumMemory, type PremiumMoment } from "../../lib/premium-moments.js";
-import { syncStoreSubscription } from "../../lib/store-purchases.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
 import { useLocale } from "../../providers/i18n-provider.js";
@@ -45,6 +41,7 @@ const SHEET_EXIT_MS = 450;
 const CALM_PATH = "/dashboard";
 
 interface Pending {
+  ownerId: string;
   moment: PremiumMoment;
   memory: PremiumMemory;
   /** Found while the Premium sheet was up: it plays as soon as the sheet has gone. */
@@ -71,7 +68,6 @@ export function PremiumMomentsHost() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [clear, setClear] = useState(true);
   const pathname = usePathname();
-  const queryClient = useQueryClient();
   const toast = useToast();
   const onSheet = pathname === "/premium";
   const copy = locale === "en" ? premiumEn : premiumTr;
@@ -96,14 +92,15 @@ export function PremiumMomentsHost() {
       return;
     }
     setPending((prev) => ({
+      ownerId: user.id,
       moment,
       memory: step.memory,
-      fromSheet: fromSheet || (prev?.moment === moment && prev.fromSheet),
+      fromSheet: fromSheet || (prev?.ownerId === user.id && prev.moment === moment && prev.fromSheet),
     }));
     // `onSheet`/`clear` are read at the moment the view changes, on purpose: they are not deps.
   }, [user, view]);
 
-  const showing = Boolean(pending && clear && (pending.fromSheet || pathname === CALM_PATH));
+  const showing = Boolean(pending && pending.ownerId === user?.id && clear && (pending.fromSheet || pathname === CALM_PATH));
   useEffect(() => {
     if (showing && pending && user) writeMemory(user.id, pending.memory);
   }, [showing, pending, user]);
@@ -116,22 +113,6 @@ export function PremiumMomentsHost() {
     const timer = setTimeout(() => setClear(true), SHEET_EXIT_MS);
     return () => clearTimeout(timer);
   }, [onSheet]);
-
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state !== "active") return;
-      // A store subscriber may have changed it in the store: the server re-reads RevenueCat.
-      const cached = queryClient.getQueryData<SubscriptionView | null>(["subscription"]);
-      if (cached?.subscription?.store) {
-        void syncStoreSubscription()
-          .then((next) => queryClient.setQueryData(["subscription"], next))
-          .catch(() => queryClient.invalidateQueries({ queryKey: ["subscription"] }));
-      } else {
-        void queryClient.invalidateQueries({ queryKey: ["subscription"] });
-      }
-    });
-    return () => sub.remove();
-  }, [queryClient]);
 
   const close = () => setPending(null);
   if (!showing || !pending) return null;

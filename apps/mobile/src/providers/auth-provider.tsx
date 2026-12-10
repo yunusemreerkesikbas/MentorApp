@@ -68,6 +68,7 @@ function isSessionRejected(error: unknown): boolean {
 }
 
 export interface AuthContextValue {
+  getSessionVersion: () => number;
   status: AuthStatus;
   user: AuthUser | null;
   mediaImageSource: (url: string | null | undefined) => MobileMediaImageSource | undefined;
@@ -104,6 +105,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     configureApiClient({
       baseUrl: getApiBaseUrl(),
       clientPlatform: "mobile",
+      ...(process.env.EXPO_PUBLIC_APP_CHECK_ENABLED === "true" ? {
+        getAppCheckToken: async () => (await import("../lib/firebase-app-check.js")).freshAppCheckToken(),
+      } : {}),
       getAccessToken: () => accessTokenRef.current,
       getSessionVersion: sessionScope.getVersion,
       getRefreshToken: () => getCachedRefreshToken(),
@@ -252,6 +256,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       status,
       user,
+      getSessionVersion: sessionScope.getVersion,
       mediaImageSource: (url) => mobileMediaImageSource(url, getApiBaseUrl(), accessTokenRef.current),
       retryRestore: () => {
         setStatus("loading");
@@ -273,7 +278,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       setUserFromServer,
     }),
-    [status, user, acceptSession, logout, setUserFromServer],
+    [status, user, acceptSession, logout, setUserFromServer, sessionScope],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

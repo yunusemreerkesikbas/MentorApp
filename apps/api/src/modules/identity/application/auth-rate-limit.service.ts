@@ -28,6 +28,11 @@ export class AuthRateLimitService {
     return this.repo.consume(this.key(`account:${bucket}`, email.trim().toLowerCase()), limit, window, gap);
   }
 
+  async consumeMobileIntake(bucket: "signup" | "waitlist" | "forgot") {
+    const limit = await this.registry.get(`identity.auth_rate.mobile_${bucket}_hourly_limit`);
+    return this.repo.consume(this.key("mobile-intake", bucket), limit, 3600);
+  }
+
   purgeExpired() { return this.repo.purgeExpired(); }
 
   private key(scope: string, value: string): string {

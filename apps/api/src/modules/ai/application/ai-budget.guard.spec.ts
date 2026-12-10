@@ -105,6 +105,21 @@ describe("AiBudgetGuard", () => {
     });
   });
 
+  it("keeps a dispatched text allowance until the following UTC billing month", async () => {
+    setup(5000, 0);
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-31T22:01:02Z"));
+      await guard.acquire("billing-month");
+      expect(reserveIfAvailable).toHaveBeenCalledWith(expect.objectContaining({
+        windowStart: new Date("2026-12-01T00:00:00Z"),
+        expiresAt: new Date("2027-01-01T00:00:00Z"),
+      }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("rejects when committed spend plus active reservations consumes the cap", async () => {
     setup(5000, 40_000_000);
     reserveIfAvailable.mockResolvedValue(null);

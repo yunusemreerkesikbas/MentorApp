@@ -58,6 +58,7 @@ interface DomainEmit {
  */
 @Injectable()
 export class StoreSubscriptionsService {
+  private readonly pendingSync = new Map<string, Promise<void>>();
   private readonly logger = new Logger(StoreSubscriptionsService.name);
 
   constructor(
@@ -74,6 +75,14 @@ export class StoreSubscriptionsService {
 
   /** The app's call right after a purchase or a restore: the webhook may arrive seconds later. */
   async syncUser(userId: string): Promise<void> {
+    const pending = this.pendingSync.get(userId);
+    if (pending) return pending;
+    const work = this.readAndApply(userId).finally(() => this.pendingSync.delete(userId));
+    this.pendingSync.set(userId, work);
+    return work;
+  }
+
+  private async readAndApply(userId: string): Promise<void> {
     const subscriber = await this.revenueCat.getSubscriber(userId);
     const emits = await withServiceContext(this.db, (tx) => this.apply(userId, subscriber, tx));
     this.publish(emits);

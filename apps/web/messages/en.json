@@ -3457,11 +3457,46 @@
     "translation_notice": "This translation is provided for information only. The binding text is the Turkish version of the document.",
     "footer_heading": "Legal",
     "footer_cookie": "Cookie preferences",
+    "footer_support": "Support",
     "profile_section": "Legal documents",
     "kvkk_link": "the personal data protection notice",
     "consent_distance_sales": "Distance Sales Agreement",
     "consent_pre_info": "Pre-Sale Information Form",
     "consent_confirm": "I understand and agree."
+  },
+  "support": {
+    "meta_title": "Support | PuhuKoç",
+    "meta_description": "PuhuKoç support: cancelling a subscription, restoring a purchase, passwords, account deletion and how to reach us.",
+    "title": "Support",
+    "intro": "Running into a problem or have a suggestion? Write to us and we will get back to you as soon as we can.",
+    "email_cta": "Send an email",
+    "email_note": "Our address is {email}. Add the email address or phone number on your account so we can find it.",
+    "faq_title": "Frequently asked",
+    "faq": {
+      "cancel": {
+        "question": "How do I cancel Premium?",
+        "answer": "You manage the subscription in the store you bought it from. On iPhone: Settings > your name > Subscriptions. On Android: Google Play > Payments & subscriptions > Subscriptions. After you cancel, Premium stays on until the end of the period."
+      },
+      "restore": {
+        "question": "Premium I bought does not show up",
+        "answer": "Open the Premium screen in the app and tap \"Restore purchases\". Make sure you are signed in to the same PuhuKoç account you bought with. If it still does not show, write to us."
+      },
+      "password": {
+        "question": "I forgot my password",
+        "answer": "You can set a new password on the password reset page.",
+        "link": "Forgot password"
+      },
+      "delete": {
+        "question": "How do I delete my account?",
+        "answer": "You can delete your account from Settings in the app. The steps are on the account deletion page.",
+        "link": "Account deletion steps"
+      },
+      "privacy": {
+        "question": "How is my data used?",
+        "answer": "Our privacy policy explains what we use and why.",
+        "link": "Privacy policy"
+      }
+    }
   },
   "article": {
     "not_found_title": "Article not found | PuhuKoç",

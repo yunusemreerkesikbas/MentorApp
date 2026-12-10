@@ -64,13 +64,22 @@ describe("global AI provider kill-switch", () => {
     expect(fixture.budget.acquire).not.toHaveBeenCalled();
   });
 
+  it("consumes a queued article job without reading content or calling the provider during the pilot", async () => {
+    const fixture = setup(true);
+    const content = { getArticleForEmbedding: vi.fn() };
+    const handler = new EmbedArticleHandler(fixture.text, content as never, { get: () => "false" } as never);
+    await handler.handle({ articleId: "123e4567-e89b-42d3-a456-426614174000" });
+    expect(content.getArticleForEmbedding).not.toHaveBeenCalled();
+    expect(fixture.delegate.embed).not.toHaveBeenCalled();
+  });
+
   it("blocks an already queued article embedding before provider and content writes", async () => {
     const fixture = setup();
     const content = {
       getArticleForEmbedding: vi.fn(async () => ({ title: "Title", body: "Verified content" })),
       setArticleEmbedding: vi.fn(),
     };
-    const handler = new EmbedArticleHandler(fixture.text, content as never);
+    const handler = new EmbedArticleHandler(fixture.text, content as never, { get: () => "true" } as never);
     await expect(handler.handle({ articleId: "123e4567-e89b-42d3-a456-426614174000" }))
       .rejects.toMatchObject({ code: "AI_DISABLED" });
     expect(fixture.delegate.embed).not.toHaveBeenCalled();
@@ -111,16 +120,16 @@ describe("global AI provider kill-switch", () => {
     );
   });
 
-  it("releases a stream reservation when the caller stops before the final event", async () => {
+  it("retains a stream reservation when the caller stops before the final event", async () => {
     const fixture = setup(true);
     for await (const event of fixture.text.completeStream(textInput)) {
       expect(event).toEqual({ delta: "answer" });
       break;
     }
-    expect(fixture.budget.release).toHaveBeenCalledWith("reservation");
+    expect(fixture.budget.release).not.toHaveBeenCalled();
   });
 
-  it("releases a stream reservation on provider failure", async () => {
+  it("retains a stream reservation on provider failure", async () => {
     const budget = { acquire: vi.fn(async () => "reservation"), release: vi.fn() };
     const delegate: LlmPort = {
       complete: vi.fn(), embed: vi.fn(),
@@ -130,6 +139,6 @@ describe("global AI provider kill-switch", () => {
     const stream = adapter.completeStream(textInput)[Symbol.asyncIterator]();
     await stream.next();
     await expect(stream.next()).rejects.toThrow("provider down");
-    expect(budget.release).toHaveBeenCalledWith("reservation");
+    expect(budget.release).not.toHaveBeenCalled();
   });
 });

@@ -41,6 +41,27 @@
       "env": {
         "APP_ENV": "production"
       }
+    },
+    "pilot-play": {
+      "extends": "preview",
+      "distribution": "store",
+      "channel": "pilot-play",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_CHECK_ENABLED": "true"
+      }
+    },
+    "pilot-testflight": {
+      "extends": "preview",
+      "distribution": "store",
+      "channel": "pilot-testflight",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_APP_CHECK_ENABLED": "true"
+      }
     }
   },
   "submit": {
@@ -51,6 +72,17 @@
       "android": {
         "track": "internal",
         "releaseStatus": "draft"
+      }
+    },
+    "pilot-play": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    },
+    "pilot-testflight": {
+      "ios": {
+        "ascAppId": "6845422059"
       }
     }
   }

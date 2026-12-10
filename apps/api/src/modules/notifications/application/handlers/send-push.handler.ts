@@ -12,6 +12,10 @@ import {
 } from "../../../../shared/ports/mobile-push.port";
 import { PUSH_PORT, type PushPort } from "../../../../shared/ports/push.port";
 import { JOB_QUEUE_PORT, type JobQueuePort } from "../../../../shared/ports/job-queue.port";
+import { NotificationsCopyService } from "../notifications-copy.service";
+import { NotificationCopyKey } from "../../domain/notification-copy";
+import { TokenService } from "../../../identity/application/token.service";
+import { UnauthorizedError } from "../../../../common/errors/domain-error";
 import { JobName } from "../../domain/notifications.constants";
 import { UnsafePushEndpointError } from "../../../../shared/adapters/push/push-endpoint-policy";
 import { MobilePushTokenRepository } from "../../infrastructure/mobile-push-token.repository";
@@ -48,6 +52,8 @@ export class SendPushHandler {
     @Inject(MOBILE_PUSH_PORT) private readonly mobilePush: MobilePushPort,
     private readonly mobileTokens: MobilePushTokenRepository,
     @Inject(JOB_QUEUE_PORT) private readonly jobs: JobQueuePort,
+    private readonly sessions: TokenService,
+    private readonly copy: NotificationsCopyService,
   ) {}
 
   async handle(payload: unknown): Promise<void> {
@@ -78,10 +84,17 @@ export class SendPushHandler {
     }
     const tickets: { token: string; ticketId: string }[] = [];
     for (const device of targets.expoTokens) {
+      if (!device.sessionId) continue;
+      try {
+        await this.sessions.validateSession(device.sessionId, data.userId);
+      } catch (error) {
+        if (error instanceof UnauthorizedError) continue;
+        throw error;
+      }
       await this.deliverWithClaim(data, `expo:${device.token}`, timeoutMs,
         async () => {
           const { ticketId } = await this.mobilePush.send({
-            token: device.token, title: data.title, body: data.body, url: data.url,
+            token: device.token, ...this.copy.resolve(NotificationCopyKey.MOBILE_INBOX), url: "/notifications",
           });
           if (ticketId) tickets.push({ token: device.token, ticketId });
         },

@@ -32,6 +32,7 @@ function setup(options: {
     }),
   };
   const deliveries = {
+    reserveReminderAttempt: vi.fn().mockResolvedValue(true),
     tryRecord: vi.fn().mockResolvedValue(options.claimed ?? true),
     release: vi.fn().mockResolvedValue(undefined),
   };
@@ -73,15 +74,27 @@ const guardedPayload = {
 describe("SendEmailHandler", () => {
   it("suppresses a previously queued daily email after reminder email is paused", async () => {
     const { handler, email, registry } = setup({ dailyEmailEnabled: false });
-    await handler.handle({ to: "student@test.local", template: EmailTemplate.DAILY_REMINDER });
+    await handler.handle({ userId: COACH, to: "coach@test.local", template: EmailTemplate.DAILY_REMINDER });
     expect(email.sendTransactional).not.toHaveBeenCalled();
     expect(registry.get).toHaveBeenCalledWith("notifications.daily_reminder.email_enabled");
   });
 
   it("delivers a queued daily email when the reminder channel remains enabled", async () => {
-    const { handler, email } = setup();
-    await handler.handle({ to: "student@test.local", template: EmailTemplate.DAILY_REMINDER });
+    const { handler, email } = setup({ dailyEmailEnabled: true });
+    await handler.handle({ userId: COACH, to: "coach@test.local", template: EmailTemplate.DAILY_REMINDER });
     expect(email.sendTransactional).toHaveBeenCalledWith(expect.objectContaining({ template: EmailTemplate.DAILY_REMINDER }));
+  });
+
+  it("skips an unverified, changed, opted-out, or over-budget reminder", async () => {
+    for (const options of [{ contact: null }, { emailEnabled: false }, { contact: { email: "changed@test.local", displayName: "Changed" } }]) {
+      const { handler, email } = setup({ ...options, dailyEmailEnabled: true });
+      await handler.handle({ userId: COACH, to: "coach@test.local", template: EmailTemplate.DAILY_REMINDER });
+      expect(email.sendTransactional).not.toHaveBeenCalled();
+    }
+    const { handler, email, deliveries } = setup({ dailyEmailEnabled: true });
+    deliveries.reserveReminderAttempt.mockResolvedValueOnce(false);
+    await handler.handle({ userId: COACH, to: "coach@test.local", template: EmailTemplate.DAILY_REMINDER });
+    expect(email.sendTransactional).not.toHaveBeenCalled();
   });
 
   it.each([EmailTemplate.VERIFY_EMAIL, EmailTemplate.RESET_PASSWORD])("keeps %s outside the reminder pause", async (template) => {

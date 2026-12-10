@@ -187,71 +187,75 @@ export default function CommunityScreen() {
         </View>
       </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={{
-          padding: space.lg,
-          paddingBottom: tabBarClearance(insets.bottom),
-        }}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void handleRefresh()}
-            tintColor={palette.playSelectedInk}
-          />
-        }
-        keyboardShouldPersistTaps="handled"
-      >
-        {tab === "hub" ? (
-          <CommunityHubView
-            onCompose={(mode) => handleOpenComposer(mode)}
-            onOpenFeed={() => {
-              setInitialFeedContent("all");
-              setTab("feed");
-            }}
-            onOpenWaitingFeed={() => {
-              setSelectedTag(null);
-              setInitialFeedContent("waiting");
-              setTab("feed");
-            }}
-            onOpenFeedWithTag={handleOpenFeedWithTag}
-            onOpenTables={() => setTab("rooms")}
-            onOpenZone={handleOpenZone}
-            onOpenThread={handleOpenThread}
-            onOpenMember={handleOpenMember}
-          />
-        ) : null}
+      {tab === "feed" ? (
+        <CommunityFeedView
+          refreshing={refreshing}
+          onRefresh={() => void handleRefresh()}
+          bottomInset={tabBarClearance(insets.bottom)}
+          initialContentFilter={initialFeedContent}
+          selectedTag={selectedTag}
+          onClearTag={() => setSelectedTag(null)}
+          onSelectTag={handleOpenFeedWithTag}
+          onCompose={(mode) => handleOpenComposer(mode)}
+          onOpenZone={handleOpenZone}
+          onOpenThread={handleOpenThread}
+          onOpenMember={handleOpenMember}
+        />
+      ) : (
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={{
+            padding: space.lg,
+            paddingBottom: tabBarClearance(insets.bottom),
+          }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void handleRefresh()}
+              tintColor={palette.playSelectedInk}
+            />
+          }
+          keyboardShouldPersistTaps="handled"
+        >
+          {tab === "hub" ? (
+            <CommunityHubView
+              onCompose={(mode) => handleOpenComposer(mode)}
+              onOpenFeed={() => {
+                setInitialFeedContent("all");
+                setTab("feed");
+              }}
+              onOpenWaitingFeed={() => {
+                setSelectedTag(null);
+                setInitialFeedContent("waiting");
+                setTab("feed");
+              }}
+              onOpenFeedWithTag={handleOpenFeedWithTag}
+              onOpenTables={() => setTab("rooms")}
+              onOpenZone={handleOpenZone}
+              onOpenThread={handleOpenThread}
+              onOpenMember={handleOpenMember}
+            />
+          ) : null}
 
-        {tab === "feed" ? (
-          <CommunityFeedView
-            initialContentFilter={initialFeedContent}
-            selectedTag={selectedTag}
-            onClearTag={() => setSelectedTag(null)}
-            onSelectTag={handleOpenFeedWithTag}
-            onCompose={(mode) => handleOpenComposer(mode)}
-            onOpenZone={handleOpenZone}
-            onOpenThread={handleOpenThread}
-            onOpenMember={handleOpenMember}
-          />
-        ) : null}
 
-        {tab === "forum" ? (
-          <ForumZonesView
-            initialSlug={selectedZoneSlug}
-            onClearInitialSlug={() => setSelectedZoneSlug(null)}
-            onCompose={(mode, zoneId) => handleOpenComposer(mode, zoneId)}
-            onOpenThread={handleOpenThread}
-            onOpenMember={handleOpenMember}
-            onSelectTag={handleOpenFeedWithTag}
-          />
-        ) : null}
+          {tab === "forum" ? (
+            <ForumZonesView
+              initialSlug={selectedZoneSlug}
+              onClearInitialSlug={() => setSelectedZoneSlug(null)}
+              onCompose={(mode, zoneId) => handleOpenComposer(mode, zoneId)}
+              onOpenThread={handleOpenThread}
+              onOpenMember={handleOpenMember}
+              onSelectTag={handleOpenFeedWithTag}
+            />
+          ) : null}
 
-        {tab === "rooms" ? (availability?.studyRooms ? (
-          <SessionStage phase="idle" theme={null}><SessionRoomsCard /></SessionStage>
-        ) : <StateView title={t("soon_title")} body={t("soon_desc")} />) : null}
+          {tab === "rooms" ? (availability?.studyRooms ? (
+            <SessionStage phase="idle" theme={null}><SessionRoomsCard /></SessionStage>
+          ) : <StateView title={t("soon_title")} body={t("soon_desc")} />) : null}
 
-        {tab === "league" ? <LeaderboardView /> : null}
-      </ScrollView>
+          {tab === "league" ? <LeaderboardView /> : null}
+        </ScrollView>
+      )}
 
       <CommunityComposerSheet
         visible={composerOpen}

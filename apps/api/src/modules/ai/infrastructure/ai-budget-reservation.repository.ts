@@ -82,6 +82,12 @@ export class AiBudgetReservationRepository {
     );
   }
 
+  async setAmount(id: string, amountMicros: number): Promise<void> {
+    await withServiceContext(this.db, async (tx) => {
+      await tx.update(aiBudgetReservations).set({ amountMicros }).where(eq(aiBudgetReservations.id, id));
+    });
+  }
+
   async release(id: string): Promise<void> {
     await withServiceContext(this.db, async (tx) => {
       await tx

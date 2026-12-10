@@ -89,6 +89,14 @@ function makeService(options: {
 const body = (event: Record<string, unknown>) => ({ api_version: "1.0", event: { id: "evt-1", app_user_id: USER, ...event } });
 const topics = (events: { emit: ReturnType<typeof vi.fn> }) => events.emit.mock.calls.map(([topic]) => topic);
 
+it("coalesces overlapping store syncs by account", async () => {
+  const { service, revenueCat } = makeService();
+  await Promise.all([service.syncUser(USER), service.syncUser(USER)]);
+  expect(revenueCat.getSubscriber).toHaveBeenCalledTimes(1);
+  await service.syncUser(USER);
+  expect(revenueCat.getSubscriber).toHaveBeenCalledTimes(2);
+});
+
 describe("StoreSubscriptionsService.handleWebhook", () => {
   it("refuses a delivery without the configured Authorization value", async () => {
     const { service, revenueCat } = makeService();

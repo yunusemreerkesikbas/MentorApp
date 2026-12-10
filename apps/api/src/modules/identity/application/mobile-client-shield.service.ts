@@ -14,14 +14,6 @@ export interface MobileAttestationVerifier {
   verify(req: Request, action: string): Promise<boolean>;
 }
 
-function readAttestationToken(req: Request): string | null {
-  const ios = req.headers["x-app-attest"];
-  if (typeof ios === "string" && ios.trim().length > 0) return ios.trim();
-  const android = req.headers["x-play-integrity"];
-  if (typeof android === "string" && android.trim().length > 0) return android.trim();
-  return null;
-}
-
 /**
  * Protects Turnstile-exempt native mobile endpoints (`login`, `signup`, `forgot-password`,
  * `waitlist`, `phone/verifications`) with mobile-scoped IP rate limiting and an optional
@@ -48,9 +40,18 @@ export class MobileClientShieldService {
 
     const mode = this.config.get("MOBILE_ATTESTATION_MODE", { infer: true });
     if (mode === "enforced") {
-      const token = readAttestationToken(req);
-      if (!token || !this.verifier || !(await this.verifier.verify(req, bucket))) {
+      const token = req.headers["x-firebase-appcheck"];
+      if (typeof token !== "string" || !token || token.length > 8192 || !this.verifier || !(await this.verifier.verify(req, bucket))) {
         throw new DomainError(ErrorCode.AUTH_TURNSTILE_FAILED, HttpStatus.BAD_REQUEST);
+      }
+    }
+
+    if (bucket === "signup" || bucket === "waitlist" || bucket === "forgot") {
+      const intake = await this.rates.consumeMobileIntake(bucket);
+      if (!intake.allowed) {
+        throw new DomainError(ErrorCode.TOO_MANY_REQUESTS, HttpStatus.TOO_MANY_REQUESTS, {
+          retryAfter: intake.retryAfter,
+        });
       }
     }
 

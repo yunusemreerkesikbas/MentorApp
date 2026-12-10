@@ -550,6 +550,18 @@ export const CONFIG_CATALOG = {
     86400,
     "Verification email link expiration time in seconds.",
   ),
+  "notifications.stream.max_per_session": notificationCount(3, 20, "Concurrent notification streams per login session on this API instance."),
+  "notifications.stream.max_per_user": notificationCount(6, 50, "Concurrent notification streams per account on this API instance."),
+  "notifications.stream.max_per_instance": notificationCount(256, 4096, "Total concurrent notification streams on this API instance."),
+  "notifications.email.resend_daily_limit": {
+    ...notificationCount(100, 50000, "Maximum Resend attempts per UTC day across all templates and instances. Zero pauses delivery."),
+    schema: z.number().int().min(0).max(50000),
+  },
+  "notifications.email.recovery_daily_reserve": {
+    ...notificationCount(20, 50000, "Daily Resend capacity reserved for password reset. Clamped to the daily limit."),
+    schema: z.number().int().min(0).max(50000),
+  },
+  "notifications.email.optional_daily_limit": notificationCount(50, 50000, "Daily UTC send attempts for optional reminder emails, shared across instances."),
   "notifications.jobs.poll_interval_seconds": notificationCount(
     10,
     3600,
@@ -560,7 +572,7 @@ export const CONFIG_CATALOG = {
     schema: z.number().int().min(60).max(86400),
   },
   "notifications.daily_reminder.email_enabled": flag(
-    true,
+    false,
     "Send student daily-reminder emails. Disable for the pilot to preserve the transactional email quota; inbox and opted-in push remain enabled.",
   ),
   "notifications.push.max_subscriptions": notificationCount(
@@ -1060,6 +1072,9 @@ export const CONFIG_CATALOG = {
   "identity.auth_rate.forgot_account_limit": authCount(3, 20, "Password reset emails per account window."),
   "identity.auth_rate.forgot_send_gap_seconds": authCount(60, 3600, "Minimum gap between reset emails."),
   "identity.auth_rate.login_ip_limit": authCount(10, 1000, "Authentication login IP limit."),
+  "identity.auth_rate.mobile_signup_hourly_limit": authCount(50, 5000, "Shared hourly admission ceiling for mobile password signup attempts."),
+  "identity.auth_rate.mobile_waitlist_hourly_limit": authCount(100, 10000, "Shared hourly admission ceiling for mobile waitlist attempts."),
+  "identity.auth_rate.mobile_forgot_hourly_limit": authCount(50, 5000, "Shared hourly admission ceiling for mobile password recovery attempts."),
   "identity.auth_rate.signup_ip_limit": authCount(5, 1000, "Authentication signup IP limit."),
   "identity.auth_rate.forgot_ip_limit": authCount(5, 1000, "Authentication forgot IP limit."),
   "identity.auth_rate.reset_ip_limit": authCount(10, 1000, "Authentication reset IP limit."),

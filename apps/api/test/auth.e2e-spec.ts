@@ -223,7 +223,7 @@ describe("identity (e2e)", () => {
     expect(uploadUrlRes.body.key).toMatch(/^avatars\/.+\/.+\.png$/);
     expect(uploadUrlRes.body.maxBytes).toBe(2 * 1024 * 1024);
 
-    const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7WQAAAAASUVORK5CYII=", "base64");
+    const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWP4//8/AAX+Av5Y8msOAAAAAElFTkSuQmCC", "base64");
     const putRes = await request(app.getHttpServer())
       .put(uploadUrlRes.body.uploadUrl)
       .set("Content-Type", "image/png")

@@ -3457,11 +3457,46 @@
     "translation_notice": "Bu çeviri yalnızca bilgi amaçlıdır. Bağlayıcı metin, belgenin Türkçe sürümüdür.",
     "footer_heading": "Yasal",
     "footer_cookie": "Çerez tercihleri",
+    "footer_support": "Destek",
     "profile_section": "Yasal belgeler",
     "kvkk_link": "KVKK aydınlatma metnini",
     "consent_distance_sales": "Mesafeli Satış Sözleşmesi",
     "consent_pre_info": "Ön Bilgilendirme Formu",
     "consent_confirm": " anladım ve onaylıyorum."
+  },
+  "support": {
+    "meta_title": "Destek | PuhuKoç",
+    "meta_description": "PuhuKoç destek: abonelik iptali, satın alımı geri yükleme, şifre, hesap silme ve bize ulaşma yolu.",
+    "title": "Destek",
+    "intro": "Bir sorun mu yaşıyorsun ya da bir önerin mi var? Bize yaz, en kısa sürede dönelim.",
+    "email_cta": "E-posta gönder",
+    "email_note": "Adresimiz {email}. Hesabını bulabilmemiz için kayıtlı e-posta adresini ya da telefon numaranı mesajına ekle.",
+    "faq_title": "Sık sorulanlar",
+    "faq": {
+      "cancel": {
+        "question": "Premium aboneliğimi nasıl iptal ederim?",
+        "answer": "Aboneliğini satın aldığın mağazadan yönetirsin. iPhone'da Ayarlar > adın > Abonelikler, Android'de Google Play > Ödemeler ve abonelikler > Abonelikler. İptal ettiğinde dönem bitene kadar Premium açık kalır."
+      },
+      "restore": {
+        "question": "Satın aldığım Premium görünmüyor",
+        "answer": "Uygulamada Premium ekranını aç ve \"Satın alımları geri yükle\" düğmesine dokun. Mağazadaki hesabınla aynı PuhuKoç hesabına giriş yaptığından emin ol. Sorun sürerse bize yaz."
+      },
+      "password": {
+        "question": "Şifremi unuttum",
+        "answer": "Şifre sıfırlama sayfasından yeni bir şifre belirleyebilirsin.",
+        "link": "Şifremi unuttum"
+      },
+      "delete": {
+        "question": "Hesabımı nasıl silerim?",
+        "answer": "Hesabını uygulamadaki Ayarlar'dan silebilirsin. Adımlar hesap silme sayfasında.",
+        "link": "Hesap silme adımları"
+      },
+      "privacy": {
+        "question": "Verilerim nasıl kullanılıyor?",
+        "answer": "Hangi bilgiyi neden kullandığımızı gizlilik politikasında anlattık.",
+        "link": "Gizlilik politikası"
+      }
+    }
   },
   "article": {
     "not_found_title": "Makale bulunamadı | PuhuKoç",

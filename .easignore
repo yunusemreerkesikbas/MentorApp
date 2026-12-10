@@ -35,6 +35,14 @@ apps/mobile/ios
 coverage/
 *.log
 .claude/
+.git
+.artifacts/
+.agents/
+.cursor/
+.github/
+.superpowers/
+test-results/
+playwright-report/
 .worktrees/
 .playwright-mcp/
 .idea/
@@ -63,3 +71,4 @@ apps/web/public/animation
 apps/web/public/audio/*
 !apps/web/public/audio/scene-*.mp3
 apps/web/public/lottie
+/.qa-eas-build

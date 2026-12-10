@@ -4,7 +4,8 @@ import type { Env } from "../../../../config/env.validation";
 import { DomainError } from "../../../../common/errors/domain-error";
 import { ErrorCode } from "../../../../common/errors/error-code";
 import type { LlmCompleteInput, LlmPort, LlmResult, LlmStreamEvent } from "../../domain/llm.port";
-import { AI_MAX_OUTPUT_TOKENS, AI_REQUEST_TIMEOUT_MS, AI_TEMPERATURE } from "../../domain/ai.constants";
+import { InterruptedCompletionError } from "../../domain/interrupted-completion.error";
+import { estimateCostMicros, AI_MAX_OUTPUT_TOKENS, AI_REQUEST_TIMEOUT_MS, AI_TEMPERATURE } from "../../domain/ai.constants";
 import { collectOutputText, providerErrorLog, samplingParams } from "./openai-responses.util";
 
 const OPENAI_URL = "https://api.openai.com/v1/responses";
@@ -31,6 +32,17 @@ interface ResponsesUsage {
   output_tokens?: number;
 }
 
+function hasUsage(usage?: ResponsesUsage): usage is Required<ResponsesUsage> {
+  return typeof usage?.input_tokens === "number" && Number.isSafeInteger(usage.input_tokens) && usage.input_tokens >= 0
+    && typeof usage.output_tokens === "number" && Number.isSafeInteger(usage.output_tokens) && usage.output_tokens >= 0;
+}
+
+function interrupted(model: string, usage?: ResponsesUsage): InterruptedCompletionError {
+  return new InterruptedCompletionError(hasUsage(usage)
+    ? estimateCostMicros(model, usage.input_tokens, usage.output_tokens)
+    : undefined);
+}
+
 /**
  * Real OpenAI **Responses API** adapter (fetch — no extra dependency). It needs OPENAI_API_KEY
  * (Phase-0 ops) and is selected only when AI_PROVIDER=openai; otherwise the fake adapter runs.
@@ -46,7 +58,7 @@ export class OpenAiLlmAdapter implements LlmPort {
   async complete(input: LlmCompleteInput): Promise<LlmResult> {
     const apiKey = this.config.get("OPENAI_API_KEY", { infer: true });
     if (!apiKey) {
-      throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
+      throw new InterruptedCompletionError(0);
     }
     const model = this.config.get("OPENAI_MODEL", { infer: true });
     try {
@@ -59,6 +71,7 @@ export class OpenAiLlmAdapter implements LlmPort {
       });
       if (!res.ok) {
         this.logger.error(providerErrorLog("responses", res));
+        if ([400, 401, 403, 404, 429].includes(res.status)) throw new InterruptedCompletionError(0);
         throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
       }
       const data = (await res.json()) as {
@@ -67,8 +80,8 @@ export class OpenAiLlmAdapter implements LlmPort {
         usage?: ResponsesUsage;
       };
       const text = collectOutputText(data.output).trim();
-      if (!text || data.status === "incomplete" || data.status === "failed") {
-        throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
+      if (!text || data.status === "incomplete" || data.status === "failed" || !hasUsage(data.usage)) {
+        throw interrupted(model, data.usage);
       }
       return {
         text,
@@ -91,7 +104,7 @@ export class OpenAiLlmAdapter implements LlmPort {
   async *completeStream(input: LlmCompleteInput): AsyncIterable<LlmStreamEvent> {
     const apiKey = this.config.get("OPENAI_API_KEY", { infer: true });
     if (!apiKey) {
-      throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
+      throw new InterruptedCompletionError(0);
     }
     const model = this.config.get("OPENAI_MODEL", { infer: true });
 
@@ -109,6 +122,7 @@ export class OpenAiLlmAdapter implements LlmPort {
     }
     if (!res.ok || !res.body) {
       this.logger.error(providerErrorLog("stream", res));
+      if ([400, 401, 403, 404, 429].includes(res.status)) throw new InterruptedCompletionError(0);
       throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
     }
 
@@ -146,7 +160,7 @@ export class OpenAiLlmAdapter implements LlmPort {
             parsed.type === "error"
           ) {
             this.logger.error(`OpenAI stream ended with ${parsed.type}`);
-            throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
+            throw interrupted(model, parsed.response?.usage);
           }
           // All other typed events (response.created, output_item.added, content_part.*, …) are ignored.
         }
@@ -157,8 +171,8 @@ export class OpenAiLlmAdapter implements LlmPort {
       throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
     }
 
-    if (!text.trim()) {
-      throw new DomainError(ErrorCode.AI_PROVIDER_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
+    if (!text.trim() || !hasUsage(usage)) {
+      throw interrupted(model, usage);
     }
     yield {
       final: {

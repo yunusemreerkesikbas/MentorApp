@@ -19,6 +19,7 @@ const CRON_SECRET = "test-cron-secret-min-32-characters!!";
 describe("daily reminder cron under the production RLS role (e2e)", () => {
   let app: INestApplication;
   let admin: Pool;
+  let accessToken: string;
 
   beforeAll(async () => {
     const base = new URL(process.env.TEST_DATABASE_URL ?? "postgres://mentor:mentor@localhost:5433/mentor_test");
@@ -49,11 +50,24 @@ describe("daily reminder cron under the production RLS role (e2e)", () => {
       kvkkAccepted: true, termsAccepted: true, ageEligibilityConfirmed: true,
     });
     expect(signup.status).toBe(201);
+    accessToken = signup.body.accessToken;
   }, 120_000);
 
   afterAll(async () => {
     await app?.close();
     await admin?.end();
+  });
+
+  it("registers and removes a session-bound Expo token with the restricted runtime role", async () => {
+    const token = "ExponentPushToken[prelaunch_fixture_device]";
+    const api = request(app.getHttpServer());
+    await api.post("/v1/notifications/mobile-push-tokens").set("Authorization", `Bearer ${accessToken}`)
+      .send({ token, platform: "android" }).expect(201);
+    const row = await admin.query("select session_id from mobile_push_tokens where token = $1", [token]);
+    expect(row.rows[0]?.session_id).toEqual(expect.any(String));
+    await api.delete("/v1/notifications/mobile-push-tokens").set("Authorization", `Bearer ${accessToken}`)
+      .send({ token }).expect(200);
+    expect((await admin.query("select id from mobile_push_tokens where token = $1", [token])).rowCount).toBe(0);
   });
 
   it("dispatches the daily reminder and runs its expiry sweeps", async () => {

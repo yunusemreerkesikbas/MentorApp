@@ -2,6 +2,7 @@ packages:
   - "apps/*"
   - "packages/*"
 overrides:
+  "@firebase/firestore>@grpc/grpc-js": 1.14.7
   body-parser: 2.4.0
   brace-expansion@1: 1.1.20
   brace-expansion@2: 2.1.6
@@ -35,6 +36,7 @@ auditConfig:
     # Remove once expo-mcp moves to zod >=4.6.6.
     - GHSA-mrhx-c7xc-m3w5
 allowBuilds:
+  '@firebase/util': false
   "@nestjs/core": true
   '@parcel/watcher': true
   "@scarf/scarf": false
@@ -45,5 +47,6 @@ allowBuilds:
   # core-js postinstall is only a funding message — no functional build needed (admin/Duralux dep).
   core-js: false
   esbuild: true
+  protobufjs: false
   sharp: true
   unrs-resolver: true

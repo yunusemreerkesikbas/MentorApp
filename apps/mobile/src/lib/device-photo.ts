@@ -4,9 +4,9 @@ import { photoMimeType } from "./photo-mime.js";
 
 export type DevicePhoto = { uri: string; mimeType: string; width: number; height: number };
 
-export async function pickDevicePhoto(source: "camera" | "gallery"): Promise<DevicePhoto | null> {
+export async function pickDevicePhoto(source: "camera" | "gallery", allowsEditing = false): Promise<DevicePhoto | null> {
   const options: Picker.ImagePickerOptions = {
-    mediaTypes: ["images"], quality: 0.85, exif: false,
+    mediaTypes: ["images"], quality: 0.85, exif: false, allowsEditing,
     preferredAssetRepresentationMode: Picker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
   };
   if (source === "camera" && !(await Picker.requestCameraPermissionsAsync()).granted) {

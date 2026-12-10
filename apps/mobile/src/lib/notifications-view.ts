@@ -103,6 +103,8 @@ export function resolveMobileNotificationDestination(
   const clean = linkUrl?.trim().split("?")[0]?.split("#")[0] ?? "";
   const withoutLocale = clean.replace(/^\/(tr|en)(?=\/|$)/, "") || "/";
 
+  if (withoutLocale === "/notifications") return { pathname: "/(app)/notifications" };
+
   if (!studentCoreOnly && clean.startsWith("/") && !clean.startsWith("//")) {
     const canonical = withoutLocale.replace(/\/$/, "");
     if (canonical === "/vision-board" || canonical === "/hedef") return { pathname: "/(app)/vision-board" };

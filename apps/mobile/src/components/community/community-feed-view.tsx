@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { ApiClientError } from "@mentor/api-client";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { communityFeedQuery, type CommunityFeedContent, type CommunityFeedRank } from "../../lib/community-discovery.js";
@@ -20,6 +20,7 @@ import { CommunityTrendRail } from "./community-trends.js";
 import { FeedPostCard } from "./feed-post-card.js";
 
 export function CommunityFeedView({
+  refreshing, onRefresh, bottomInset,
   initialContentFilter,
   selectedTag,
   onClearTag,
@@ -29,6 +30,9 @@ export function CommunityFeedView({
   onOpenThread,
   onOpenMember,
 }: {
+  refreshing: boolean;
+  onRefresh: () => void;
+  bottomInset: number;
   initialContentFilter: CommunityFeedContent;
   selectedTag: string | null;
   onClearTag: () => void;
@@ -64,7 +68,7 @@ export function CommunityFeedView({
     return <StateView title={t("soon_title")} body={t("soon_desc")} />;
   }
 
-  return (
+  const header = (
     <View style={styles.root}>
       <CommunityFeedFilters rank={sortTab} tag={selectedTag} content={contentFilter} onContent={setContentFilter}
         onApply={(rank, tag) => {
@@ -84,56 +88,59 @@ export function CommunityFeedView({
         </View>
       </PanelCard>
 
-      {feedQuery.isLoading ? (
-        <ScreenLoadingSkeleton />
-      ) : feedQuery.isError ? (
-        <StateView
-          tone="error"
-          title={t("error_title")}
-          body={feedQuery.error instanceof ApiClientError ? feedQuery.error.message : t("soon_desc")}
-          actionLabel={t("retry")}
-          onAction={() => void feedQuery.refetch()}
-        />
-      ) : items.length === 0 ? (
-        <StateView
-          title={contentFilter === "waiting" ? copy("feed_waiting_empty_title") : t("feed_empty_title")}
-          body={
-            contentFilter === "waiting"
-              ? copy("feed_waiting_empty")
-              : sortTab === "following"
-              ? t("following_feed_empty")
-              : t("feed_empty_filtered")
-          }
-        />
-      ) : (
-        <View style={styles.list}>
-          {items.map((post) => (
-            <FeedPostCard
-              key={post.id}
-              post={post}
-              onOpenThread={onOpenThread}
-              onOpenMember={onOpenMember}
-              onOpenZone={onOpenZone}
-              onSelectTag={onSelectTag}
-            />
-          ))}
-          {feedQuery.hasNextPage ? (
-            <Button
-              label={t("load_more")}
-              loading={feedQuery.isFetchingNextPage}
-              onPress={() => void feedQuery.fetchNextPage()}
-              variant="secondary"
-            />
-          ) : null}
-        </View>
-      )}
-      <CommunityTrendRail onSelectTag={onSelectTag} />
     </View>
+  );
+  const empty = feedQuery.isLoading ? (
+    <ScreenLoadingSkeleton />
+  ) : feedQuery.isError ? (
+    <StateView
+      tone="error"
+      title={t("error_title")}
+      body={feedQuery.error instanceof ApiClientError ? feedQuery.error.message : t("soon_desc")}
+      actionLabel={t("retry")}
+      onAction={() => void feedQuery.refetch()}
+    />
+  ) : items.length === 0 ? (
+    <StateView
+      title={contentFilter === "waiting" ? copy("feed_waiting_empty_title") : t("feed_empty_title")}
+      body={
+        contentFilter === "waiting"
+          ? copy("feed_waiting_empty")
+          : sortTab === "following"
+          ? t("following_feed_empty")
+          : t("feed_empty_filtered")
+      }
+    />
+  ) : null;
+
+  return (
+    <FlatList
+      data={feedQuery.isError ? [] : items}
+      keyExtractor={(post) => post.id}
+      contentContainerStyle={{ padding: space.lg, paddingBottom: bottomInset, gap: space.md }}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={header}
+      ListEmptyComponent={empty ?? undefined}
+      renderItem={({ item }) => (
+        <FeedPostCard post={item} onOpenThread={onOpenThread} onOpenMember={onOpenMember}
+          onOpenZone={onOpenZone} onSelectTag={onSelectTag} />
+      )}
+      ListFooterComponent={
+        <View style={styles.root}>
+          {feedQuery.hasNextPage && !feedQuery.isError ? (
+            <Button label={t("load_more")} loading={feedQuery.isFetchingNextPage}
+              onPress={() => void feedQuery.fetchNextPage()} variant="secondary" />
+          ) : null}
+          <CommunityTrendRail onSelectTag={onSelectTag} />
+        </View>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
   root: { gap: 12 },
   composeRow: { flexDirection: "row", alignItems: "center" },
-  list: { gap: 12 },
 });

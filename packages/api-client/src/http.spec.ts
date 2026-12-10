@@ -149,3 +149,25 @@ describe("http on an expired access token", () => {
     assert.equal(refreshes, 0);
   });
 });
+
+describe("mobile App Check", () => {
+  it("requests a fresh proof for each protected POST, including a retry", async () => {
+    let count = 0;
+    const proofs: (string | null)[] = [];
+    globalThis.fetch = async (_url, init) => {
+      proofs.push(new Headers(init?.headers).get("x-firebase-appcheck"));
+      return proofs.length === 1 ? expired() : json(200, {});
+    };
+    configureApiClient({
+      baseUrl: "", clientPlatform: "mobile", getAccessToken: () => token,
+      refreshAccessToken: async () => true, getAppCheckToken: async () => String(++count),
+    });
+    await http("/v1/users/me/phone/verifications", { method: "POST" });
+    for (const route of ["login", "signup", "forgot-password", "waitlist"]) {
+      await http("/v1/auth/" + route, { method: "POST" });
+    }
+    await http("/v1/auth/login");
+    await http("/v1/auth/refresh", { method: "POST" });
+    assert.deepEqual(proofs, ["1", "2", "3", "4", "5", "6", null, null]);
+  });
+});

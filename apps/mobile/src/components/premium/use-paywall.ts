@@ -2,7 +2,8 @@ import { useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { http } from "@mentor/api-client";
 import type { PlanDto, PremiumFeatureId, SubscriptionView } from "@mentor/types";
-import { useSubscriptionView } from "../../lib/premium.js";
+import { useAuth } from "../../providers/auth-provider.js";
+import { subscriptionKey, useSubscriptionView } from "../../lib/premium.js";
 import { storeScreenMode } from "../../lib/store-purchase-view.js";
 import { storePurchasesConfigured } from "../../lib/store-purchases.js";
 import type { PaywallLimit } from "../../lib/paywall.js";
@@ -21,6 +22,7 @@ export function usePaywall(): {
    */
   recheck: (feature: PremiumFeatureId) => Promise<boolean>;
 } {
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const router = useRouter();
   const view = useSubscriptionView();
@@ -42,8 +44,8 @@ export function usePaywall(): {
     canSell,
     open,
     recheck: async (feature) => {
-      await queryClient.refetchQueries({ queryKey: ["subscription"], exact: true });
-      const fresh = queryClient.getQueryData<SubscriptionView | null>(["subscription"]);
+      await queryClient.refetchQueries({ queryKey: subscriptionKey(user?.id), exact: true });
+      const fresh = queryClient.getQueryData<SubscriptionView | null>(subscriptionKey(user?.id));
       const sells = Boolean(
         fresh && plans.data && storeScreenMode(fresh, plans.data, storePurchasesConfigured) === "buy",
       );

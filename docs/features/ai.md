@@ -107,3 +107,9 @@ training or fine-tuning)** over a provider-neutral `LlmPort` (`OpenAI` default) 
 Official chat now searches published, verified articles by family and intent without a provider embedding. Date questions use the verified calendar. Active text and vision models require configured positive prices at boot. Editorial re-index jobs and incomplete provider responses still require billing reconciliation. See ChatService and ai-model-pricing.ts.
 
 Gemini adapters send credentials in the API-key header and omit upstream response bodies and exception text from diagnostics.
+
+### 2026-12-09 · Editorial indexing during the pilot
+
+Editorial embeddings default off. Publication and backfill skip enqueueing, and existing queued jobs finish without provider calls. Official answers continue using verified editorial records. Set EDITORIAL_EMBEDDINGS_ENABLED=true only for an approved indexing run and restart the API. The admin backfill processes missing vectors. Re-publish edited articles with stale vectors after enabling indexing. See EmbeddingService, ArticleEmbeddingListener and EmbedArticleHandler.
+
+- 2026-12-09 · Interrupted text completions. With the monthly cap enabled, text requests reserve the configured allowance until the next UTC month. Successful calls settle through the existing usage transaction. An interrupted call with reported tokens updates the same reservation using model pricing. Unknown provider usage retains the allowance, including on stream cancellation. Local quota rejection releases it. These holds affect admission and are excluded from the historical usage dashboard. See the privacy-preserving LLM adapter, OpenAI LLM adapter and AI budget guard.

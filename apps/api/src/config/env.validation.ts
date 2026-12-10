@@ -59,6 +59,7 @@ const envSchema = z.object({
   AI_PROVIDER: z.enum(["disabled", "fake", "openai", "gemini"]).default("fake"),
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default("gpt-4o-mini"),
+  EDITORIAL_EMBEDDINGS_ENABLED: z.enum(["true", "false"]).default("false"),
   OPENAI_EMBED_MODEL: z.string().default("text-embedding-3-small"),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
@@ -101,6 +102,9 @@ const envSchema = z.object({
   TURNSTILE_EXPECTED_ACTION: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("signup"),
   TURNSTILE_VERIFY_TIMEOUT_MS: z.coerce.number().int().min(100).max(15_000).default(5_000),
   /** Native mobile bot-protection mode when bypassing browser Turnstile (rate_limit_only | enforced). */
+  FIREBASE_APP_CHECK_PROJECT_ID: z.string().min(1).optional(),
+  FIREBASE_APP_CHECK_IOS_APP_ID: z.string().regex(/^1:\d+:ios:[a-f0-9]+$/i).optional(),
+  FIREBASE_APP_CHECK_ANDROID_APP_ID: z.string().regex(/^1:\d+:android:[a-f0-9]+$/i).optional(),
   MOBILE_ATTESTATION_MODE: z.enum(["rate_limit_only", "enforced"]).default("rate_limit_only"),
   /** Cloudflare Access issuer and application audience protecting /v1/admin/**. */
   CLOUDFLARE_ACCESS_TEAM_DOMAIN: z.string().url().optional(),
@@ -160,6 +164,10 @@ const envSchemaWithLocks = envSchema.superRefine((env, ctx) => {
     if (!price || price.input <= 0 || price.output <= 0) {
       ctx.addIssue({ code: "custom", path: [key], message: "An active provider requires a model with configured positive pricing." });
     }
+  }
+  if (env.MOBILE_ATTESTATION_MODE === "enforced" &&
+      !(env.FIREBASE_APP_CHECK_PROJECT_ID && env.FIREBASE_APP_CHECK_IOS_APP_ID && env.FIREBASE_APP_CHECK_ANDROID_APP_ID)) {
+    ctx.addIssue({ code: "custom", path: ["MOBILE_ATTESTATION_MODE"], message: "Enforcement requires the Firebase project and both registered App Check app IDs." });
   }
   validateProductionSecurity(env, ctx);
   validateStorageAccess(env, ctx);

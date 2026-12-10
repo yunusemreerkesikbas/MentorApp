@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { createTestApp } from "./app-harness";
@@ -122,10 +123,8 @@ describe("ai photo categorize (e2e)", () => {
     expect(uploadUrlRes.status).toBe(201);
     const { uploadUrl, key } = uploadUrlRes.body;
 
-    // SOI, SOF0 (1x1, three components), SOS, EOI — the smallest thing the upload validator
-    // accepts. The previous fixture was TRUNCATED (it ended `ff64`, not the `ffd9` a JPEG must end
-    // with), so the receiver rejected it and this test never proved a photo could be uploaded.
-    const jpegBytes = Buffer.from("/9j/wAARCAABAAEDAREAAhEBAxEB/9oACAEBAAA/AP/Z", "base64");
+    const jpegBytes = await sharp({ create: { width: 1, height: 1, channels: 3, background: "white" } })
+      .jpeg().toBuffer();
 
     const putRes = await request(app.getHttpServer())
       .put(uploadUrl.startsWith("/") ? uploadUrl : uploadUrl.replace(/^https?:\/\/[^/]+/, ""))

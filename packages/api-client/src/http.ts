@@ -9,6 +9,7 @@ export interface ApiClientConfig {
   /** Returns the current locale (e.g. "tr", "en"); used for Accept-Language header. */
   getLocale?: () => string;
   /** Identifies client surface (`"mobile"` enables SecureStore refresh token header flow). */
+  getAppCheckToken?: () => Promise<string>;
   clientPlatform?: "web" | "mobile";
   /** Returns the SecureStore refresh token on mobile for `/v1/auth/refresh` and `/v1/auth/logout`. */
   getRefreshToken?: () => string | null;
@@ -102,7 +103,12 @@ export async function httpRaw(url: string, init?: RequestInit, fetchImpl: typeof
     : res;
 }
 
-function send(url: string, init: RequestInit | undefined, token: string | null, fetchImpl: typeof fetch = fetch): Promise<Response> {
+const APP_CHECK_POST_PATHS = new Set([
+  "/v1/auth/login", "/v1/auth/signup", "/v1/auth/forgot-password",
+  "/v1/auth/waitlist", "/v1/users/me/phone/verifications",
+]);
+
+async function send(url: string, init: RequestInit | undefined, token: string | null, fetchImpl: typeof fetch = fetch): Promise<Response> {
   const headers = new Headers(init?.headers);
   if (!headers.has("content-type") && init?.body)
     headers.set("content-type", "application/json");
@@ -111,6 +117,9 @@ function send(url: string, init: RequestInit | undefined, token: string | null, 
   if (locale) headers.set("accept-language", locale);
   if (config.clientPlatform === "mobile") {
     headers.set("x-client-platform", "mobile");
+    if (config.getAppCheckToken && init?.method?.toUpperCase() === "POST" && APP_CHECK_POST_PATHS.has(url.split("?")[0]!)) {
+      headers.set("x-firebase-appcheck", await config.getAppCheckToken());
+    }
     if (REFRESH_TOKEN_PATHS.has(url)) {
       const refreshToken = config.getRefreshToken?.();
       if (refreshToken) headers.set("x-refresh-token", refreshToken);

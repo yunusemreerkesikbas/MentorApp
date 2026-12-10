@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { InvalidMobilePushTokenError } from "../../../../shared/ports/mobile-push.port";
+import { UnauthorizedError } from "../../../../common/errors/domain-error";
 import { SendPushHandler } from "./send-push.handler";
 
 const data = {
@@ -15,6 +16,7 @@ function makeHandler(overrides?: {
   mobileSend?: ReturnType<typeof vi.fn>;
   webSubs?: unknown[];
   expoTokens?: unknown[];
+  validateSession?: ReturnType<typeof vi.fn>;
   deleteWeb?: ReturnType<typeof vi.fn>;
   deleteMobile?: ReturnType<typeof vi.fn>;
   enqueue?: ReturnType<typeof vi.fn>;
@@ -61,6 +63,8 @@ function makeHandler(overrides?: {
       deleteByToken: deleteMobile,
     } as never,
     { enqueue } as never,
+    { validateSession: overrides?.validateSession ?? vi.fn().mockResolvedValue({}) } as never,
+    { resolve: () => ({ title: "Inbox", body: "Open app" }) } as never,
   );
 
   return {
@@ -103,11 +107,20 @@ describe("SendPushHandler network boundaries", () => {
     expect(h.deliveries.tryRecord).not.toHaveBeenCalled();
   });
 
+  it("skips revoked sessions and legacy unbound installations", async () => {
+    const h = makeHandler({
+      expoTokens: [{ token: "old", sessionId: null }, { token: "revoked", sessionId: "expired" }],
+      validateSession: vi.fn().mockRejectedValue(new UnauthorizedError()),
+    });
+    await h.handler.handle(data);
+    expect(h.mobileSend).not.toHaveBeenCalled();
+  });
+
   it("delivers to Expo push tokens outside transactions and records delivery", async () => {
     let seenInTx = true;
     const token = "ExponentPushToken[abcdefghijklmnopqrstuv]";
     const h = makeHandler({
-      expoTokens: [{ id: "m1", token, platform: "android" }],
+      expoTokens: [{ id: "m1", sessionId: "session", token, platform: "android" }],
     });
     h.mobileSend.mockImplementation(async () => {
       seenInTx = h.isInTransaction();
@@ -119,9 +132,9 @@ describe("SendPushHandler network boundaries", () => {
     expect(seenInTx).toBe(false);
     expect(h.mobileSend).toHaveBeenCalledWith({
       token,
-      title: "Title",
-      body: "Body",
-      url: "/plan",
+      title: "Inbox",
+      body: "Open app",
+      url: "/notifications",
     });
     expect(h.claims.complete).toHaveBeenCalledOnce();
     expect(h.deliveries.tryRecord).toHaveBeenCalledOnce();
@@ -134,7 +147,7 @@ describe("SendPushHandler network boundaries", () => {
 
   it("keeps a sent push delivered when the receipt check cannot be queued", async () => {
     const h = makeHandler({
-      expoTokens: [{ id: "m1", token: "ExponentPushToken[queue_down_123456789]", platform: "ios" }],
+      expoTokens: [{ id: "m1", sessionId: "session", token: "ExponentPushToken[queue_down_123456789]", platform: "ios" }],
       mobileSend: vi.fn().mockResolvedValue({ ticketId: "ticket-2" }),
       enqueue: vi.fn().mockRejectedValue(new Error("queue down")),
     });
@@ -146,7 +159,7 @@ describe("SendPushHandler network boundaries", () => {
   it("prunes DeviceNotRegistered mobile tokens without retrying forever", async () => {
     const staleToken = "ExponentPushToken[stale_device_token_1234]";
     const h = makeHandler({
-      expoTokens: [{ id: "m1", token: staleToken, platform: "ios" }],
+      expoTokens: [{ id: "m1", sessionId: "session", token: staleToken, platform: "ios" }],
       mobileSend: vi.fn().mockRejectedValue(new InvalidMobilePushTokenError()),
     });
 
@@ -161,7 +174,7 @@ describe("SendPushHandler network boundaries", () => {
   it("releases claim and rethrows on transient mobile push failure", async () => {
     const token = "ExponentPushToken[transient_retry_12345]";
     const h = makeHandler({
-      expoTokens: [{ id: "m1", token, platform: "android" }],
+      expoTokens: [{ id: "m1", sessionId: "session", token, platform: "android" }],
       mobileSend: vi.fn().mockRejectedValue(new Error("Expo 503")),
     });
 
