@@ -115,6 +115,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const appCheckEnabled = process.env.EXPO_PUBLIC_APP_CHECK_ENABLED === "true";
   const iosServicesFile = process.env.GOOGLE_SERVICES_PLIST ?? (existsSync("./GoogleService-Info.plist") ? "./GoogleService-Info.plist" : undefined);
   const apiUrl = process.env["EXPO_PUBLIC_API_URL"]?.replace(/\/$/, "");
+  if (process.env.EAS_BUILD_PROFILE === "pilot-testflight") {
+    const origin = URL.canParse(apiUrl ?? "") ? new URL(apiUrl!) : undefined;
+    if (origin?.protocol !== "https:" ||
+        origin.hostname === "api.puhukoc.com" ||
+        origin.hostname === "api.puhukoc.com." ||
+        origin.origin !== apiUrl) {
+      throw new Error("Set EXPO_PUBLIC_API_URL to the staging HTTPS API origin for pilot-testflight.");
+    }
+  }
   // The internal store dev client uses the store identifier for sandbox billing against QA.
   const storeDevClient = process.env["EAS_BUILD_PROFILE"] === "development-store";
   if (isProd && !storeDevClient && apiUrl !== "https://api.puhukoc.com") {
