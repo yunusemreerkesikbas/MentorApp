@@ -141,3 +141,7 @@ The EAS pilot-play profile extends preview and generates a store AAB for com.puh
 Use the pilot-testflight build profile for the com.puhukoc.app.staging bundle. Configure the preview environment with the staging HTTPS API and the puhukoc-staging GoogleService-Info.plist file before building. Use the pilot-testflight submission profile to target the PuhuKoç Staging App Store Connect record (Apple ID 6845422059). Check registration and login on a physical iPhone using the TestFlight build before enforcing App Check.
 
 The pilot-testflight profile checks EXPO_PUBLIC_API_URL before generating native configuration. It requires a staging HTTPS origin and rejects the production API hostname.
+
+### 2026-12-10 · App Check dependency patch
+
+Pin the Firebase Firestore dependency on grpc-js to 1.14.7 through the pnpm workspace override for GHSA-m9gg-hp2v-232j. Frozen installs pick up the patched dependency through pnpm-lock.yaml.
