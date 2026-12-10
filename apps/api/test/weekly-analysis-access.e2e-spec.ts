@@ -155,25 +155,31 @@ describe("Weekly analysis policy (HTTP + Postgres)", () => {
     const spent = await usage.windowSince(
       new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)),
     );
+    const { rows } = await pool.query<{ costMicros: string }>(
+      'select coalesce(sum(amount_micros), 0) as "costMicros" from ai_budget_reservations where expires_at > now()',
+    );
     await config.set(
       user.id,
       "ai.budget.monthly_cap_usd_cents",
-      Math.ceil(spent.costMicros / 10_000) + 5,
+      Math.ceil((spent.costMicros + Number(rows[0]?.costMicros ?? 0)) / 10_000) + 5,
     );
     const hold = await budget.acquire();
     expect(hold).not.toBeNull();
-    const before = await balance();
-    const holds = await pool.query(
-      "select count(*)::int n from ai_budget_reservations",
-    );
-    expect((await offer()).body.generationAvailable).toBe(false);
-    expect((await buy()).body.code).toBe("AI_BUDGET_EXCEEDED");
-    expect(await balance()).toEqual(before);
-    expect(
-      (await pool.query("select count(*)::int n from ai_budget_reservations"))
-        .rows,
-    ).toEqual(holds.rows);
-    await budget.release(hold);
+    try {
+      const before = await balance();
+      const holds = await pool.query(
+        "select count(*)::int n from ai_budget_reservations",
+      );
+      expect((await offer()).body.generationAvailable).toBe(false);
+      expect((await buy()).body.code).toBe("AI_BUDGET_EXCEEDED");
+      expect(await balance()).toEqual(before);
+      expect(
+        (await pool.query("select count(*)::int n from ai_budget_reservations"))
+          .rows,
+      ).toEqual(holds.rows);
+    } finally {
+      await budget.release(hold);
+    }
   });
 
   it("rechecks budget capacity after an available offer and never debits", async () => {

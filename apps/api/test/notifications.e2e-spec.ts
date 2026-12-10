@@ -71,16 +71,14 @@ describe("notifications queue (e2e)", () => {
         to: "queue-test@local.dev",
         template: "identity.verify-email",
         variables: { displayName: "Test", link: "http://localhost/verify?token=e2e-console" },
-      });
+      }, { runAt: new Date(0) }); // Other suites share this queue. Make this fixture due first.
 
       const { JobRepository } = await import(
         "../src/modules/notifications/infrastructure/job.repository"
       );
       const repo = app.get(JobRepository);
 
-      // Production runs the cron periodically: a job enqueued at run_at=now() is picked up on a
-      // following tick. Mirror that here (poll a few times) instead of assuming a single immediate
-      // call wins the sub-millisecond enqueue→claim boundary.
+      // Poll in case the background runner claims the fixture before the cron call.
       let row: Awaited<ReturnType<typeof repo.findById>>;
       for (let attempt = 0; attempt < 10; attempt++) {
         const res = await request(app.getHttpServer())
