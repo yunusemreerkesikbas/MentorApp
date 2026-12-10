@@ -73,3 +73,41 @@ Gizli değerler yalnız Render / EAS / Neon'a girer, repoya ve sohbete yazılmaz
 4. App Store Connect gönderimi (S5); gönderimden önce S4'teki inceleme bayrakları (Puhu, reklam, satın alma) açık.
 5. **Açılış günü (iOS mağazada yayınlanınca):** S4'teki yayın bayrakları açılır. Web ve iOS'ta kayıt, Puhu, topluluk ve reklam akışlarını doğrula. Web checkout'un kapalı olduğunu ve Premium butonunun canlı App Store sayfasını açtığını test et.
 6. Android: AAB kapalı teste (S1) → 14 gün → üretim. Google Play sayfası yayınlanınca mağaza URL'siyle web'i yeniden derle ve Android kayıt, satın alma, display ve ödüllü reklam akışlarını doğrula.
+
+## 6. Kontrol 2026-12-10 (master `9fb814a0`)
+
+Sahip kararları:
+
+- **Puhu için ayrı izin adımı yok.** Uygulama yalnız sohbetteki bilgi notuyla gönderilir. Apple 5.1.2(i) nedeniyle ret gelirse tek seferlik bir izin ekranı eklenir.
+- **iOS build master'dan alındı:** `1.0.0 (11)`, EAS build `8947c6a2`, otomatik TestFlight gönderimi `ef48363f`. Build 7 (`548b87f8`) gönderilmez; ASC'de build 11 seçilir.
+- **Render ücretli plandayken Neon ücretsiz planda.** Açık kayıtla ücretsiz compute saati ay içinde bitebilir; açılıştan önce Neon Launch planı önerilir (S9).
+
+Canlıda ölçülen durum:
+
+| Kontrol | Sonuç | Yapılacak |
+|---|---|---|
+| `POST /v1/webhooks/revenuecat` | 503 | **S2:** `REVENUECAT_SECRET_API_KEY` ve `REVENUECAT_WEBHOOK_AUTH`. Bu ayarlar olmadan inceleme ekibinin satın alması Premium açmaz (2.1) |
+| `/v1/app/availability` | `aiCoach:false` | **S2:** `OPENAI_API_KEY`, `AI_PROVIDER=openai`, `VISION_PROVIDER=openai`, `OPENAI_MODEL=gpt-6-luna`. `GEMINI_API_KEY` artık gerekmez |
+| `https://puhukoc.com/destek` | 404 | **S3:** Web'i master'a deploy et. Mağazadaki Destek URL'si bu sayfa |
+| API sürümü | Master deploy edilmeli | Deploy'dan **önce** Neon'da `0148_prelaunch_notifications` ve `0149_resend_daily_budget` migration'larını uygula (0147'deki gibi). 0148 olmazsa push token kaydı, 0149 olmazsa e-posta gönderimi çalışmaz. Değişiklikler geriye uyumlu |
+| Apple / Google girişi | `enabled:false` | iOS'ta yalnız e-postayla giriş, 4.8 sorunu yok. Açmak için yalnız Render env gerekir, yeni build gerekmez |
+| AASA, `app-ads.txt`, `/hesap-silme`, gizlilik, koşullar | 200 | — |
+| `assetlinks.json` | `[]` | Android sonrası (S3 `ANDROID_APP_CERT_SHA256`) |
+| EAS production env | 20 değişken tam | `community_overview` reklam birimi yok; Keşfet banner'ı zaten yok |
+| Trial maintenance | 7 Aralık'tan beri yeşil | — |
+| Play Console (`puhukoc@gmail.com`, kişisel) | Kurulum bitmemiş, uygulama oluşturulamıyor | **S1:** Play Console mobil uygulamasına gerçek bir Android cihazdan giriş yap, ardından iki telefon numarasını doğrula |
+
+Uygulanan 2026-12-10 (Claude):
+
+- **Neon (`puhu-core-trial` / main):** `0148` ve `0149` tek bir `DO` bloğunda uygulandı. `drizzle.__drizzle_migrations` 150 satır; hash'ler LF git blob'unun sha256'sı, `created_at` journal'daki `when`. Yeni tablolarda RLS ve FORCE açık, politikalar kurulu. `puhu_trial_runtime` yetkileri varsayılan ACL'den geldi. Neon kullanımı 10 günde 42 CU-saat; aylık ücretsiz kotayı aşma yolunda.
+- **Render:** `puhu-pilot-api` ve `puhu-pilot-web`, master `9fb814a` için manuel deploy edildi. Yeni API açılışta yeni env istemiyor.
+- **CI:** master'da tam CI elle tetiklendi (run 48624626609). Sonuç yeşil.
+- **Render env (sahip girdi, Claude deploy etti):** anahtarlar `puhu-pilot-api-secrets` grubunda (`OPENAI_API_KEY`, `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_WEBHOOK_AUTH`). Servis tarafında `AI_PROVIDER`, `VISION_PROVIDER` ve `OPENAI_MODEL` ayarlandı. Ölçüm: `aiCoach:true`, webhook yanlış anahtara 401 dönüyor (önce 503). OpenAI anahtarı Restricted (Model capabilities); ilk gerçek Puhu yanıtı TestFlight'ta doğrulanacak.
+- **RevenueCat webhook (sahip kurdu):** URL `/v1/webhooks/revenuecat`, Production + Sandbox, önerilen 16 olay. Test olayı `1F8C3878…` canlıda `payment_webhook_events` tablosuna yazıldı, Authorization eşleşiyor.
+- **App Store Connect (2026-12-11):** App Store Server Notifications için Production ve Sandbox adresleri zaten RevenueCat'e bakıyordu. 1.0 sürümünde build 7, `1.0.0 (11)` ile değiştirildi. Taslak gönderimde **iOS 1.0 (11)**, **Premium Aylık** aboneliği ve **Premium Aylık** abonelik grubu var. Grup eksik olduğu için önce "subscription group" engeli çıkıyordu, artık engel yok. **Submit for Review'a basılmadı:** önce sahibin TestFlight testi.
+- **iOS `1.0.0 (11)`:** EAS'ta derlendi ve ASC'ye yüklendi (gönderim `ef48363f` FINISHED).
+
+Gönderimden önce sahip kontrolleri: ASC'de App Store Server Notifications → RevenueCat URL'si (S5), EAS'ta APNs anahtarı (TestFlight push testinde görünür), gönderilecek SHA'da `CI` workflow'unu elle tetikle.
+
+Build notu: `eas env:exec`, `APP_ENV=production` dış kabukta verilirse config'i EAS env'i olmadan değerlendirip düşer. Windows'ta komut cmd ile çalışır:
+`npx eas-cli env:exec production "set APP_ENV=production&& npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto-submit"`.
