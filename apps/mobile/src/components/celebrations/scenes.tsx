@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
-import type { AchievementCelebrationDto, JourneyLevelCelebrationView } from "@mentor/types";
+import type { AchievementCelebrationDto, JourneyLevelCelebrationView, JourneyLevelKey } from "@mentor/types";
 import { achievementArt, levelArt } from "../../lib/art.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { AppText } from "../ui/text.js";
@@ -75,14 +75,7 @@ export function LevelScene({
 
   return (
     <SceneShell
-      art={
-        // The web's `JourneyLevelMedallion`: the square art cut round, under one flat tint that
-        // makes twelve unrelated illustrations read as a set.
-        <View style={styles.medallion}>
-          <Image source={levelArt[celebration.key]} style={styles.medallionArt} contentFit="cover" />
-          <View style={styles.medallionTint} />
-        </View>
-      }
+      art={<LevelMedallion levelKey={celebration.key} />}
       eyebrow={
         celebration.kind === "INTRODUCTION" ? t("level_intro_eyebrow") : t("level_up_eyebrow")
       }
@@ -93,6 +86,15 @@ export function LevelScene({
       error={error}
       onContinue={onContinue}
     />
+  );
+}
+
+export function LevelMedallion({ levelKey }: { levelKey: JourneyLevelKey }) {
+  return (
+    <View style={styles.medallion}>
+      <Image source={levelArt[levelKey]} style={styles.medallionArt} contentFit="cover" accessible={false} />
+      <View style={styles.medallionTint} />
+    </View>
   );
 }
 

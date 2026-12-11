@@ -438,17 +438,35 @@ describe("VisionService", () => {
       });
     });
 
-    /** A photo dropped from the board must not keep living at a public R2 URL (KVKK). */
-    it("deletes the storage objects of images removed from the board", async () => {
+    /** The editor's undo can put a removed photo back seconds later, so the save leaves it in place. */
+    it("keeps a removed photo for the undo window instead of deleting it on save", async () => {
       await service.upsert(USER, { goalTitle: "Hukuk" });
       await service.putBoard(
         USER,
         boardWith([imageItem(uid(1), IMAGE_A), imageItem(uid(2), IMAGE_B)]),
       );
-
       await service.putBoard(USER, boardWith([imageItem(uid(2), IMAGE_B)]));
+      storage.setListing([{ key: IMAGE_A, lastModified: longAgo() }]);
 
-      expect(storage.deleted).toEqual([IMAGE_A]);
+      await expect(service.cleanupOrphanImages()).resolves.toEqual({ deleted: 0 });
+      expect(storage.deleted).toEqual([]);
+    });
+
+    /** A photo dropped from the board must not keep living in storage (KVKK) once undo is over. */
+    it("lets the sweep delete a removed photo once the undo window has passed", async () => {
+      vi.useFakeTimers();
+      try {
+        await service.upsert(USER, { goalTitle: "Hukuk" });
+        await service.putBoard(USER, boardWith([imageItem(uid(1), IMAGE_A)]));
+        await service.putBoard(USER, boardWith([]));
+        vi.setSystemTime(Date.now() + 61 * 60 * 1000);
+        storage.setListing([{ key: IMAGE_A, lastModified: longAgo() }]);
+
+        await expect(service.cleanupOrphanImages()).resolves.toEqual({ deleted: 1 });
+        expect(storage.deleted).toEqual([IMAGE_A]);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("keeps the objects of images that survive the save", async () => {

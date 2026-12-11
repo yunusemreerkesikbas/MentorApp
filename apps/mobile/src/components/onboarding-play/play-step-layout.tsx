@@ -13,7 +13,7 @@ import { PlayProgress } from "./play-progress.js";
  * or a title), the answers, and a footer that stays above the home indicator.
  */
 export function PlayStepLayout({
-  progress, onBack, skipLabel, onSkip, heading, children, footer, busy = false,
+  progress, onBack, skipLabel, onSkip, heading, children, footer, backdrop, busy = false,
 }: {
   progress: { done: number; total: number } | null;
   onBack?: () => void;
@@ -22,6 +22,7 @@ export function PlayStepLayout({
   heading: ReactNode;
   children?: ReactNode;
   footer: ReactNode;
+  backdrop?: ReactNode;
   /** While the step saves, back and skip wait so the save cannot land on another step. */
   busy?: boolean;
 }) {
@@ -30,6 +31,7 @@ export function PlayStepLayout({
   const t = useTranslations("play");
   return (
     <View style={[styles.root, { backgroundColor: palette.bg, paddingTop: insets.top + space.sm }]}>
+      {backdrop}
       <View style={[styles.top, { paddingHorizontal: space.lg }]}>
         {onBack ? (
           <Pressable

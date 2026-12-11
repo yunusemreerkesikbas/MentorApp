@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { SubscriptionView } from "@mentor/types";
-import { awaitStoreConfirmation, isAwaitingStore, subscribeStoreAwait } from "./store-confirmation.ts";
+import { awaitStoreConfirmation, isAwaitingStore, subscribeStoreAwait, type StoreAwaitEvent } from "./store-confirmation.ts";
 
 const view = (cancel: boolean): SubscriptionView =>
   ({
@@ -29,6 +29,27 @@ describe("awaitStoreConfirmation", () => {
 
     assert.deepEqual(applied, [false, true]);
     assert.deepEqual(events, ["started", "moved"]);
+    assert.equal(isAwaitingStore(), false);
+  });
+
+  it("ignores a store response after the wall-clock limit even when native timers have not fired", async (t) => {
+    const now = t.mock.method(Date, "now", () => 1_000);
+    const events: StoreAwaitEvent[] = [];
+    const off = subscribeStoreAwait((event) => events.push(event));
+    t.after(off);
+    let resolveSync!: (next: SubscriptionView) => void;
+    const response = new Promise<SubscriptionView>((resolve) => { resolveSync = resolve; });
+    const apply = t.mock.fn();
+
+    awaitStoreConfirmation({
+      before: view(false), sync: () => response, apply, pollMs: 6_000, limitMs: 90_000,
+    });
+    now.mock.mockImplementation(() => 91_001);
+    resolveSync(view(true));
+    await Promise.resolve();
+
+    assert.equal(apply.mock.callCount(), 0);
+    assert.deepEqual(events, ["started", "gave-up"]);
     assert.equal(isAwaitingStore(), false);
   });
 

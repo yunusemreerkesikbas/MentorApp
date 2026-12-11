@@ -12,7 +12,10 @@ import {
 } from "../../../lib/plan-puhu.js";
 import { useAuth } from "../../../providers/auth-provider.js";
 import { useTranslations } from "../../../providers/i18n-provider.js";
-import { OnboardingStepShell } from "../../onboarding/step-shell.js";
+import { PlayError, PlayStepLayout } from "../../onboarding-play/play-step-layout.js";
+import { PuhuBubble } from "../../onboarding-play/puhu-bubble.js";
+import { Button } from "../../ui/button.js";
+import { PlanWizardBackdrop } from "./plan-wizard-backdrop.js";
 import { DaysStep, MinutesStep, NoteStep, SubjectsStep } from "./plan-puhu-wizard-steps.js";
 
 const STEPS = ["days", "minutes", "subjects", "note"] as const;
@@ -165,24 +168,30 @@ export function PlanPuhuWizard({
         : undefined;
 
   return (
-    <OnboardingStepShell
+    <PlayStepLayout
       key={step}
-      title={title}
-      subtitle={subtitle}
+      backdrop={<PlanWizardBackdrop />}
+      heading={<PuhuBubble title={title} sub={subtitle} />}
       progress={{ done: safeIndex + 1, total: steps.length + 1 }}
       onBack={back}
       skipLabel={t("coach_adaptation_skip")}
       onSkip={onSkip}
-      errorMessage={error ?? (step === "note" ? submitError : null)}
-      primaryLabel={
-        step === "note"
-          ? coinCost != null
-            ? tCoin("coin", { cost: coinCost })
-            : t("coach_adaptation_generate")
-          : t("coach_adaptation_continue")
+      footer={
+        <>
+          <PlayError message={error ?? (step === "note" ? submitError : null)} />
+          <Button
+            label={
+              step === "note"
+                ? coinCost != null
+                  ? tCoin("coin", { cost: coinCost })
+                  : t("coach_adaptation_generate")
+                : t("coach_adaptation_continue")
+            }
+            disabled={step === "subjects" && taxonomyNames === null}
+            onPress={onContinue}
+          />
+        </>
       }
-      primaryDisabled={step === "subjects" && taxonomyNames === null}
-      onPrimary={onContinue}
     >
       {step === "days" ? (
         <DaysStep
@@ -215,6 +224,6 @@ export function PlanPuhuWizard({
         />
       ) : null}
       {step === "note" ? <NoteStep note={note} onChange={setNote} /> : null}
-    </OnboardingStepShell>
+    </PlayStepLayout>
   );
 }

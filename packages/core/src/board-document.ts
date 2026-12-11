@@ -27,7 +27,7 @@ const DEFAULT_IMAGE_SIZE = { width: 360, height: 480 };
 const DEFAULT_TEXT_SIZE = { width: 520, height: 120 };
 const DEFAULT_STICKER_SIZE = { width: 180, height: 180 };
 
-function nextZ(items: readonly VisionBoardItem[]): number {
+export function nextZ(items: readonly VisionBoardItem[]): number {
   return items.reduce((max, item) => Math.max(max, item.z), 0) + 1;
 }
 
@@ -41,15 +41,35 @@ function tiltFor(id: string): number {
   return ((Math.abs(hash) % 11) - 5) / 1.2; // roughly -4.2°..+4.2°
 }
 
-/** Centre of the canvas, offset so successive drops stagger instead of stacking exactly. */
+const { width: W, height: H } = VISION_BOARD_CANVAS;
+
+/** Where a new item may land, best first: centre, then above/below, then the sides and corners. */
+const DROP_CENTRES: readonly (readonly [number, number])[] = [
+  [0.5, 0.5], [0.5, 0.25], [0.5, 0.75], [0.2, 0.5], [0.8, 0.5],
+  [0.2, 0.25], [0.8, 0.25], [0.2, 0.75], [0.8, 0.75],
+];
+
+/**
+ * The first spot where the new item covers nothing, so a sticker does not land on the goal line.
+ * When the board is full, the centre, offset so successive drops stagger instead of stacking.
+ */
 function dropPosition(
   items: readonly VisionBoardItem[],
   size: { width: number; height: number },
 ) {
+  for (const [cx, cy] of DROP_CENTRES) {
+    const x = Math.min(Math.max(W * cx - size.width / 2, 0), W - size.width);
+    const y = Math.min(Math.max(H * cy - size.height / 2, 0), H - size.height);
+    // ponytail: axis-aligned boxes, rotation ignored
+    const covers = items.some((item) =>
+      x < item.x + item.width && item.x < x + size.width &&
+      y < item.y + item.height && item.y < y + size.height);
+    if (!covers) return { x, y };
+  }
   const step = 28 * (items.length % 6);
   return {
-    x: (VISION_BOARD_CANVAS.width - size.width) / 2 + step,
-    y: (VISION_BOARD_CANVAS.height - size.height) / 2 + step,
+    x: (W - size.width) / 2 + step,
+    y: (H - size.height) / 2 + step,
   };
 }
 
@@ -121,6 +141,17 @@ export function createStickerItem(
   };
 }
 
+/** A copy dropped a step down and right, on top of everything, no longer tied to the goal. */
+export function duplicateItem(
+  item: VisionBoardItem,
+  id: string,
+  items: readonly VisionBoardItem[],
+): VisionBoardItem {
+  const copy = { ...item, id, x: item.x + 40, y: item.y + 40, z: nextZ(items) };
+  if (copy.kind === "text") delete copy.source;
+  return copy;
+}
+
 /**
  * The line the board opens with: the goal the user already chose on the map, placed centre stage.
  *
@@ -133,16 +164,23 @@ export function createSeedItems(
   goalTitle: string,
   subtitle: string | null,
 ): VisionBoardItem[] {
+  // Wide and two lines tall, so a long field name ("Yazılım & Bilişim") wraps instead of clipping.
   const title: VisionBoardTextItem = {
     ...createTextItem("00000000-0000-4000-8000-000000000001", goalTitle, []),
-    y: VISION_BOARD_CANVAS.height / 2 - 110,
+    x: 210,
+    y: 380,
+    width: 1200,
+    height: 173,
     size: 72,
     source: "goal",
   };
   if (!subtitle) return [title];
   const where: VisionBoardTextItem = {
     ...createTextItem("00000000-0000-4000-8000-000000000002", subtitle, [title]),
-    y: VISION_BOARD_CANVAS.height / 2 + 10,
+    x: 210,
+    y: 570,
+    width: 1200,
+    height: 87,
     size: 36,
     bold: false,
     source: "goal",

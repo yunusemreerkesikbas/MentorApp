@@ -47,7 +47,6 @@ export const premiumEn: Record<keyof typeof premiumTr, string> = {
   reason_trialing: "Trial",
   reason_grace: "Renewal pending",
   reason_incomplete: "Payment pending",
-  awaitingStore: "Waiting for the store to confirm…",
   storeManaged: "This subscription runs through {store}. Use the store's subscription settings to cancel or ask for a refund.",
   web: "Your subscription is on puhukoc.com. You can change it there.",
   sponsored: "Your coach turned on your Premium.",

@@ -23,7 +23,7 @@ import { StageCard, useStageLook } from "./session-stage.js";
 const BUDDY_KEY = ["buddy"] as const;
 
 /** The web's `SessionBuddyCard`: the study buddy, a pending request, or who you sat with. */
-export function SessionBuddyCard() {
+export function SessionBuddyCard({ partnerOnly }: { partnerOnly: boolean }) {
   const t = useTranslations("session");
   const look = useStageLook();
   const toast = useToast();
@@ -40,6 +40,7 @@ export function SessionBuddyCard() {
   // A failed first load degrades silently (the card just disappears); a failed refetch keeps what was shown.
   if (buddy.isError && !buddy.data) return null;
   if (buddy.isPending) {
+    if (partnerOnly) return null;
     return (
       <StageCard title={t("buddy_title")}>
         <View style={styles.row}>
@@ -52,6 +53,9 @@ export function SessionBuddyCard() {
       </StageCard>
     );
   }
+
+  const { active, outgoing, incoming } = buddy.data;
+  if (partnerOnly && !active && !outgoing && incoming.length === 0) return null;
 
   const run = async (action: () => Promise<void>, success?: string) => {
     setBusy(true);
@@ -69,7 +73,6 @@ export function SessionBuddyCard() {
     }
   };
 
-  const { active, outgoing, incoming } = buddy.data;
   const name = { color: look.ink, fontWeight: "800" } as const;
   const soft = { color: look.inkSoft, fontWeight: "600" } as const;
 

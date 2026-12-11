@@ -61,6 +61,8 @@
 
 ## 4. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-11 Mobile UI and web parity.** The mobile League tab uses the weekly board in the community summary. Today and All Time load only if the weekly board is available. A disabled board or a ranking 404 shows a quiet unavailable state, while other request failures retain retry. The TestFlight pilot override was set to true through the offline operator path and the existing Render API release was restarted. Other deployments retain the catalog default. See `leaderboard-view.tsx` and `config.catalog.ts`.
+
 - **2026-11-30 — APP-142 Android Community visual parity.** Discovery starts with the phone web's blue Puhu note,
   full-width share action, question link and compact discussion card. Use the Community tabs to reach rooms, study tables and league.
   The league heading follows the selected period. Member identity puts exam information and follow counts together before the follow action.

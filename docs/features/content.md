@@ -41,6 +41,8 @@ left to community/coach edits — they always come from `ContentModule` with man
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-11 Mobile UI and web parity.** Mobile Exam Guide matches the web `/knowledge` hub for verified articles and exam-calendar cards. Select an exam or topic to move the tab indicator and slide the results into view. Reduced Motion disables the results slide. The native screen uses the same neutral theme as Settings. See `knowledge-hub.tsx` and `sliding-tabs.tsx`.
+
 - **2026-11-21 — Istanbul midnight alignment for official exam countdowns (`modules/content`):**
   - **What was done:** Switched content countdown reference `todayIso` from UTC ISO date splitting to `todayInIstanbul(now)` (`Europe/Istanbul`) so Panel (`SINAVA KALAN`) and Exam Guide (`Sınav Rehberi`) compute identical day deltas around Istanbul midnight across all 5 exam families.
   - **Usage & gotchas:** Tested via `content.mappers.spec.ts` (`31/31` pass) and verified on `Puhu_Pixel` (KPSS `39 gün`, ALES `8 gün` matching across Panel and Sınav Rehberi).

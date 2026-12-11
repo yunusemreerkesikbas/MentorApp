@@ -17,7 +17,8 @@ import type { VisionBoardDoc } from "@mentor/types";
 const CAPTION_LIMIT = 500;
 const JPEG_WIDTH = 1200;
 
-export function BoardShare({ doc, onClose }: { doc: VisionBoardDoc; onClose: () => void }) {
+/** `onClose` goes back a step; `onPosted` (default `onClose`) runs after the post went out. */
+export function BoardShare({ doc, onClose, onPosted = onClose }: { doc: VisionBoardDoc; onClose: () => void; onPosted?: () => void }) {
   const t = useTranslations("visionBoard");
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -56,7 +57,7 @@ export function BoardShare({ doc, onClose }: { doc: VisionBoardDoc; onClose: () 
       await postZoneThread({ zoneId: room.id, body, attachments: [{ key, mimeType }] });
       void queryClient.invalidateQueries({ queryKey: ["forum"] });
       toast.show(t("sharePosted"));
-      onClose();
+      onPosted();
     } catch (failure) {
       setError(failure instanceof ApiClientError ? failure.body.message : t(boardErrorKey(failure)));
     } finally {

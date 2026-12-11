@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { View, type TextInput } from "react-native";
+import { StyleSheet, View, type TextInput } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiClientError } from "@mentor/api-client";
+import { colors, colorsDark } from "@mentor/ui/tokens";
 import { CoachCommunitySource } from "../../../components/coach/coach-community-source.js";
 import { CoachTranscript, type LiveCoachReply } from "../../../components/coach/coach-transcript.js";
-import { CoachChatBackdrop, CoachComposer, CoachHistoryButton, CoachHistorySheet, CoachWelcome } from "../../../components/coach/coach-chat-chrome.js";
+import { CoachComposer, CoachHistoryButton, CoachHistorySheet, CoachWelcome } from "../../../components/coach/coach-chat-chrome.js";
 import { useKeyboardOpen } from "../../../components/navigation/role-tab-bar.js";
 import {
   Chip,
@@ -23,7 +24,7 @@ import { coachComposerAccess } from "../../../lib/coach-composer-access.js";
 import { coachMessageHistory } from "../../../lib/coach-message-history.js";
 import { getForumCoachBridge } from "../../../lib/forum-api.js";
 import { haptics } from "../../../lib/haptics.js";
-import { tabBarClearance } from "../../../lib/layout.js";
+import { cardShadow, tabBarClearance } from "../../../lib/layout.js";
 import { CoachStreamError, streamCoachMessage, streamRegenerate } from "../../../lib/coach-stream.js";
 import { useAuth } from "../../../providers/auth-provider.js";
 import { useLocale, useTranslations } from "../../../providers/i18n-provider.js";
@@ -48,7 +49,7 @@ export default function CoachScreen() {
 function CoachChat({ entry }: { entry: CoachChatRoute }) {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { palette, space } = useThemeTokens();
+  const { mode, palette, space } = useThemeTokens();
   const t = useTranslations("coach");
   const tCommon = useTranslations("common");
   const tPuhu = useTranslations("puhu");
@@ -229,8 +230,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
-      <CoachChatBackdrop />
+    <View style={{ flex: 1, backgroundColor: mode === "dark" ? colorsDark.bg : colors.bg }}>
       <View style={{ paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs }}>
         <CoachHistoryButton onPress={() => setHistoryOpen(true)} />
         {communityCard ? <View style={{ marginTop: space.sm }}><CoachCommunitySource source={communityCard.source} /></View> : null}
@@ -285,7 +285,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
                     setChat((current) => ({ ...current, draft: prompt }));
                     if (canChat) composerInput.current?.focus();
                   }}
-                  style={{ backgroundColor: palette.surface, borderWidth: 0 }} />)}
+                  style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.playLine, borderWidth: StyleSheet.hairlineWidth }]} />)}
             </View>
           ) : null}
         </CoachComposer>

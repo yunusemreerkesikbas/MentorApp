@@ -41,6 +41,10 @@
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-11 — Inline mobile notification actions.** In **Bildirimler**, tap the three dots to show read status and delete actions below the row. Opening another row's actions or changing tabs closes the expanded row. The existing inbox mutations refresh the list and unread count. See [Notification row](../../apps/mobile/src/components/notifications/notification-row.tsx).
+
+- **2026-12-11 — Mobile inbox header parity.** The notification screen uses the surface color through the whole inbox. The header displays the unread count in the same tinted pill as the web drawer. See [mobile notification chrome](../../apps/mobile/src/components/notifications/notifications-chrome.tsx).
+
 - **2026-12-06 — Service-context notifications work under the production database role (`0147`).** The service inserts a notification with `RETURNING`, and Postgres checks a returned row against the SELECT policies. `user_notifications` had no SELECT policy for `SERVICE`/`ADMIN`, so with the production runtime role (no `BYPASSRLS`) every in-app notification written by the service failed with `42501`, and `dispatch-daily-reminders` answered 500 every day. Migration `0147` adds `user_notifications_service_read`, the same read policy every other service-written table has. Local and CI databases connect as a superuser and skip RLS, so `apps/api/test/daily-reminder-rls.e2e-spec.ts` runs the cron on a `NOSUPERUSER NOBYPASSRLS` role.
 
 - **2026-12-01 — Mobile Notification Center cleanup.** Open Settings → Notification settings to manage email, push, and campaign preferences. The bell opens the inbox with a plain unread count next to the title and a load-more button when another page exists. See `apps/mobile/src/app/(app)/notifications.tsx`, `apps/mobile/src/components/notifications/notifications-chrome.tsx`, and `apps/mobile/src/app/(app)/(tabs)/settings.tsx`.

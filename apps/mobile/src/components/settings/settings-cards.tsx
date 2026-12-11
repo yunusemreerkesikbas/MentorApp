@@ -132,18 +132,21 @@ export function AppSupportCard() {
   const { locale, setLocale } = useLocale();
   const { palette, preference, setThemePreference } = useThemeTokens();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [legalOpen, setLegalOpen] = useState(false);
 
   return (
     <SettingsCard title={t("support_title")}>
       <SettingsRow label={t("support_language")} chevron={false} trailing={(
-        <SlidingTabs compact accessibilityLabel={t("support_language")} value={locale} onChange={setLocale}
-          items={[{ id: "tr", label: "TR" }, { id: "en", label: "EN" }]} style={{ width: 112 }} />
+        <SlidingTabs compact size="small" accessibilityLabel={t("support_language")} value={locale} onChange={setLocale}
+          items={[{ id: "tr", label: "TR" }, { id: "en", label: "EN" }]} style={{ width: 98 }} />
       )} />
       <SettingsRow label={t("support_theme")} detail={t(`support_theme_${preference}`)} onPress={() => setAppearanceOpen(true)} />
       <SettingsRow label={t("support_recommend")} chevron={false}
         onPress={() => void Share.share({ message: `${t("support_share_text")} ${SITE_URL}` }).catch(() => undefined)} />
       <SettingsRow label={t("support_help")} onPress={() => router.push("/(app)/knowledge" as never)} />
       {FEEDBACK_URL ? <SettingsRow label={t("support_feedback")} onPress={() => openInApp(FEEDBACK_URL)} /> : null}
+      <SettingsRow label={t("legal_title")} onPress={() => setLegalOpen(true)} />
+      {legalOpen ? <LegalLinks onClose={() => setLegalOpen(false)} /> : null}
       {appearanceOpen ? (
         <SettingsOptionsSheet title={t("support_theme")} onClose={() => setAppearanceOpen(false)}
           options={APPEARANCE_OPTIONS.map(({ id: theme, Icon }) => ({
@@ -182,26 +185,23 @@ export function SocialFollowCard() {
   );
 }
 
-/** The web's `SettingsLegalFooter`: six documents inline with `·`, opened in the in-app browser. */
-export function LegalLinks() {
+function LegalLinks({ onClose }: { onClose: () => void }) {
   const t = useTranslations("settings");
   const { locale } = useLocale();
-  const { space, touchTargets } = useThemeTokens();
+  const tCommon = useTranslations("common");
+  const { palette, space, touchTargets } = useThemeTokens();
   return (
-    <View
-      style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: space.md }}>
-      {LEGAL_DOCUMENTS.map((doc, index) => (
-        <View key={doc} style={{ flexDirection: "row", alignItems: "center" }}>
-          {/* 44dp tall touch target per link; the row stays one caption line visually. */}
-          <Pressable accessibilityRole="link" onPress={() => openInApp(signupLegalUrl(doc, locale))}
-            style={{ minHeight: touchTargets.min, minWidth: touchTargets.min, alignItems: "center", justifyContent: "center" }}>
-            <AppText variant="caption" tone="secondary">{t(`legal_${doc}`)}</AppText>
-          </Pressable>
-          {index < LEGAL_DOCUMENTS.length - 1 ? (
-            <AppText variant="caption" tone="secondary" accessible={false} style={{ marginHorizontal: 6 }}>·</AppText>
-          ) : null}
-        </View>
+    <FormSheet visible title={t("legal_title")} closeLabel={tCommon("close")} onClose={onClose}>
+      {LEGAL_DOCUMENTS.map((doc) => (
+        <Pressable key={doc} accessibilityRole="link" onPress={() => openInApp(signupLegalUrl(doc, locale))}
+          style={({ pressed }) => ({
+            minHeight: touchTargets.min, justifyContent: "center", paddingHorizontal: space.md,
+            backgroundColor: pressed ? palette.surfaceAlt : palette.surface,
+            borderBottomWidth: 1, borderBottomColor: palette.playLine,
+          })}>
+          <AppText>{t(`legal_${doc}`)}</AppText>
+        </Pressable>
       ))}
-    </View>
+    </FormSheet>
   );
 }

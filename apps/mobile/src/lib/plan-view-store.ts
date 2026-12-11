@@ -28,7 +28,7 @@ export function loadPlanCalendarScale(): PlanCalendarScale {
   try {
     return readPlanCalendarScale(SecureStore.getItem(CALENDAR_SCALE_KEY));
   } catch {
-    return "week";
+    return readPlanCalendarScale(null);
   }
 }
 

@@ -46,7 +46,6 @@ export const premiumTr = {
   reason_trialing: "Deneme",
   reason_grace: "Yenileme bekleniyor",
   reason_incomplete: "Ödeme bekleniyor",
-  awaitingStore: "Mağazadan onay bekleniyor…",
   storeManaged: "Bu abonelik {store} üzerinden. İptal ve iade için mağazanın abonelik ayarlarını kullanabilirsin.",
   web: "Aboneliğin puhukoc.com üzerinden. Değişiklikleri oradan yapabilirsin.",
   sponsored: "Premium'u koçun açtı.",

@@ -68,15 +68,15 @@ export function PlayOptionRow({
 
 /** Grid radio card: art on top, label (+ sub) below, optional pill badge on the top edge. */
 export function PlayGridCard({
-  label, sub, art, badge, compact = false, selected, disabled, onSelect,
-}: ChoiceProps & { art: ReactNode; badge?: string; compact?: boolean }) {
+  label, sub, art, badge, compact = false, selected, disabled, onSelect, accessibilityLabel = label,
+}: ChoiceProps & { art: ReactNode; badge?: string; compact?: boolean; accessibilityLabel?: string }) {
   const { card, ink } = useCardLook(selected);
   const { palette } = useThemeTokens();
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: selected, disabled }}
-      accessibilityLabel={[badge, label, sub].filter(Boolean).join(", ")}
+      accessibilityLabel={[badge, accessibilityLabel, sub].filter(Boolean).join(", ")}
       disabled={disabled}
       onPress={press(onSelect)}
       style={({ pressed }) => [styles.grid, compact && styles.gridCompact, card, pressedEdge(pressed)]}

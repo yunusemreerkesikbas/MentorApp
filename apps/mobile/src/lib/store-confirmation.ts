@@ -39,6 +39,7 @@ export function awaitStoreConfirmation(options: {
   limitMs: number;
 }): void {
   current?.stop();
+  const expiresAt = Date.now() + options.limitMs;
   let inFlight = false;
   let done = false;
   const finish = (event: StoreAwaitEvent) => {
@@ -51,13 +52,13 @@ export function awaitStoreConfirmation(options: {
   };
   const read = async () => {
     if (done) return;
-    if (options.isCurrent?.() === false) return finish("gave-up");
+    if (Date.now() >= expiresAt || options.isCurrent?.() === false) return finish("gave-up");
     if (inFlight || options.canRead?.() === false) return;
     inFlight = true;
     try {
       const next = await options.sync();
       if (done) return;
-      if (options.isCurrent?.() === false) return finish("gave-up");
+      if (Date.now() >= expiresAt || options.isCurrent?.() === false) return finish("gave-up");
       options.apply(next);
       if (storeMoved(options.before, next)) finish("moved");
     } catch {

@@ -50,6 +50,8 @@ context helpers (`withUserContext` / `withServiceContext`).
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-11 Mobile UI and web parity.** Open Settings → App → Legal documents to access the six localized documents in the in-app browser. The TR/EN control uses a compact tab rail with a 44-point touch area. Mobile light-theme surfaces use the neutral tokens from the sheet and Appearance design. See `settings-cards.tsx` and `theme-provider.tsx`.
+
 - **2026-11-28 — Google sign-in on Android (QA-04).** In an installed PuhuKoç build, select **Continue with Google** on sign-in or student sign-up after accepting the required terms. Complete Google in the system browser and tap **Return to PuhuKoç**. The flow uses the existing Google OAuth flag, callback, account linking and admission rules. The browser hands off without a token and the app exchanges its verifier once against a temporary RLS-protected attempt. Install migration `0144_google_mobile_attempts` before serving the new API. Expo Go lacks the registered callback scheme. See `google-mobile-auth.service.ts`, `google-mobile.controller.ts`, and the mobile `google-auth-button.tsx`.
 
 - **2026-11-27 — Android username validation.** Enter an invalid username in the onboarding profile or profile editor to see the rule beside the field, in Turkish or English. Both forms use the existing shared username schema. See `profile-step.tsx` and `profile-edit-sheet.tsx`.

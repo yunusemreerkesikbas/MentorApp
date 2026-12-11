@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,7 +16,7 @@ import { PaywallView } from "../../components/premium/paywall-view.js";
 import { SubscriptionCard } from "../../components/premium/subscription-card.js";
 import { readPaywallFeature, readPaywallLimit } from "../../lib/paywall.js";
 import { subscriptionKey, useSubscriptionQuery } from "../../lib/premium.js";
-import { awaitStoreConfirmation, isAwaitingStore, subscribeStoreAwait } from "../../lib/store-confirmation.js";
+import { awaitStoreConfirmation, subscribeStoreAwait } from "../../lib/store-confirmation.js";
 import { classifyPurchaseError, matchStorePackages, storeQueryNeedsRetry, storeScreenMode } from "../../lib/store-purchase-view.js";
 import {
   buyStorePackage,
@@ -53,7 +53,7 @@ export default function PremiumScreen() {
   const copy = locale === "en" ? premiumEn : premiumTr;
   const t = (key: CopyKey, params?: Record<string, string | number>) => formatMessage(copy[key], params);
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
-  const awaiting = useSyncExternalStore(subscribeStoreAwait, isAwaitingStore);
+  const [openingStore, setOpeningStore] = useState(false);
 
   const subscriptionQuery = useSubscriptionQuery();
   const view = subscriptionQuery.data;
@@ -123,8 +123,16 @@ export default function PremiumScreen() {
   const buy = (pkg: PurchasesPackage) => user && run("buy", () => buyStorePackage(user.id, pkg));
   const restore = () => user && run("restore", () => restoreStorePurchases(user.id));
   async function manage(store: "APP_STORE" | "PLAY_STORE") {
-    if (!user) return;
-    await openStoreSubscriptions(store, user.id);
+    if (!user || openingStore) return;
+    setOpeningStore(true);
+    try {
+      await openStoreSubscriptions(store, user.id);
+    } catch {
+      if (sameSession()) toast.show(t("failed"));
+      return;
+    } finally {
+      setOpeningStore(false);
+    }
     if (!sameSession()) return;
     awaitStoreConfirmation({
       isCurrent: sameSession,
@@ -137,16 +145,16 @@ export default function PremiumScreen() {
     });
   }
 
-  // Back from the store's sheet the card says it is waiting. The wait outlives this page: when the
-  // store's word arrives with the page still open, the page closes and the moment's scene
-  // (PremiumMomentsHost) plays over the screen underneath; if the student already left, the host
-  // shows a short note instead.
-  useEffect(() => subscribeStoreAwait((event) => event === "moved" && close()), []);
-
   // The screen's own stack, not the router's: opened from a link, Premium is the stack's first
   // screen and the router may still think there is somewhere to go back to.
-  const close = () =>
-    navigation.canGoBack() ? navigation.goBack() : router.replace("/(app)/(tabs)/settings" as never);
+  const close = useCallback(() => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else router.replace("/(app)/(tabs)/settings" as never);
+  }, [navigation, router]);
+
+  useEffect(() => subscribeStoreAwait((event) => {
+    if (event === "moved" && navigation.isFocused()) close();
+  }), [close, navigation]);
 
   if (mode === "buy") {
     return (
@@ -211,7 +219,7 @@ export default function PremiumScreen() {
         ) : (mode === "store" || mode === "web") && view.subscription ? (
           <SubscriptionCard
             view={{ ...view, subscription: view.subscription }}
-            awaiting={awaiting}
+            openingStore={openingStore}
             plans={plansQuery.data ?? []}
             t={(key, params) => t(key as CopyKey, params)}
             locale={locale}

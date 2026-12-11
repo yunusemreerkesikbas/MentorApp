@@ -179,3 +179,31 @@ function artFor(sticker: VisionSticker): StickerArt {
 export const STICKER_ART: Record<VisionSticker, StickerArt> = Object.fromEntries(
   VISION_STICKERS.map((sticker) => [sticker, artFor(sticker)]),
 ) as Record<VisionSticker, StickerArt>;
+
+export type StickerGroupId = "puhu" | "paper" | "shapes" | "scenes" | "objects";
+
+/** Scene-sheet art that reads as sparkle or shape, so the picker files it with the drawn shapes. */
+const SCENE_SHAPES: readonly VisionSticker[] = [
+  "STAR_OUTLINE_1", "STAR_OUTLINE_2", "SPARKLE_CROSS", "SPARKLE_DASH", "RAINBOW_SQUIGGLE", "HEART_LOVE",
+];
+
+const keysOf = (record: Partial<Record<VisionSticker, unknown>>) =>
+  Object.keys(record) as VisionSticker[];
+
+/** How the mobile sticker picker groups the stickers; every sticker sits in exactly one group. */
+export const STICKER_GROUPS: readonly { id: StickerGroupId; stickers: readonly VisionSticker[] }[] = [
+  {
+    id: "puhu",
+    stickers: [...keysOf(PUHU_IMAGES), ...VISION_STICKERS.filter((s) => s.startsWith("MASCOT_"))],
+  },
+  { id: "paper", stickers: keysOf(STATIONERY_IMAGES) },
+  { id: "shapes", stickers: [...(Object.keys(SHAPES) as VisionSticker[]), ...SCENE_SHAPES] },
+  {
+    id: "scenes",
+    stickers: [
+      ...keysOf(SCENE_IMAGES).filter((s) => !SCENE_SHAPES.includes(s)),
+      ...keysOf(SCENE2_IMAGES),
+    ],
+  },
+  { id: "objects", stickers: keysOf(AESTHETIC_IMAGES) },
+];

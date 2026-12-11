@@ -25,7 +25,7 @@ export function boardAssetSource(item: VisionBoardItem) {
   return art.kind === "image" ? boardAssets[art.src] : undefined;
 }
 
-function boardFont(item: VisionBoardTextItem): TextStyle {
+export function boardFont(item: Pick<VisionBoardTextItem, "font" | "bold" | "italic">): TextStyle {
   const weight = item.bold ? "700" : "400";
   switch (item.font) {
     case "script":

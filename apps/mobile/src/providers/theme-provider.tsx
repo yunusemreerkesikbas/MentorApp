@@ -33,6 +33,14 @@ export interface ThemeContextValue {
   setThemePreference: (pref: ThemePreference) => void;
 }
 
+const mobileLightPalette: ThemePalette = {
+  ...lightThemeTokens,
+  bg: lightThemeTokens.surface,
+  surfaceAlt: lightThemeTokens.playTrack,
+  surfaceHover: lightThemeTokens.playLine,
+  border: lightThemeTokens.playLine,
+};
+
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -45,7 +53,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => ({
       mode,
       preference,
-      palette: mode === "dark" ? darkThemeTokens : lightThemeTokens,
+      palette: mode === "dark" ? darkThemeTokens : mobileLightPalette,
       radii,
       space: spaceScale,
       touchTargets,

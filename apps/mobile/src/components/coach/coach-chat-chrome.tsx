@@ -7,6 +7,7 @@ import { TrashBinTrashIcon } from "@solar-icons/react-native/linear/trash-bin-tr
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { firstName, greetingKeyForHour } from "@mentor/core";
 import type { CoachConversationDto } from "@mentor/types";
+import { colors } from "@mentor/ui/tokens";
 import { art } from "../../lib/art.js";
 import { deleteCoachConversation } from "../../lib/coach-api.js";
 import type { CoachComposerAccessNotice } from "../../lib/coach-composer-access.js";
@@ -21,14 +22,15 @@ import { BottomSheet } from "../panel/primitives.js";
 import { AppText, Button, Chip, ConfirmDialog } from "../ui/index.js";
 import { CoachProfileMemoryCard } from "./coach-profile-memory-card.js";
 
-export { AmbientBackdrop as CoachChatBackdrop } from "../ui/ambient-backdrop.js";
+// Matches the low-balance hint in the web chat.
+const REMAINING_HINT_THRESHOLD = 5;
 
 export function CoachHistoryButton({ onPress }: { onPress: () => void }) {
   const t = useTranslations("coach");
   const { palette, radii, touchTargets } = useThemeTokens();
   return <Pressable accessibilityRole="button" accessibilityLabel={t("history_open")} onPress={onPress}
     style={[cardShadow, { width: touchTargets.min, height: touchTargets.min, borderRadius: radii.pill, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center" }]}>
-    <PanelRightIcon size={20} color={palette.main} />
+    <View style={styles.historyGlyph}><PanelRightIcon size={20} color={palette.main} /></View>
   </Pressable>;
 }
 
@@ -38,6 +40,7 @@ export function CoachWelcome({ compact = false }: { compact?: boolean }) {
   const premium = useIsPremium();
   const t = useTranslations("coach");
   const { space, typeScale } = useThemeTokens();
+  const artSize = (premium ? 168 : 120) * (compact ? 0.6 : 1);
   return <View style={{ flex: 1, gap: space.md, paddingHorizontal: space.lg, paddingTop: space.sm }}>
     <View style={{ gap: space.xs, alignItems: "center" }}>
       <AppText style={{ fontSize: typeScale.title.fontSize, lineHeight: typeScale.title.lineHeight, textAlign: "center" }}>
@@ -48,7 +51,7 @@ export function CoachWelcome({ compact = false }: { compact?: boolean }) {
     <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingTop: space.sm, paddingBottom: space.xl }}>
       <CoachProfileMemoryCard calibrationOnly>
         <Image source={premium ? art.puhuPremiumHero : art.puhuEncouraging} contentFit="contain"
-          style={{ alignSelf: "center", width: (premium ? 168 : 120) * (compact ? 0.6 : 1), height: (premium ? 168 : 120) * (compact ? 0.6 : 1) }} />
+          style={{ alignSelf: "center", width: artSize, height: artSize, transform: [{ scale: premium ? 1.2 : 1 }] }} />
       </CoachProfileMemoryCard>
     </ScrollView>
   </View>;
@@ -132,37 +135,49 @@ export function CoachComposer({ inputRef, value, busy, canChat, historyBlocked, 
   const [linkError, setLinkError] = useState(false);
   const editable = !busy && canChat && !historyBlocked;
   const disabled = !editable || !value.trim();
-  return <View style={{ gap: space.xs, paddingHorizontal: space.lg, paddingBottom: space.sm }}>
+  const sendSize = touchTargets.min - space.sm;
+  return <View style={{ gap: space.xs, paddingHorizontal: space.xl, paddingBottom: space.sm }}>
     {!keyboardOpen ? children : null}
-    {remaining !== undefined ? <AppText variant="micro" tone="muted" style={{ textAlign: "center" }}>{t("remaining_messages", { count: remaining })}</AppText> : null}
+    {!keyboardOpen && !accessNotice && remaining !== undefined && remaining <= REMAINING_HINT_THRESHOLD ? (
+      <AppText variant="micro" tone="secondary" style={styles.notice}>{t("remaining_messages", { count: remaining })}</AppText>
+    ) : null}
     {accessNotice ? <AppText variant="caption" tone="secondary" accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{t(accessNotice)}</AppText> : null}
     {!canChat && upgrade ? <Button label={upgrade.label} onPress={upgrade.onPress} /> : null}
     {error ? <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{error}</AppText> : null}
-    <View style={[cardShadow, { backgroundColor: palette.surface, borderRadius: radii.card, padding: space.sm, gap: space.xs }]}>
+    <View style={[cardShadow, { backgroundColor: palette.surface, borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.playLine, padding: space.sm }]}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
         <Image source={art.puhuDefault} contentFit="contain" style={{ width: 28, height: 28, marginTop: space.sm }} />
         <TextInput ref={inputRef} accessibilityLabel={t("input_label")} value={value} onChangeText={onChange} multiline
           placeholder={t("input_placeholder")} placeholderTextColor={palette.secondary} editable={editable}
-          style={{ flex: 1, minHeight: touchTargets.min, maxHeight: 222, paddingVertical: space.sm, paddingHorizontal: 0, color: palette.main, fontSize: typeScale.body.fontSize, fontFamily: fontFamilyFor(typeScale.body.fontWeight) }} />
+          style={{ flex: 1, minHeight: 36, maxHeight: 222, paddingVertical: space.sm, paddingHorizontal: 0, color: palette.main, fontSize: typeScale.body.fontSize, fontFamily: fontFamilyFor(typeScale.body.fontWeight) }} />
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={busy ? t("sending_cta") : t("send_cta")}
         accessibilityState={{ disabled, busy }} disabled={disabled} onPress={onSend}
-        style={{ alignSelf: "flex-end", minWidth: touchTargets.min, minHeight: touchTargets.min, borderRadius: radii.pill, backgroundColor: palette.progress, opacity: disabled ? 0.4 : 1, alignItems: "center", justifyContent: "center" }}>
-        {busy ? <ActivityIndicator color={palette.ctaPlayInk} /> : <Plane2Icon size={20} color={palette.ctaPlayInk} />}
+        style={[styles.sendTarget, { minWidth: touchTargets.min, minHeight: touchTargets.min }]}>
+        <View style={[styles.sendIcon, { width: sendSize, height: sendSize, borderRadius: radii.pill, backgroundColor: palette.progress, opacity: disabled ? 0.4 : 1 }]}>
+          {busy ? <ActivityIndicator color={colors.btnLabel} /> : <Plane2Icon size={16} color={colors.btnLabel} />}
+        </View>
       </Pressable>
     </View>
-    {!keyboardOpen ? <>
-      <AppText variant="micro" tone="secondary" style={styles.notice}>{t("disclaimer")}</AppText>
-      <AppText variant="micro" tone="secondary" style={styles.notice}>{t("privacy_notice")}</AppText>
-      <Pressable accessibilityRole="link" onPress={() => {
-        setLinkError(false);
-        void Linking.openURL(signupLegalUrl("privacy", locale)).catch(() => setLinkError(true));
-      }} style={{ minHeight: touchTargets.min, alignItems: "center", justifyContent: "center" }}>
-        <AppText variant="micro" style={{ color: palette.progress }}>{t("privacy_link")}</AppText>
-      </Pressable>
-    </> : null}
+    {!keyboardOpen ? (
+      <AppText variant="micro" tone="secondary" style={styles.notice}>
+        {t("privacy_notice")}{" "}
+        <AppText variant="micro" accessibilityRole="link" style={styles.privacyLink} onPress={() => {
+          setLinkError(false);
+          void Linking.openURL(signupLegalUrl("privacy", locale)).catch(() => setLinkError(true));
+        }}>
+          {t("privacy_link")}
+        </AppText>
+      </AppText>
+    ) : null}
     {linkError ? <AppText tone="danger" variant="caption">{common("error_body")}</AppText> : null}
   </View>;
 }
 
-const styles = StyleSheet.create({ notice: { fontSize: 10, lineHeight: 13, textAlign: "center" } });
+const styles = StyleSheet.create({
+  historyGlyph: { transform: [{ scaleX: -1 }] },
+  sendTarget: { alignSelf: "flex-end", alignItems: "flex-end", justifyContent: "flex-end" },
+  sendIcon: { alignItems: "center", justifyContent: "center" },
+  notice: { textAlign: "center" },
+  privacyLink: { textDecorationLine: "underline", fontWeight: "700" },
+});
