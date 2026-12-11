@@ -1,11 +1,15 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Image } from "expo-image";
 import { PanelRightIcon } from "@solar-icons/react-native/linear/panel-right";
 import { Plane2Icon } from "@solar-icons/react-native/linear/plane-2";
+import { TrashBinTrashIcon } from "@solar-icons/react-native/linear/trash-bin-trash";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { firstName, greetingKeyForHour } from "@mentor/core";
 import type { CoachConversationDto } from "@mentor/types";
 import { art } from "../../lib/art.js";
+import { deleteCoachConversation } from "../../lib/coach-api.js";
+import type { CoachComposerAccessNotice } from "../../lib/coach-composer-access.js";
 import { fontFamilyFor } from "../../lib/fonts.js";
 import { cardShadow } from "../../lib/layout.js";
 import { useIsPremium } from "../../lib/premium.js";
@@ -14,7 +18,7 @@ import { useAuth } from "../../providers/auth-provider.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { BottomSheet } from "../panel/primitives.js";
-import { AppText, Button, Chip } from "../ui/index.js";
+import { AppText, Button, Chip, ConfirmDialog } from "../ui/index.js";
 import { CoachProfileMemoryCard } from "./coach-profile-memory-card.js";
 
 export { AmbientBackdrop as CoachChatBackdrop } from "../ui/ambient-backdrop.js";
@@ -28,7 +32,8 @@ export function CoachHistoryButton({ onPress }: { onPress: () => void }) {
   </Pressable>;
 }
 
-export function CoachWelcome() {
+/** `compact`: the community source card sits above, so Puhu shrinks rather than being cut off by the chips. */
+export function CoachWelcome({ compact = false }: { compact?: boolean }) {
   const { user } = useAuth();
   const premium = useIsPremium();
   const t = useTranslations("coach");
@@ -43,45 +48,79 @@ export function CoachWelcome() {
     <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingTop: space.sm, paddingBottom: space.xl }}>
       <CoachProfileMemoryCard calibrationOnly>
         <Image source={premium ? art.puhuPremiumHero : art.puhuEncouraging} contentFit="contain"
-          style={{ alignSelf: "center", width: premium ? 168 : 120, height: premium ? 168 : 120 }} />
+          style={{ alignSelf: "center", width: (premium ? 168 : 120) * (compact ? 0.6 : 1), height: (premium ? 168 : 120) * (compact ? 0.6 : 1) }} />
       </CoachProfileMemoryCard>
     </ScrollView>
   </View>;
 }
 
-export function CoachHistorySheet({ open, conversations, selectedId, onClose, onSelect }: {
+export function CoachHistorySheet({ open, conversations, selectedId, onClose, onSelect, onDeleted }: {
   open: boolean;
   conversations: CoachConversationDto[];
   selectedId: string | null;
   onClose: () => void;
   onSelect: (id: string | null) => void;
+  onDeleted: (id: string) => void;
 }) {
   const t = useTranslations("coach");
+  const tPuhu = useTranslations("puhu");
   const common = useTranslations("common");
-  const { space } = useThemeTokens();
-  return <BottomSheet visible={open} onClose={onClose} closeLabel={common("close")}>
+  const { palette, space, touchTargets } = useThemeTokens();
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: deleteCoachConversation,
+    onSuccess: (_, id) => {
+      onDeleted(id);
+      void queryClient.invalidateQueries({ queryKey: ["coach", "conversations"] });
+    },
+  });
+  const [confirming, setConfirming] = useState<CoachConversationDto | null>(null);
+  return <BottomSheet visible={open} onClose={onClose} closeLabel={common("close")} dragHandleOnly>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, gap: space.md }}>
       <AppText variant="sectionHeading">{t("threads_title")}</AppText>
       <Button label={t("new_chat_cta")} onPress={() => { onSelect(null); onClose(); }} />
       {conversations.length === 0 ? (
         <AppText variant="caption" tone="secondary">{t("threads_empty")}</AppText>
       ) : (
-        conversations.map((conversation) => <Chip key={conversation.id} label={conversation.title}
-          selected={conversation.id === selectedId} onPress={() => { onSelect(conversation.id); onClose(); }} />)
+        conversations.map((conversation) => {
+          const deleting = remove.isPending && remove.variables === conversation.id;
+          return <View key={conversation.id} style={{ flexDirection: "row", alignItems: "center", gap: space.xs, opacity: deleting ? 0.4 : 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Chip label={conversation.title} selected={conversation.id === selectedId}
+                onPress={() => { if (deleting) return; onSelect(conversation.id); onClose(); }} />
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={tPuhu("deleteAria", { title: conversation.title })}
+              accessibilityState={{ disabled: deleting, busy: deleting }} disabled={deleting} onPress={() => setConfirming(conversation)}
+              style={{ width: touchTargets.min, height: touchTargets.min, alignItems: "center", justifyContent: "center" }}>
+              {deleting ? <ActivityIndicator color={palette.danger} /> : <TrashBinTrashIcon size={20} color={palette.danger} />}
+            </Pressable>
+          </View>;
+        })
       )}
       <CoachProfileMemoryCard />
       <Button label={common("close")} variant="secondary" onPress={onClose} />
     </ScrollView>
+    {/* Web confirm copy; "Sil" is the destructive button. */}
+    <ConfirmDialog visible={confirming !== null} destructive title={tPuhu("deleteTitle")}
+      message={tPuhu("deleteMessage", { title: confirming?.title ?? "" })}
+      confirmLabel={tPuhu("deleteYes")} cancelLabel={tPuhu("deleteNo")}
+      onCancel={() => setConfirming(null)}
+      onConfirm={() => { if (confirming) remove.mutate(confirming.id); setConfirming(null); }} />
   </BottomSheet>;
 }
 
-export function CoachComposer({ value, busy, canChat, error, remaining, keyboardOpen, onChange, onSend, children }: {
+export function CoachComposer({ inputRef, value, busy, canChat, historyBlocked, error, remaining, accessNotice, keyboardOpen, upgrade, onChange, onSend, children }: {
+  inputRef: Ref<ComponentRef<typeof TextInput>>;
   value: string;
   busy: boolean;
   canChat: boolean;
+  historyBlocked: boolean;
   error: string | null;
   remaining?: number;
+  accessNotice?: CoachComposerAccessNotice;
   keyboardOpen: boolean;
+  /** Set while chat needs Premium and the store sells it (the web gate's upgrade button). */
+  upgrade?: { label: string; onPress: () => void };
   onChange: (text: string) => void;
   onSend: () => void;
   children?: ReactNode;
@@ -91,17 +130,19 @@ export function CoachComposer({ value, busy, canChat, error, remaining, keyboard
   const { locale } = useLocale();
   const { palette, radii, space, touchTargets, typeScale } = useThemeTokens();
   const [linkError, setLinkError] = useState(false);
-  const disabled = busy || !canChat || !value.trim();
+  const editable = !busy && canChat && !historyBlocked;
+  const disabled = !editable || !value.trim();
   return <View style={{ gap: space.xs, paddingHorizontal: space.lg, paddingBottom: space.sm }}>
     {!keyboardOpen ? children : null}
     {remaining !== undefined ? <AppText variant="micro" tone="muted" style={{ textAlign: "center" }}>{t("remaining_messages", { count: remaining })}</AppText> : null}
-    {!canChat ? <AppText variant="caption" tone="secondary" style={{ textAlign: "center" }}>{t("access_unavailable")}</AppText> : null}
+    {accessNotice ? <AppText variant="caption" tone="secondary" accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{t(accessNotice)}</AppText> : null}
+    {!canChat && upgrade ? <Button label={upgrade.label} onPress={upgrade.onPress} /> : null}
     {error ? <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{error}</AppText> : null}
     <View style={[cardShadow, { backgroundColor: palette.surface, borderRadius: radii.card, padding: space.sm, gap: space.xs }]}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
         <Image source={art.puhuDefault} contentFit="contain" style={{ width: 28, height: 28, marginTop: space.sm }} />
-        <TextInput accessibilityLabel={t("input_label")} value={value} onChangeText={onChange} multiline
-          placeholder={t("input_placeholder")} placeholderTextColor={palette.secondary} editable={!busy && canChat}
+        <TextInput ref={inputRef} accessibilityLabel={t("input_label")} value={value} onChangeText={onChange} multiline
+          placeholder={t("input_placeholder")} placeholderTextColor={palette.secondary} editable={editable}
           style={{ flex: 1, minHeight: touchTargets.min, maxHeight: 222, paddingVertical: space.sm, paddingHorizontal: 0, color: palette.main, fontSize: typeScale.body.fontSize, fontFamily: fontFamilyFor(typeScale.body.fontWeight) }} />
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={busy ? t("sending_cta") : t("send_cta")}

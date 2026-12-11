@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, desc, eq, gt, gte, isNotNull, isNull, lt, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import {
   Currency,
   LedgerStatus,
@@ -10,7 +10,7 @@ import { DRIZZLE } from "../../../database/database.constants";
 import type { Database, DatabaseTx } from "../../../database/drizzle";
 import { withServiceContext, withUserContext } from "../../../database/rls";
 import { coinGrantReservations, economyRewardReceipts, ledgerEntries, users } from "../../../database/schema";
-import { CORRECTION_REASONS, EconomyLedger } from "../domain/economy.constants";
+import { CAP_EXEMPT_COIN_SOURCES, CORRECTION_REASONS, EconomyLedger } from "../domain/economy.constants";
 
 export type LedgerRow = typeof ledgerEntries.$inferSelect;
 export type NewLedgerEntry = typeof ledgerEntries.$inferInsert;
@@ -131,6 +131,11 @@ export class LedgerRepository {
             gte(ledgerEntries.createdAt, since),
             isNull(ledgerEntries.createdBy),
             notInArray(ledgerEntries.reason, [...CORRECTION_REASONS]),
+            // ref_type is nullable: a bare notInArray would drop every null row.
+            or(
+              isNull(ledgerEntries.refType),
+              notInArray(ledgerEntries.refType, [...CAP_EXEMPT_COIN_SOURCES]),
+            ),
           ),
         );
       return rows[0]?.total ?? 0;
@@ -152,6 +157,7 @@ export class LedgerRepository {
           and(
             eq(coinGrantReservations.userId, userId),
             eq(coinGrantReservations.status, "ACTIVE"),
+            notInArray(coinGrantReservations.source, [...CAP_EXEMPT_COIN_SOURCES]),
             gt(coinGrantReservations.expiresAt, now),
             gte(coinGrantReservations.createdAt, since),
           ),

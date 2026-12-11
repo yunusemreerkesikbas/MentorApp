@@ -32,10 +32,15 @@ function configure(refreshAccessToken?: () => Promise<boolean>) {
 describe("http on an expired access token", () => {
   it("refreshes once and retries with the new token", async () => {
     let refreshes = 0;
-    configure(async () => {
-      refreshes += 1;
-      token = "new";
-      return true;
+    configureApiClient({
+      baseUrl: "",
+      getAccessToken: () => token,
+      getSessionVersion: () => 0,
+      refreshAccessToken: async () => {
+        refreshes += 1;
+        token = "new";
+        return true;
+      },
     });
     replies = [expired(), json(200, { ok: true })];
     assert.deepEqual(await http("/v1/x"), { ok: true });
@@ -69,6 +74,43 @@ describe("http on an expired access token", () => {
     assert.equal(sent.length, 1);
   });
 
+  it("never retries an expired request with credentials from a different account", async () => {
+    let version = 0;
+    configureApiClient({
+      baseUrl: "",
+      getAccessToken: () => token,
+      getSessionVersion: () => version,
+      refreshAccessToken: async () => assert.fail("must not refresh the new account"),
+    });
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      sent.push(new Headers(init.headers).get("authorization"));
+      token = "other-account";
+      version += 1;
+      return expired();
+    }) as typeof fetch;
+
+    await assert.rejects(http("/v1/example", { method: "POST" }), ApiClientError);
+    assert.deepEqual(sent, ["Bearer old"]);
+  });
+
+  it("never retries if the account changes while waiting on refresh", async () => {
+    let version = 0;
+    configureApiClient({
+      baseUrl: "",
+      getAccessToken: () => token,
+      getSessionVersion: () => version,
+      refreshAccessToken: async () => {
+        version += 1;
+        token = "other-account";
+        return true;
+      },
+    });
+    replies = [expired()];
+
+    await assert.rejects(http("/v1/example", { method: "POST" }), ApiClientError);
+    assert.deepEqual(sent, ["Bearer old"]);
+  });
+
   it("leaves other 401s and clients without a refresh hook alone", async () => {
     let refreshes = 0;
     configure(async () => {
@@ -82,5 +124,50 @@ describe("http on an expired access token", () => {
     await assert.rejects(http("/v1/x"));
     assert.equal(refreshes, 0);
     assert.equal(sent.length, 2);
+  });
+
+  it("checks a revoked mobile session without replaying the failed operation", async () => {
+    let refreshes = 0;
+    configureApiClient({
+      baseUrl: "", clientPlatform: "mobile", getAccessToken: () => token,
+      refreshAccessToken: async () => { refreshes += 1; token = null; return false; },
+    });
+    replies = [json(401, { code: "UNAUTHORIZED", message: "no" })];
+    await assert.rejects(http("/v1/notifications/read-all", { method: "PATCH" }));
+    assert.equal(refreshes, 1);
+    assert.deepEqual(sent, ["Bearer old"]);
+  });
+
+  it("does not attempt another refresh when mobile auth itself rejects a session", async () => {
+    let refreshes = 0;
+    configureApiClient({
+      baseUrl: "", clientPlatform: "mobile", getAccessToken: () => token,
+      refreshAccessToken: async () => { refreshes += 1; return false; },
+    });
+    replies = [json(401, { code: "UNAUTHORIZED", message: "no" })];
+    await assert.rejects(http("/v1/auth/refresh", { method: "POST" }));
+    assert.equal(refreshes, 0);
+  });
+});
+
+describe("mobile App Check", () => {
+  it("requests a fresh proof for each protected POST, including a retry", async () => {
+    let count = 0;
+    const proofs: (string | null)[] = [];
+    globalThis.fetch = async (_url, init) => {
+      proofs.push(new Headers(init?.headers).get("x-firebase-appcheck"));
+      return proofs.length === 1 ? expired() : json(200, {});
+    };
+    configureApiClient({
+      baseUrl: "", clientPlatform: "mobile", getAccessToken: () => token,
+      refreshAccessToken: async () => true, getAppCheckToken: async () => String(++count),
+    });
+    await http("/v1/users/me/phone/verifications", { method: "POST" });
+    for (const route of ["login", "signup", "forgot-password", "waitlist"]) {
+      await http("/v1/auth/" + route, { method: "POST" });
+    }
+    await http("/v1/auth/login");
+    await http("/v1/auth/refresh", { method: "POST" });
+    assert.deepEqual(proofs, ["1", "2", "3", "4", "5", "6", null, null]);
   });
 });

@@ -50,6 +50,13 @@ import {
 
 ## Geliştirmeler (timeline)
 
+### 2026-12-07 — Mobile theme lamp and sheet dismissal
+
+- **What changed.** The lamp and Puhu toggle the same light/dark preference. Each tap restarts the cord pull. Form and waitlist sheets use the shared drag handle in place of the close icon.
+- **Usage.** Tap Puhu or the lamp to change the theme. Drag a sheet's handle down to dismiss it or release a short drag to return it to its open position.
+- **Gotchas.** Keep the lamp scene beside the header so the overhanging mascot can receive touches. Reduced Motion skips the cord pull. Sheets with `closeDisabled` block dismissal while a submission is pending.
+- **Related files.** `app-header.tsx`, `theme-lamp.tsx`, `draggable-sheet.tsx`, `panel/primitives.tsx`, `waitlist-sheet.tsx`.
+
 ### 2026-10-01 — "Işık Yandı": a seekable scene engine for the achievement celebration
 
 - **What:** The achievement celebration is a time-driven scene, not a framer-motion tree. The

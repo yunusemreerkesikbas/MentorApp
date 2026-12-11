@@ -43,7 +43,6 @@ import {
   AiUsageFeature,
   buildConversationTitle,
   estimateCostMicros,
-  RAG_MAX_DISTANCE,
   RAG_TOP_K,
 } from "../domain/ai.constants";
 import {
@@ -259,7 +258,6 @@ export class ChatService {
           title: string;
           slug: string;
           sourceUrl: string;
-          snippet: string;
         }[] = [];
         if (contextArticleSlug) {
           const exact = await this.content.getInfoArticleSource(
@@ -269,12 +267,10 @@ export class ChatService {
           if (exact) retrieved = [exact];
         }
         if (retrieved.length === 0) {
-          const vector = await this.llm.embed(`${ctx.examType} ${intent}`);
-          retrieved = await this.content.searchSimilarArticles(
+          retrieved = await this.content.findOfficialArticleSources(
             ctx.examType,
-            vector,
+            intent,
             RAG_TOP_K,
-            RAG_MAX_DISTANCE,
           );
         }
         sources.push(

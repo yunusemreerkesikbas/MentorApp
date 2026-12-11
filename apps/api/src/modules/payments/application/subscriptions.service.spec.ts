@@ -871,6 +871,14 @@ describe("trial activation and cancellation", () => {
     expect(repo.update).toHaveBeenCalledWith("sub-trial", expect.objectContaining({ status: "CANCELED", cancelAtPeriodEnd: true }), tx);
   });
 
+  it.each(["APP_STORE", "PLAY_STORE"])("leaves %s cancellation to the store", async (store) => {
+    const { service, sub, provider, repo } = setup();
+    Object.assign(sub, { status: "ACTIVE", provider: store, providerRef: `revenuecat:${USER.id}` });
+    await expect(service.cancel(USER.id)).rejects.toMatchObject({ code: "PAYMENT_STORE_MANAGED" });
+    expect(provider.cancel).not.toHaveBeenCalled();
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
   it("does not resurrect access ended by a cancellation webhook while provider.cancel was in flight", async () => {
     const { service, sub, repo, provider } = setup();
     provider.cancel.mockImplementation(async () => { sub.status = "EXPIRED"; });

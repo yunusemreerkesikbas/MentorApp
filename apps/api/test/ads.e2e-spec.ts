@@ -30,6 +30,8 @@ const AD_CONFIG_OVERRIDES = {
   "ads.placement.vision_overview.ad_unit_path": "/123/vision",
   "ads.rewarded.web.rollout_percent": 100,
   "ads.rewarded.web.cooldown_seconds": 0,
+  // These flows exercise the web grant, not the study gate (its default is on).
+  "ads.rewarded.require_active_day": false,
 } as const;
 
 interface StoredConfigOverride {

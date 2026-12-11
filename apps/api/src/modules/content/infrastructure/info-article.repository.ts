@@ -27,6 +27,17 @@ export class InfoArticleRepository {
     return rows[0];
   }
 
+  async findOfficialSources(db: DatabaseTx, family: string, intent: "APPLICATION" | "RESULT_PLACEMENT" | "PROCESS" | "EXAM_DATE", limit: number) {
+    const predicate = intent === "RESULT_PLACEMENT"
+      ? sql`${infoArticles.slug} ~ '(^|-)(sonuc[a-z]*|yerlestirme[a-z]*|tercih[a-z]*)(-|$)'`
+      : eq(infoArticles.category, intent === "APPLICATION" ? "APPLICATION" : "EXAM_PROCESS");
+    return db.select({ slug: infoArticles.slug, title: infoArticles.title, sourceUrl: infoArticles.sourceUrl })
+      .from(infoArticles)
+      .where(and(eq(infoArticles.family, family), isNotNull(infoArticles.publishedAt), isNotNull(infoArticles.verifiedAt), predicate))
+      .orderBy(desc(infoArticles.verifiedAt), infoArticles.slug)
+      .limit(limit);
+  }
+
   async listPublishedByFamily(
     db: Database | DatabaseTx,
     family: string,

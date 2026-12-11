@@ -1,5 +1,6 @@
 {
   "inApp": {
+    "mobileInbox": { "register": "companion", "title": "PuhuKoç", "body": "Bildirimlerini uygulamada görebilirsin." },
     "streakBroken": {
       "register": "companion",
       "title": "Yarın yine seninle",

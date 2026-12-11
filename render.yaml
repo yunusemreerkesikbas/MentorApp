@@ -51,14 +51,26 @@ services:
         sync: false
       - key: GOOGLE_OAUTH_REDIRECT_URI
         sync: false
+      # Sign in with Apple (iOS). Client ids = bundle ids; the .p8 key trio exchanges codes and
+      # revokes the grant on account deletion (App Store 5.1.1(v)). Production refuses ids without the trio.
+      - key: APPLE_SIGN_IN_CLIENT_IDS
+        sync: false
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: APPLE_SIGN_IN_KEY_ID
+        sync: false
+      - key: APPLE_SIGN_IN_PRIVATE_KEY
+        sync: false
       - key: AI_PROVIDER
         value: openai
       - key: OPENAI_API_KEY
         sync: false
+      # One provider and one key for text + vision. Changing the model needs its price in
+      # apps/api/src/config/ai-model-pricing.ts (boot fails otherwise) and a prompt eval run.
+      - key: OPENAI_MODEL
+        value: gpt-6-luna
       - key: VISION_PROVIDER
-        value: gemini
-      - key: GEMINI_API_KEY
-        sync: false
+        value: openai
       - key: STORAGE_PROVIDER
         value: r2
       - key: R2_ACCOUNT_ID
@@ -133,6 +145,8 @@ services:
       - key: NEXT_PUBLIC_GA_MEASUREMENT_ID
         sync: false
       - key: GOOGLE_ADS_PUBLISHER_ID
+        sync: false
+      - key: ADMOB_PUBLISHER_ID
         sync: false
       - key: NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
         sync: false

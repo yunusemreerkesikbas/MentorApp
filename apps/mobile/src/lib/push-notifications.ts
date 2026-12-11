@@ -48,7 +48,8 @@ export async function ensureAndroidNotificationChannel(): Promise<void> {
   await Notifications.setNotificationChannelAsync("default", {
     name: "PuhuKoç",
     importance: Notifications.AndroidImportance.HIGH,
-    sound: "default",
+    // No `sound`: the channel then plays the system sound. A value names a bundled sound file,
+    // and "default" is none (expo-notifications reports "Custom sound 'default' not found").
   }).catch(() => {});
 }
 
@@ -112,6 +113,11 @@ export async function registerDeviceForPushNotifications(options: {
   } catch {
     return { status: "error" };
   }
+}
+
+/** Account deleted: the server already dropped the token rows and the session, so only forget it here. */
+export async function forgetCachedPushToken(): Promise<void> {
+  await SecureStore.deleteItemAsync(EXPO_PUSH_TOKEN_STORAGE_KEY).catch(() => {});
 }
 
 export async function unregisterCachedPushToken(): Promise<void> {

@@ -46,7 +46,7 @@ export default function StudentProfileScreen() {
           body={profile.error instanceof ApiClientError ? profile.error.body.message : common("offline_banner")}
           actionLabel={common("retry")} onAction={() => void profile.refetch()} /> : null}
         {current ? <>
-          <SettingsIdentity user={current} />
+          <SettingsIdentity user={current} onEdit={() => setEditing(true)} />
           {signInReason ? <StateView title={t("signIn")} body={t(signInReason)} actionLabel={signingOut ? undefined : t("signIn")}
             onAction={() => {
               setSigningOut(true);

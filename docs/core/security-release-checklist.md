@@ -49,8 +49,10 @@ See [the deployment profile](deployment.md#closed-admin-core-only-free-trial).
   `dev.email.console_enabled` yok, Ayarlar'da "Test ortamı (stage/dev)" bölümü görünmüyor. Stage
   `APP_ENV=staging` ile bu anahtarı açık getirir ve stage platform logları bilerek e-posta alıcısı ile
   doğrulama/sıfırlama linki içerir; madde 4'teki token araması prod loglarına uygulanır.
-- Rewarded Coin üretimde `SERVER_VERIFICATION_UNAVAILABLE` ile kapalı. İmzalı sunucu doğrulaması
-  sağlayan bir reklam formatı seçilmeden etkinleştirme.
+- Rewarded Coin web'de üretimde `SERVER_VERIFICATION_UNAVAILABLE` ile kapalı. Üretimde yalnızca
+  mobilde açılır ve yalnızca doğrulanmış AdMob SSV callback'i (`/v1/ads/admob/ssv`, imza + izinli
+  `ADMOB_REWARDED_AD_UNIT_IDS` + oturum sahibi) ile Coin verir; web'i imzalı sunucu doğrulaması
+  olmadan etkinleştirme.
 - AI aylık bütçe rezervasyonları eşzamanlı çağrılarda tavanı koruyor; süresi dolmuş rezervasyonlar
   temizleniyor ve kullanım kaydı rezervasyonu aynı kilit/işlem altında kapatıyor. Rezervasyon tutarı
   izin verilen en pahalı model çağrısının ölçülen üst sınırından düşük değil.

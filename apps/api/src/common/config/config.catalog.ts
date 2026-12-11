@@ -376,10 +376,19 @@ export const CONFIG_CATALOG = {
   "ads.placement.community_overview.review_approved": adsFlag(false, "Operational approval after Google inventory/content, authenticated crawling, moderation, privacy and disclosure review. Not automatic policy certification."),
   "ads.placement.community_overview.ad_unit_path": adsUnit("Google unit for discovery home. Empty disables delivery; no environment fallback."),
   "ads.placement.community_question_end.ad_unit_path": adsUnit("Google unit for reviewed authenticated community questions. Empty disables delivery."),
-  "ads.rewarded.web.reward_coin": adsCount(10, 1, 500, "Coin granted for one completed web ad. Keep it at or below one active day's Coin so ads never out-earn studying."),
-  "ads.rewarded.web.daily_limit": adsCount(1, 0, 10, "Completed rewarded ads per user per day. Default 1 keeps daily ad Coin at or below one study day."),
+  "ads.rewarded.web.reward_coin": adsCount(25, 1, 500, "Coin for one rewarded ad, all platforms. Outside the global Coin cap; daily_limit is its ceiling."),
+  "ads.rewarded.web.daily_limit": adsCount(4, 0, 10, "Rewarded ads per user per Istanbul day, shared across platforms."),
+  "ads.rewarded.require_active_day": adsFlag(true, "Rewarded ads open only on a day the user completed a focus session or plan task (the daily +10 Coin rule)."),
+  "ads.rewarded.tester_user_ids": {
+    category: ConfigCategory.ADS,
+    type: ConfigValueType.STRING,
+    schema: z.string().max(2000).regex(/^(?:[0-9a-f-]{36}(?:,[0-9a-f-]{36})*)?$/),
+    default: "",
+    sensitive: true,
+    description: "Comma-separated user ids that skip rollout only. Use plain Free test accounts.",
+  },
   "ads.rewarded.web.cooldown_seconds": adsCount(0, 0, 86400, "Delay between rewarded ads."),
-  "ads.rewarded.web.session_ttl_seconds": adsCount(300, 30, 900, "Reward session lifetime."),
+  "ads.rewarded.web.session_ttl_seconds": adsCount(900, 30, 900, "Reward session lifetime."),
   "ads.rewarded.web.rollout_percent": adsCount(0, 0, 100, "Stable Free-user rollout percentage."),
   "ai.enabled": flag(
     true,
@@ -396,6 +405,17 @@ export const CONFIG_CATALOG = {
     false,
     "Gate for the forum/community module (zones, threads, moderation).",
   ),
+  "forum.discovery_question_ids": {
+    category: ConfigCategory.FORUM,
+    type: ConfigValueType.STRING,
+    schema: z.string().max(2000).refine((value) => {
+      const ids = value.trim() ? value.split(",").map((id) => id.trim()) : [];
+      return ids.length <= 50 && ids.every((id) => z.string().uuid().safeParse(id).success);
+    }, "Enter up to 50 comma-separated question UUIDs"),
+    default: "",
+    sensitive: false,
+    description: "Moderator-selected question IDs for the public directory and indexing, separated by commas.",
+  },
   "community.achievements.enabled": flag(
     false,
     "Expose permanent achievements, celebrations, and achievement notifications.",
@@ -530,6 +550,18 @@ export const CONFIG_CATALOG = {
     86400,
     "Verification email link expiration time in seconds.",
   ),
+  "notifications.stream.max_per_session": notificationCount(3, 20, "Concurrent notification streams per login session on this API instance."),
+  "notifications.stream.max_per_user": notificationCount(6, 50, "Concurrent notification streams per account on this API instance."),
+  "notifications.stream.max_per_instance": notificationCount(256, 4096, "Total concurrent notification streams on this API instance."),
+  "notifications.email.resend_daily_limit": {
+    ...notificationCount(100, 50000, "Maximum Resend attempts per UTC day across all templates and instances. Zero pauses delivery."),
+    schema: z.number().int().min(0).max(50000),
+  },
+  "notifications.email.recovery_daily_reserve": {
+    ...notificationCount(20, 50000, "Daily Resend capacity reserved for password reset. Clamped to the daily limit."),
+    schema: z.number().int().min(0).max(50000),
+  },
+  "notifications.email.optional_daily_limit": notificationCount(50, 50000, "Daily UTC send attempts for optional reminder emails, shared across instances."),
   "notifications.jobs.poll_interval_seconds": notificationCount(
     10,
     3600,
@@ -540,7 +572,7 @@ export const CONFIG_CATALOG = {
     schema: z.number().int().min(60).max(86400),
   },
   "notifications.daily_reminder.email_enabled": flag(
-    true,
+    false,
     "Send student daily-reminder emails. Disable for the pilot to preserve the transactional email quota; inbox and opted-in push remain enabled.",
   ),
   "notifications.push.max_subscriptions": notificationCount(
@@ -788,7 +820,7 @@ export const CONFIG_CATALOG = {
     "Max photo→subject categorizations a premium user may run per rolling 30-day window.",
   ),
   "ai.budget.monthly_cap_usd_cents": aiCount(
-    0,
+    1_000,
     100_000_000,
     "Monthly AI spend cap in US cents (0 = no cap; e.g. 5000 = $50). Over cap → all AI blocked until next month (§7).",
   ),
@@ -1040,6 +1072,9 @@ export const CONFIG_CATALOG = {
   "identity.auth_rate.forgot_account_limit": authCount(3, 20, "Password reset emails per account window."),
   "identity.auth_rate.forgot_send_gap_seconds": authCount(60, 3600, "Minimum gap between reset emails."),
   "identity.auth_rate.login_ip_limit": authCount(10, 1000, "Authentication login IP limit."),
+  "identity.auth_rate.mobile_signup_hourly_limit": authCount(50, 5000, "Shared hourly admission ceiling for mobile password signup attempts."),
+  "identity.auth_rate.mobile_waitlist_hourly_limit": authCount(100, 10000, "Shared hourly admission ceiling for mobile waitlist attempts."),
+  "identity.auth_rate.mobile_forgot_hourly_limit": authCount(50, 5000, "Shared hourly admission ceiling for mobile password recovery attempts."),
   "identity.auth_rate.signup_ip_limit": authCount(5, 1000, "Authentication signup IP limit."),
   "identity.auth_rate.forgot_ip_limit": authCount(5, 1000, "Authentication forgot IP limit."),
   "identity.auth_rate.reset_ip_limit": authCount(10, 1000, "Authentication reset IP limit."),

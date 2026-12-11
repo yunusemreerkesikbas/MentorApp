@@ -1,5 +1,6 @@
 import type {
   AnswerView,
+  BlockedUser,
   CommentDetail,
   CommentView,
   ForumActivityFeed,
@@ -101,6 +102,18 @@ export async function votePoll(pollId: string, optionId: string): Promise<ForumP
 
 export async function getForumHub(): Promise<ForumHubView> {
   return (await http<ForumHubView>("/v1/forum/hub")) as ForumHubView;
+}
+
+export async function blockForumUser(userId: string): Promise<void> {
+  await http(`/v1/forum/blocks/${encodeURIComponent(userId)}`, { method: "PUT" });
+}
+
+export async function unblockForumUser(userId: string): Promise<void> {
+  await http(`/v1/forum/blocks/${encodeURIComponent(userId)}`, { method: "DELETE" });
+}
+
+export async function listBlockedForumUsers(): Promise<BlockedUser[]> {
+  return (await http<BlockedUser[]>("/v1/forum/blocks")) as BlockedUser[];
 }
 
 export async function getForumTrends(

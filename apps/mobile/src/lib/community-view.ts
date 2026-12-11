@@ -1,13 +1,22 @@
+import { FORUM_IMAGE_MAX_BYTES, FORUM_IMAGE_MIMES, FORUM_MAX_ATTACHMENTS } from "@mentor/types";
 import type {
+  Attachment,
+  ForumCapabilities,
   ForumFeedItem,
   ForumPollView,
   ForumTagView,
   LeaderboardWindow,
+  ReportView,
   ThreadStatus,
   ThreadView,
   ZoneType,
   ZoneView,
 } from "@mentor/types";
+
+export function forumReportRestorePath({ targetType, targetId }: Pick<ReportView, "targetType" | "targetId">): string {
+  const segment = targetType === "THREAD" ? "threads" : "answers";
+  return `/v1/forum/${segment}/${encodeURIComponent(targetId)}/restore`;
+}
 
 const IST_OFFSET_MS = 3 * 60 * 60 * 1000;
 
@@ -77,6 +86,7 @@ export interface CommunityPostModel {
   };
   title: string | null;
   body: string;
+  attachments: Attachment[];
   poll: ForumPollView | null;
   status: ThreadStatus;
   acceptedPostId: string | null;
@@ -90,6 +100,7 @@ export interface CommunityPostModel {
   commentCount: number;
   myBookmarked: boolean;
   canDelete: boolean;
+  capabilities?: ForumCapabilities;
   createdAt: string;
 }
 
@@ -100,6 +111,7 @@ export function feedItemToPostModel(item: ForumFeedItem): CommunityPostModel {
     author: item.author,
     title: item.title,
     body: item.body,
+    attachments: item.attachments ?? [],
     poll: item.poll,
     status: item.status,
     acceptedPostId: item.acceptedPostId,
@@ -113,6 +125,7 @@ export function feedItemToPostModel(item: ForumFeedItem): CommunityPostModel {
     commentCount: item.commentCount,
     myBookmarked: item.myBookmarked,
     canDelete: item.capabilities.canDelete,
+    capabilities: item.capabilities,
     createdAt: item.createdAt,
   };
 }
@@ -132,6 +145,7 @@ export function threadViewToPostModel(
     },
     title: thread.title,
     body: thread.body,
+    attachments: thread.attachments ?? [],
     poll: thread.poll,
     status: thread.status,
     acceptedPostId: thread.acceptedPostId,
@@ -145,6 +159,23 @@ export function threadViewToPostModel(
     commentCount: thread.commentCount,
     myBookmarked: thread.myBookmarked,
     canDelete: Boolean(thread.capabilities?.canDelete),
+    capabilities: thread.capabilities,
     createdAt: thread.createdAt,
   };
+}
+
+export type AttachError = "too_many" | "unsupported" | "too_large";
+
+/** Why a picked photo cannot join `count` already picked ones, or null. Images only on mobile (owner, 2026-11-26). */
+export function checkForumPhoto(mimeType: string, sizeBytes: number, count: number): AttachError | null {
+  if (count >= FORUM_MAX_ATTACHMENTS) return "too_many";
+  if (!(FORUM_IMAGE_MIMES as readonly string[]).includes(mimeType)) return "unsupported";
+  if (sizeBytes > FORUM_IMAGE_MAX_BYTES) return "too_large";
+  return null;
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

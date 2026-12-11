@@ -254,7 +254,8 @@ function FocusedComment({
             · {relativeTime(comment.createdAt, locale)}
           </span>
           <span className="ml-auto flex-shrink-0">
-            <ThreadMenu targetId={comment.id} targetType={ModerationTargetType.POST} />
+            <ThreadMenu targetId={comment.id} targetType={ModerationTargetType.POST}
+              authorId={comment.authorId} authorName={comment.authorName} />
           </span>
         </div>
         <p className="mt-1.5 whitespace-pre-wrap break-words text-base font-semibold text-[var(--color-body)]">

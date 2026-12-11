@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { HttpStatus, Injectable } from "@nestjs/common";
+import { HttpStatus, Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import type { Request } from "express";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import type { PhoneStatusDto, PhoneVerificationDto } from "@mentor/types";
 import type { PhoneVerificationRequestInput } from "@mentor/validation";
@@ -14,13 +15,15 @@ import { IdentityEventTopic } from "../domain/identity.events";
 import { generatePhoneCode, hashPhoneCode, maskPhone, phoneAccountKey, phoneFingerprint } from "../domain/phone";
 import { NetgsmSmsAdapter } from "../infrastructure/netgsm-sms.adapter";
 import { PhoneVerificationRepository, type PhonePolicy } from "../infrastructure/phone-verification.repository";
+import { MobileClientShieldService, verifyHumanChallenge } from "./mobile-client-shield.service";
 import { TurnstileService } from "./turnstile.service";
 
 @Injectable()
 export class PhoneVerificationService {
   constructor(private readonly repo: PhoneVerificationRepository, private readonly sms: NetgsmSmsAdapter,
     private readonly env: ConfigService<Env, true>, private readonly config: ConfigRegistryService,
-    private readonly turnstile: TurnstileService, private readonly events: EventEmitter2) {}
+    private readonly turnstile: TurnstileService, private readonly events: EventEmitter2,
+    @Optional() private readonly mobileShield?: MobileClientShieldService) {}
 
   async getStatus(user: RequestUser): Promise<PhoneStatusDto> {
     const [state, available, reauthSeconds] = await Promise.all([
@@ -33,9 +36,9 @@ export class PhoneVerificationService {
       reauthenticationRequired: verified && state.sessionCreatedAt.getTime() < Date.now() - Number(reauthSeconds) * 1000 };
   }
 
-  async requestVerification(user: RequestUser, input: PhoneVerificationRequestInput): Promise<PhoneVerificationDto> {
+  async requestVerification(user: RequestUser, input: PhoneVerificationRequestInput, req?: Request): Promise<PhoneVerificationDto> {
     if (!await this.available()) throw new DomainError(ErrorCode.AUTH_PHONE_DISABLED, HttpStatus.SERVICE_UNAVAILABLE);
-    await this.turnstile.assertValid(input.turnstileToken, "phone-verification");
+    await verifyHumanChallenge(this.turnstile, this.mobileShield, input.turnstileToken, "phone-verification", "other", req);
     const [state, policy] = await Promise.all([this.repo.getState(user.id, user.sessionId), this.policy()]);
     if (!state) throw new DomainError(ErrorCode.UNAUTHORIZED, HttpStatus.UNAUTHORIZED);
     if (state.phoneVerifiedAt && state.phoneNumber === input.phoneNumber) {

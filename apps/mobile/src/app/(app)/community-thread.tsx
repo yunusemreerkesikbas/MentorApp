@@ -6,22 +6,24 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiClientError } from "@mentor/api-client";
 import type { ForumCoachIntent, ZoneView } from "@mentor/types";
+import type { AttachmentInput } from "@mentor/validation";
 import { AltArrowLeftIcon } from "@solar-icons/react-native/linear/alt-arrow-left";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AdBanner } from "../../components/ads/ad-banner.js";
 import { CommunityReplyCard } from "../../components/community/community-reply-card.js";
+import { CommunityTextLink } from "../../components/community/community-surface.js";
+import { ReplyBar } from "../../components/community/reply-bar.js";
 import { FeedPostCard } from "../../components/community/feed-post-card.js";
 import { PanelCard } from "../../components/panel/primitives.js";
 import { AppText, Button, ScreenLoadingSkeleton, StateView } from "../../components/ui/index.js";
 import { art } from "../../lib/art.js";
 import { threadViewToPostModel } from "../../lib/community-view.js";
-import { fontFamilyFor } from "../../lib/fonts.js";
 import {
   getQuestion,
   getThreadDetail,
@@ -29,11 +31,9 @@ import {
   postQuestionAnswer,
   postThreadComment,
 } from "../../lib/forum-api.js";
-import { haptics } from "../../lib/haptics.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
-import { useToast } from "../../providers/toast-provider.js";
 
 function bridgeLabelKey(intent: ForumCoachIntent) {
   if (intent === "PLAN") return "coach_bridge_PLAN" as const;
@@ -48,14 +48,14 @@ export default function CommunityThreadScreen() {
   const queryClient = useQueryClient();
   const { id, kind } = useLocalSearchParams<{ id?: string; kind?: string }>();
   const { user } = useAuth();
-  const { palette, radii, space, typeScale } = useThemeTokens();
+  const { palette, space } = useThemeTokens();
   const t = useTranslations("community");
-  const toast = useToast();
 
   const threadId = typeof id === "string" ? id.trim() : "";
+  // The thread the student started writing on; another thread (same screen, new params) advertises again.
+  const [composingId, setComposingId] = useState<string | null>(null);
+  const composing = composingId === threadId;
   const isQuestion = kind === "question";
-  const [replyText, setReplyText] = useState("");
-  const [sending, setSending] = useState(false);
 
   const zonesQuery = useQuery({
     queryKey: ["forum", "zones"],
@@ -97,21 +97,10 @@ export default function CommunityThreadScreen() {
     [thread, zoneRef],
   );
 
-  async function handleReply() {
-    const trimmed = replyText.trim();
-    if (!trimmed || !threadId || sending) return;
-    setSending(true);
-    try {
-      if (isQuestion) await postQuestionAnswer({ threadId, body: trimmed });
-      else await postThreadComment({ threadId, body: trimmed });
-      haptics.success();
-      setReplyText("");
-      await queryClient.invalidateQueries({ queryKey: ["forum"] });
-    } catch (err) {
-      toast.show(err instanceof ApiClientError ? err.message : t("composer_error"));
-    } finally {
-      setSending(false);
-    }
+  async function handleReply(body: string, attachments: AttachmentInput[]) {
+    if (isQuestion) await postQuestionAnswer({ threadId, body, attachments });
+    else await postThreadComment({ threadId, body, attachments });
+    await queryClient.invalidateQueries({ queryKey: ["forum"] });
   }
 
   const canAcceptBase = Boolean(
@@ -146,7 +135,7 @@ export default function CommunityThreadScreen() {
             <AltArrowLeftIcon size={22} color={palette.main} strokeWidth={1.75} />
           </Pressable>
           <AppText accessibilityRole="header" style={styles.navTitle} numberOfLines={1}>
-            {thread?.title ?? t(isQuestion ? "type_qa" : "type_chat")}
+            {t(isQuestion ? "type_qa" : "post_detail_title")}
           </AppText>
           <View style={styles.spacer} />
         </View>
@@ -154,7 +143,7 @@ export default function CommunityThreadScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={{ padding: space.md, paddingBottom: 24, gap: 14 }}
+        contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.lg, gap: space.lg }}
         keyboardShouldPersistTaps="handled"
       >
         {!threadId ? (
@@ -175,9 +164,13 @@ export default function CommunityThreadScreen() {
           />
         ) : (
           <>
+            <View style={[styles.crumbs, { gap: space.xs }]}>
+              <CommunityTextLink label={t("title")} onPress={() => router.replace("/(app)/(tabs)/community")} />
+              <AppText variant="caption">{t(isQuestion ? "type_qa" : "post_detail_title")}</AppText>
+            </View>
             <FeedPostCard
               post={postModel}
-              excerptLines={undefined}
+              excerptLines={0}
               onOpenThread={() => undefined}
               onOpenMember={(username) =>
                 router.push({ pathname: "/(app)/community-member", params: { username } })
@@ -222,9 +215,11 @@ export default function CommunityThreadScreen() {
               </PanelCard>
             ) : null}
 
-            <AppText variant="cardTitle">
+            <AppText variant="cardTitle" accessibilityRole="header">
               {isQuestion ? t("answers_title") : t("comments_title")}
             </AppText>
+            <ReplyBar placeholder={isQuestion ? t("answer_placeholder") : t("comment_placeholder")}
+              submitLabel={t("post_comment_cta")} onSubmit={handleReply} onEditingStart={() => setComposingId(threadId)} />
 
             {isQuestion ? (
               answers.length === 0 ? (
@@ -253,56 +248,36 @@ export default function CommunityThreadScreen() {
                   key={comment.id}
                   reply={{ kind: "comment", item: comment }}
                   threadId={threadId}
+                  onOpenReplies={() => router.push({ pathname: "/(app)/community-comment", params: { id: comment.id } })}
                   onOpenMember={(username) =>
                     router.push({ pathname: "/(app)/community-member", params: { username } })
                   }
                 />
               ))
             )}
+
+            {/* One banner at the end; once the student starts writing it stays gone for the visit. */}
+            <AdBanner
+              hidden={composing}
+              slot={isQuestion ? "question_end" : "announcement_end"}
+              context={
+                isQuestion
+                  ? {
+                      placement: "community.question.end",
+                      questionId: threadId,
+                      contentRevision: questionQuery.data?.pageContext?.adContentRevision ?? undefined,
+                    }
+                  : {
+                      placement: "community.announcement.end",
+                      threadId,
+                      contentRevision: threadQuery.data?.adContext?.contentRevision,
+                    }
+              }
+            />
           </>
         )}
       </ScrollView>
 
-      {postModel ? (
-        <View
-          style={[
-            styles.replyBar,
-            {
-              backgroundColor: palette.surface,
-              borderTopColor: palette.playLine,
-              paddingBottom: Math.max(10, insets.bottom),
-            },
-          ]}
-        >
-          <TextInput
-            accessibilityLabel={isQuestion ? t("answer_placeholder") : t("comment_placeholder")}
-            placeholder={isQuestion ? t("answer_placeholder") : t("comment_placeholder")}
-            placeholderTextColor={palette.muted}
-            value={replyText}
-            onChangeText={setReplyText}
-            multiline
-            maxLength={4000}
-            style={[
-              styles.replyInput,
-              {
-                backgroundColor: palette.surfaceAlt,
-                borderColor: palette.border,
-                borderRadius: radii.inner,
-                color: palette.main,
-                fontSize: typeScale.body.fontSize,
-                fontFamily: fontFamilyFor(typeScale.body.fontWeight),
-              },
-            ]}
-          />
-          <Button
-            label={t("post_comment_cta")}
-            onPress={() => void handleReply()}
-            loading={sending}
-            disabled={!replyText.trim()}
-            variant="primary"
-          />
-        </View>
-      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -315,23 +290,8 @@ const styles = StyleSheet.create({
   navTitle: { flex: 1, fontSize: 17, fontWeight: "800", textAlign: "center" },
   spacer: { width: 44 },
   scroll: { flex: 1 },
+  crumbs: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
   bridgeCard: { gap: 10 },
   bridgeTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   bridgeMascot: { width: 40, height: 40 },
-  replyBar: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 8,
-  },
-  replyInput: {
-    flex: 1,
-    minHeight: 44,
-    maxHeight: 110,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
 });

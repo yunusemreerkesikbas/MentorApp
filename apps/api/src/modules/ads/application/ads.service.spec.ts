@@ -19,6 +19,7 @@ const CONFIG: Record<string, number | boolean | string> = {
   "ads.rewarded.web.cooldown_seconds": 0,
   "ads.rewarded.web.session_ttl_seconds": 300,
   "ads.rewarded.web.rollout_percent": 100,
+  "ads.rewarded.tester_user_ids": "",
 };
 
 function setup(
@@ -32,6 +33,9 @@ function setup(
     appUrl?: string;
     adsDisabled?: boolean;
     articleUnit?: string;
+    admobIds?: string;
+    config?: Record<string, number | boolean | string>;
+    studied?: boolean;
   } = {},
 ) {
   const sessions: AdRewardSessionRow[] = [];
@@ -57,7 +61,7 @@ function setup(
         )
         .slice(0, limit),
     create: async (entry: NewAdRewardSession) => {
-      const row: AdRewardSessionRow = { ...entry, platform: "WEB", provider: "GOOGLE_AD_MANAGER", proofType: "CLIENT_EVENT", status: "CREATED", rewardedAt: null, rejectionCode: null, providerTransactionId: null, createdAt: new Date(), updatedAt: new Date() };
+      const row: AdRewardSessionRow = { platform: "WEB", provider: "GOOGLE_AD_MANAGER", proofType: "CLIENT_EVENT", ...entry, status: "CREATED", rewardedAt: null, rejectionCode: null, providerTransactionId: null, createdAt: new Date(), updatedAt: new Date() };
       sessions.push(row);
       return row;
     },
@@ -76,14 +80,19 @@ function setup(
     releaseCoinGrantInServiceTx: vi.fn(),
     getAdminBalance: async () => ({ coinConfirmed: 5, coinPending: 0, xp: 0 }),
   };
+  const getToday = vi.fn(async () => ({
+    date: "2026-12-03",
+    weeklyActiveDates: options.studied ? ["2026-12-03"] : [],
+  }));
   const service = new AdsService(
     repo as never,
-    { get: async (key: string) => options.adsDisabled && key.endsWith("enabled") ? false : CONFIG[key] } as never,
+    { get: async (key: string) => options.adsDisabled && key.endsWith("enabled") ? false : (options.config ?? {})[key] ?? CONFIG[key] } as never,
     {
       get: (key: string) => {
         if (key === "NODE_ENV") return options.nodeEnv ?? "development";
         if (key === "APP_ENV") return options.appEnv;
         if (key === "APP_URL") return options.appUrl ?? "http://localhost:3000";
+        if (key === "ADMOB_REWARDED_AD_UNIT_IDS") return options.admobIds;
         if (key === "ADS_LOCAL_TEST_ENABLED") return options.localTest ? "true" : "false";
         return key.includes("KNOWLEDGE") ? options.articleUnit ?? "/network/article" : "/network/reward";
       },
@@ -94,9 +103,10 @@ function setup(
     {
       getInfoArticleBySlug: async () => ({ family: options.articleFamily ?? ExamType.LGS }),
     } as never,
-    {} as never, {} as never, {} as never
+    {} as never, {} as never, {} as never,
+    { getToday } as never,
   );
-  return { service, sessions, economy, rewardedCountSince };
+  return { service, sessions, economy, rewardedCountSince, getToday };
 }
 
 describe("AdsService", () => {
@@ -365,5 +375,80 @@ describe("AdsService", () => {
     expect(result).toEqual({ expired: 1 });
     expect(sessions[0]?.status).toBe("EXPIRED");
     expect(economy.releaseCoinGrantInServiceTx).toHaveBeenCalledTimes(1);
+  });
+
+  describe("mobile, study gate, testers, coach", () => {
+    const OFFER = AdPlacementId.DASHBOARD_REWARDED_COIN;
+    const user = { id: "user-1", roles: [], orgId: null };
+
+    it("mobile display needs no GAM unit and reports ADMOB with a null unit path", async () => {
+      const { service } = setup(false, { nodeEnv: "production", articleUnit: "" });
+      expect(await service.getPlacement(AdPlacementId.KNOWLEDGE_ARTICLE_END, "user-1", [], "lgs-guide", "TR", undefined, undefined, undefined, undefined, "MOBILE"))
+        .toMatchObject({ enabled: true, reason: "ELIGIBLE", provider: "ADMOB", adUnitPath: null });
+    });
+
+    it("mobile rewarded in production is SSV with AdMob ids and PROVIDER_NOT_CONFIGURED without them", async () => {
+      const withIds = await setup(false, { nodeEnv: "production", admobIds: "ca-app-pub-1/2,ca-app-pub-1/3" })
+        .service.getRewardOffer(OFFER, "user-1", [], "TR", "MOBILE");
+      expect(withIds).toMatchObject({ eligible: true, provider: "ADMOB", adUnitPath: null, verification: "SSV" });
+      const without = await setup(false, { nodeEnv: "production" }).service.getRewardOffer(OFFER, "user-1", [], "TR", "MOBILE");
+      expect(without).toMatchObject({ eligible: false, reason: "PROVIDER_NOT_CONFIGURED", verification: "CLIENT_EVENT" });
+    });
+
+    it("mobile rewarded outside production without ids is CLIENT_EVENT and eligible", async () => {
+      expect(await setup().service.getRewardOffer(OFFER, "user-1", [], "TR", "MOBILE"))
+        .toMatchObject({ eligible: true, provider: "ADMOB", verification: "CLIENT_EVENT" });
+    });
+
+    it("web rewarded in production stays SERVER_VERIFICATION_UNAVAILABLE", async () => {
+      expect(await setup(false, { nodeEnv: "production", admobIds: "ca-app-pub-1/2" }).service.getRewardOffer(OFFER, "user-1", [], "TR"))
+        .toMatchObject({ eligible: false, reason: "SERVER_VERIFICATION_UNAVAILABLE", verification: "CLIENT_EVENT" });
+    });
+
+    it("offer is STUDY_REQUIRED until today is an active day, ELIGIBLE after; flag off skips the signal call", async () => {
+      const config = { "ads.rewarded.require_active_day": true };
+      const notYet = setup(false, { config });
+      expect(await notYet.service.getRewardOffer(OFFER, "user-1", [], "TR")).toMatchObject({ eligible: false, reason: "STUDY_REQUIRED" });
+      const studied = setup(false, { config, studied: true });
+      expect(await studied.service.getRewardOffer(OFFER, "user-1", [], "TR")).toMatchObject({ eligible: true, reason: "ELIGIBLE" });
+      const off = setup(false, { config: { "ads.rewarded.require_active_day": false } });
+      expect(await off.service.getRewardOffer(OFFER, "user-1", [], "TR")).toMatchObject({ eligible: true });
+      expect(off.getToday).not.toHaveBeenCalled();
+    });
+
+    it("daily limit wins over the study gate", async () => {
+      const { service, sessions, getToday } = setup(false, { config: { "ads.rewarded.require_active_day": true, "ads.rewarded.web.daily_limit": 1 } });
+      sessions.push({ id: "r", userId: "user-1", placementId: OFFER, status: "REWARDED", rewardCoin: 5, expiresAt: new Date(), createdAt: new Date(), updatedAt: new Date(), rewardedAt: new Date() } as AdRewardSessionRow);
+      expect(await service.getRewardOffer(OFFER, "user-1", [], "TR")).toMatchObject({ reason: "DAILY_LIMIT_REACHED" });
+      expect(getToday).not.toHaveBeenCalled();
+    });
+
+    it("coach role gets PREMIUM_AD_FREE for display and rewarded", async () => {
+      const { service } = setup();
+      expect(await service.getPlacement(AdPlacementId.KNOWLEDGE_ARTICLE_END, "user-1", ["COACH"], "lgs-guide", "TR"))
+        .toMatchObject({ enabled: false, reason: "PREMIUM_AD_FREE" });
+      expect(await service.getRewardOffer(OFFER, "user-1", ["COACH"], "TR"))
+        .toMatchObject({ eligible: false, reason: "PREMIUM_AD_FREE" });
+    });
+
+    it("tester skips rollout 0; a non-tester stays ROLLOUT_EXCLUDED", async () => {
+      const config = { "ads.rewarded.web.rollout_percent": 0, "ads.rewarded.tester_user_ids": "user-9,user-1" };
+      const { service } = setup(false, { config });
+      expect(await service.getRewardOffer(OFFER, "user-1", [], "TR")).toMatchObject({ eligible: true });
+      expect(await service.getRewardOffer(OFFER, "user-2", [], "TR")).toMatchObject({ reason: "ROLLOUT_EXCLUDED" });
+    });
+
+    it("session create stores IOS, ADMOB and SSV from the offer", async () => {
+      const { service, sessions } = setup(false, { nodeEnv: "production", admobIds: "ca-app-pub-1/2" });
+      await service.createRewardSession(OFFER, user, "TR", undefined, "IOS");
+      expect(sessions[0]).toMatchObject({ platform: "IOS", provider: "ADMOB", proofType: "SSV" });
+    });
+
+    it("complete refuses an SSV session without settling", async () => {
+      const { service, economy } = setup(false, { admobIds: "ca-app-pub-1/2" });
+      const session = await service.createRewardSession(OFFER, user, "TR", undefined, "ANDROID");
+      await expect(service.completeRewardSession(session.id, "user-1")).rejects.toMatchObject({ code: "ADS_NOT_ELIGIBLE" });
+      expect(economy.settleCoinGrantInServiceTx).not.toHaveBeenCalled();
+    });
   });
 });

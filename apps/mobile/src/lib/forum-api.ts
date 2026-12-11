@@ -1,7 +1,9 @@
 import { ApiClientError, http } from "@mentor/api-client";
-import type { AttachmentInput } from "@mentor/validation";
+import type { AttachmentInput, CreateForumTagSuggestion, UpdateForumThread } from "@mentor/validation";
 import type {
   AnswerView,
+  BlockedUser,
+  CommentDetail,
   CommentView,
   ForumActivityFeed,
   ForumCoachBridgeView,
@@ -11,7 +13,10 @@ import type {
   ForumHubView,
   ForumPollView,
   ForumSearchView,
+  ForumTagSuggestionView,
   ForumTagView,
+  ForumTrendScope,
+  ForumTrendsView,
   ForumZoneFeedView,
   ModerationTargetType,
   Paginated,
@@ -123,24 +128,44 @@ export async function getThreadDetail(threadId: string): Promise<ThreadDetail> {
   )) as ThreadDetail;
 }
 
+const replyBody = (body: string, attachments?: AttachmentInput[]) =>
+  JSON.stringify({ body: body.trim(), ...(attachments?.length ? { attachments } : {}) });
+
 export async function postThreadComment(input: {
   threadId: string;
   body: string;
+  attachments?: AttachmentInput[];
 }): Promise<CommentView> {
   return (await http<CommentView>(
     `/v1/forum/threads/${encodeURIComponent(input.threadId)}/comments`,
-    { method: "POST", body: JSON.stringify({ body: input.body.trim() }) },
+    { method: "POST", body: replyBody(input.body, input.attachments) },
   )) as CommentView;
 }
 
 export async function postQuestionAnswer(input: {
   threadId: string;
   body: string;
+  attachments?: AttachmentInput[];
 }): Promise<AnswerView> {
   return (await http<AnswerView>(
     `/v1/forum/threads/${encodeURIComponent(input.threadId)}/answers`,
-    { method: "POST", body: JSON.stringify({ body: input.body.trim() }) },
+    { method: "POST", body: replyBody(input.body, input.attachments) },
   )) as AnswerView;
+}
+
+export async function getCommentDetail(postId: string): Promise<CommentDetail> {
+  return (await http<CommentDetail>(`/v1/forum/posts/${encodeURIComponent(postId)}`)) as CommentDetail;
+}
+
+export async function postCommentReply(input: {
+  postId: string;
+  body: string;
+  attachments?: AttachmentInput[];
+}): Promise<CommentView> {
+  return (await http<CommentView>(
+    `/v1/forum/posts/${encodeURIComponent(input.postId)}/replies`,
+    { method: "POST", body: replyBody(input.body, input.attachments) },
+  )) as CommentView;
 }
 
 export async function acceptQuestionAnswer(threadId: string, postId: string): Promise<void> {
@@ -199,13 +224,37 @@ export async function getBookmarks(before?: string): Promise<SavedFeed> {
   return (await http<SavedFeed>(`/v1/forum/bookmarks${qs}`)) as SavedFeed;
 }
 
-export async function searchForum(q: string): Promise<ForumSearchView> {
+export async function searchForum(q: string, signal?: AbortSignal): Promise<ForumSearchView> {
   const qs = new URLSearchParams({ q: q.trim() });
-  return (await http<ForumSearchView>(`/v1/forum/search?${qs.toString()}`)) as ForumSearchView;
+  return (await http<ForumSearchView>(`/v1/forum/search?${qs.toString()}`, { signal })) as ForumSearchView;
+}
+
+export async function getForumTrends(scope: ForumTrendScope, limit: number): Promise<ForumTrendsView> {
+  const qs = new URLSearchParams({ scope, limit: String(limit) });
+  return (await http<ForumTrendsView>(`/v1/forum/trends?${qs.toString()}`)) as ForumTrendsView;
 }
 
 export async function listForumTags(): Promise<ForumTagView[]> {
   return (await http<ForumTagView[]>("/v1/forum/tags")) as ForumTagView[];
+}
+
+export async function suggestForumTag(input: CreateForumTagSuggestion): Promise<ForumTagSuggestionView> {
+  return (await http<ForumTagSuggestionView>("/v1/forum/tag-suggestions", {
+    method: "POST",
+    body: JSON.stringify(input),
+  })) as ForumTagSuggestionView;
+}
+
+export async function updateForumThread(threadId: string, patch: UpdateForumThread): Promise<void> {
+  await http(`/v1/forum/threads/${encodeURIComponent(threadId)}`, { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export async function updateForumPost(postId: string, body: string): Promise<void> {
+  await http(`/v1/forum/posts/${encodeURIComponent(postId)}`, { method: "PATCH", body: JSON.stringify({ body }) });
+}
+
+export async function setForumThreadPinned(threadId: string, pinned: boolean): Promise<void> {
+  await http(`/v1/forum/threads/${encodeURIComponent(threadId)}/pin`, { method: "POST", body: JSON.stringify({ pinned }) });
 }
 
 export async function createForumReport(input: {
@@ -223,6 +272,19 @@ export async function createForumReport(input: {
       ...(input.note?.trim() ? { note: input.note.trim() } : {}),
     }),
   });
+}
+
+/** Community blocks (App Store 1.2): the blocked member's threads and replies drop out of every feed. */
+export async function blockForumUser(userId: string): Promise<void> {
+  await http(`/v1/forum/blocks/${encodeURIComponent(userId)}`, { method: "PUT" });
+}
+
+export async function unblockForumUser(userId: string): Promise<void> {
+  await http(`/v1/forum/blocks/${encodeURIComponent(userId)}`, { method: "DELETE" });
+}
+
+export async function listBlockedUsers(): Promise<BlockedUser[]> {
+  return (await http<BlockedUser[]>("/v1/forum/blocks")) as BlockedUser[];
 }
 
 export async function deleteForumThread(threadId: string): Promise<void> {

@@ -29,3 +29,8 @@ export function boardErrorKey(error: unknown) {
   const key = error instanceof Error ? error.message : "";
   return key === "permission" || key === "format" || key === "uploadLarge" ? key : "failure";
 }
+
+/** Web `vision-board-card`: Puhu writes the goal note once, for an entitled goal that has none yet. */
+export function visionNoteRequest(vision: Pick<VisionDto, "aiNote"> | null, enabled: boolean, requested: boolean): boolean {
+  return enabled && Boolean(vision) && vision!.aiNote == null && !requested;
+}

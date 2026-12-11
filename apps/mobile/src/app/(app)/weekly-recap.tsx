@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { ApiClientError } from "@mentor/api-client";
-import type { WeeklyRecapOfferDto, WeeklyRecapReportDto, WeeklyReviewDto } from "@mentor/types";
+import { ExamType, type WeeklyRecapOfferDto, type WeeklyRecapReportDto, type WeeklyReviewDto } from "@mentor/types";
+import { usePaywall } from "../../components/premium/use-paywall.js";
 import { RecapAccessCard } from "../../components/recap/recap-access-card.js";
 import { RecapDeepAnalysis } from "../../components/recap/recap-deep-analysis.js";
-import { recapArchiveOfferAllowed, recapOpenStep } from "../../components/recap/recap-flow.js";
+import { recapArchiveOfferAllowed, recapOpenStep, resolveRecapExam } from "../../components/recap/recap-flow.js";
 import { RecapMessageState } from "../../components/recap/recap-message-state.js";
 import { RecapStory } from "../../components/recap/recap-story.js";
 import { Button } from "../../components/ui/button.js";
@@ -19,7 +20,9 @@ import {
   fetchWeeklyReview,
   openWeeklyRecap,
 } from "../../lib/coaching-api.js";
+import { fetchExamTaxonomy } from "../../lib/analysis-api.js";
 import { haptics } from "../../lib/haptics.js";
+import { apiErrorCode } from "../../lib/plan-view.js";
 import { markRecapOpened } from "../../lib/recap-opened.js";
 import { newRequestId } from "../../lib/request-id.js";
 import { useAuth } from "../../providers/auth-provider.js";
@@ -43,7 +46,11 @@ export default function WeeklyRecapScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { status } = useAuth();
+  const paywall = usePaywall();
+  const navigation = useNavigation();
+  const { status, user } = useAuth();
+  const examType = user?.examType ?? ExamType.YKS;
+  const examVariant = user?.examVariant ?? null;
   const t = useTranslations("recap");
   const { palette } = useThemeTokens();
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -78,8 +85,10 @@ export default function WeeklyRecapScreen() {
           if (!cancelled) setState({ kind: "story", review: report.review, examId: report.examId, report });
           return;
         }
-        if (typeof examId !== "string" || (recovering && typeof weekStart !== "string")) throw new Error(t("load_error"));
-        const offer = await loadOffer(examId, weekStart);
+        if (recovering && typeof weekStart !== "string") throw new Error(t("load_error"));
+        const exam = await resolveRecapExam(typeof examId === "string" ? examId : undefined,
+          async () => (await fetchExamTaxonomy(examType, examVariant)).exam.id);
+        const offer = await loadOffer(exam, weekStart);
         if (recovering && offer.reportId) {
           const report = await fetchOwnedWeeklyRecap(offer.reportId);
           if (!cancelled) setState({ kind: "story", review: report.review, examId: report.examId, report });
@@ -89,8 +98,8 @@ export default function WeeklyRecapScreen() {
           if (!cancelled) setState({ kind: "offer", offer });
           return;
         }
-        const review = await fetchWeeklyReview(examId);
-        if (!cancelled) setState({ kind: "story", review, examId });
+        const review = await fetchWeeklyReview(exam);
+        if (!cancelled) setState({ kind: "story", review, examId: exam });
       } catch (cause) {
         if (!cancelled) setState({ kind: "error", message: message(cause) });
       }
@@ -98,23 +107,39 @@ export default function WeeklyRecapScreen() {
     return () => {
       cancelled = true;
     };
-  }, [status, examId, weekStart, reportId, recovering, attempt, loadOffer, message, t]);
+  }, [status, examId, examType, examVariant, weekStart, reportId, recovering, attempt, loadOffer, message, t]);
 
   // Coin earned elsewhere or a membership bought on the web: the offer catches up on return.
   const shown = state.kind === "offer" ? state.offer : null;
   const shownExam = shown?.examId;
   const shownWeek = shown?.weekStart;
+  // Only the newest offer request may write: a slow older answer must not undo a fresher balance.
+  const offerSeq = useRef(0);
+  // A rewarded ad paid Coin, the app came back, or the screen regained focus: re-read the offer.
+  // ponytail: a failed refetch keeps the shown offer; opening re-quotes on the server anyway.
+  const refreshShownOffer = useCallback(() => {
+    if (!shownExam || !shownWeek) return;
+    const seq = ++offerSeq.current;
+    void loadOffer(shownExam, shownWeek)
+      .then((offer) => {
+        if (seq === offerSeq.current) setState((now) => (now.kind === "offer" ? { kind: "offer", offer } : now));
+      })
+      .catch(() => undefined);
+  }, [shownExam, shownWeek, loadOffer]);
+
   useEffect(() => {
     if (!shownExam || !shownWeek || busy) return;
+    const refresh = refreshShownOffer;
     const subscription = AppState.addEventListener("change", (next) => {
-      if (next !== "active") return;
-      // ponytail: a failed background refetch keeps the shown offer; opening re-quotes on the server anyway.
-      loadOffer(shownExam, shownWeek)
-        .then((offer) => setState((now) => (now.kind === "offer" ? { kind: "offer", offer } : now)))
-        .catch(() => undefined);
+      if (next === "active") refresh();
     });
-    return () => subscription.remove();
-  }, [shownExam, shownWeek, busy, loadOffer]);
+    // Back from the in-app Premium screen: a purchase there changes the offer too.
+    const unfocus = navigation.addListener("focus", refresh);
+    return () => {
+      subscription.remove();
+      unfocus();
+    };
+  }, [shownExam, shownWeek, busy, refreshShownOffer, navigation]);
 
   // The panel card turns into "watch again" once a READY story has loaded.
   const storyStart =
@@ -166,11 +191,16 @@ export default function WeeklyRecapScreen() {
       void queryClient.invalidateQueries({ queryKey: ["weekly-recap-archive"] });
       setState({ kind: "story", review: report.review, examId: report.examId, report });
     } catch (cause) {
-      setError(message(cause));
+      // A Premium open whose membership has lapsed: the web sends the student to the paywall.
+      // The cached subscription may still say Premium, so the store is asked again first.
+      const sold = apiErrorCode(cause) === "PAYMENT_PREMIUM_REQUIRED" && (await paywall.recheck("deep.analysis"));
+      if (!sold) setError(message(cause));
+      const seq = ++offerSeq.current;
       try {
-        setState({ kind: "offer", offer: await loadOffer(offer.examId, offer.weekStart) });
+        const fresh = await loadOffer(offer.examId, offer.weekStart);
+        if (seq === offerSeq.current) setState({ kind: "offer", offer: fresh });
       } catch (refreshError) {
-        setState({ kind: "error", message: message(refreshError) });
+        if (seq === offerSeq.current) setState({ kind: "error", message: message(refreshError) });
       }
     } finally {
       setBusy(false);
@@ -183,13 +213,12 @@ export default function WeeklyRecapScreen() {
     setBusy(true);
     setError(null);
     setArmed(false);
+    const seq = ++offerSeq.current;
     try {
-      setState({
-        kind: "offer",
-        offer: await loadOffer(state.offer.examId, state.offer.weekStart),
-      });
+      const fresh = await loadOffer(state.offer.examId, state.offer.weekStart);
+      if (seq === offerSeq.current) setState({ kind: "offer", offer: fresh });
     } catch (cause) {
-      setError(message(cause));
+      if (seq === offerSeq.current) setError(message(cause));
     } finally {
       setBusy(false);
     }
@@ -284,6 +313,7 @@ export default function WeeklyRecapScreen() {
           onOpen={() => void open()}
           onCancel={() => setArmed(false)}
           onRetry={() => void reload()}
+          onRewarded={refreshShownOffer}
         />
       )}
       {state.kind === "offer" && !recovering ? (

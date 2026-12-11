@@ -15,13 +15,15 @@ import { useLocale, useTranslations } from "../../../providers/i18n-provider.js"
 import { useThemeTokens } from "../../../providers/theme-provider.js";
 import { PanelCard, PanelCardTitle } from "../../panel/primitives.js";
 import { AppText, Button, Chip, Skeleton } from "../../ui/index.js";
-import { CoachAvatar } from "../coach-identity-badges.js";
+import { ProfileAvatar } from "../../settings/profile-avatar.js";
+import { useMentorshipParityTranslations } from "../mentorship-parity-copy.js";
 
 const PAGE_SIZE = 5;
 
 export function CoachFollowupInboxCard({ reloadSignal }: { reloadSignal: number }) {
   const t = useTranslations("students");
   const tCommon = useTranslations("common");
+  const copy = useMentorshipParityTranslations();
   const { locale } = useLocale();
   const router = useRouter();
   const { palette, space } = useThemeTokens();
@@ -68,7 +70,7 @@ export function CoachFollowupInboxCard({ reloadSignal }: { reloadSignal: number 
 
   return (
     <PanelCard style={{ gap: space.sm }}>
-      <PanelCardTitle>{t("followup_inbox_title")}</PanelCardTitle>
+      <PanelCardTitle>{copy("followup_inbox_title")}</PanelCardTitle>
       {loading && data === null ? (
         <Skeleton height={72} />
       ) : errorMsg ? (
@@ -104,10 +106,10 @@ export function CoachFollowupInboxCard({ reloadSignal }: { reloadSignal: number 
                 pressed && { backgroundColor: palette.surfaceHover },
               ]}
             >
-              <CoachAvatar name={item.studentDisplayName} size={36} />
+              <ProfileAvatar size={32} />
               <View style={{ flex: 1, gap: 2 }}>
                 <AppText variant="cardTitle">{item.studentDisplayName}</AppText>
-                <AppText variant="caption" tone="secondary" numberOfLines={2}>
+                <AppText variant="caption" tone="secondary">
                   {item.title}
                 </AppText>
                 <View style={styles.tagRow}>
@@ -155,6 +157,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+    minHeight: 44,
     paddingVertical: 10,
     paddingHorizontal: 4,
   },

@@ -50,6 +50,7 @@ run in `withServiceContext`, and every mutating endpoint writes an immutable row
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-06 — Coin cost hints.** In `/config`, use the value field to check the effective Coin cost for a plan preview or an extra notebook slot. Both catalog defaults are 200 Coin. The hints describe what each purchase covers and avoid duplicating the price, which can vary with an override. See [config-hints.ts](../../apps/admin/src/app/%28general%29/config/config-hints.ts).
 - **2026-11-05 — Root-Admin Lockout Protection, SUPPORT Boundary & Pilot Waitlist Console (`APP-138`):** Hardened `AdminUsersService.setStatus` and `anonymize` under `FOR UPDATE` row locks so root admins cannot be locked out and `SUPPORT` cannot suspend fellow staff; shipped `/waitlist` admin management for invite-only pilot admission.
 - **2026-11-01..03 — 5-Exam Cohort Metrics (`ALES`/`DGS`), Wrapped Policy & Notebook Slot Config:** Extended `/v1/admin/metrics` and content/announcement forms to all 5 exam families (`EXAM_CATALOG`), and added `/config` controls for Weekly Recap ownership (`coaching.weekly_recap.*`) and Coin notebook slots (`economy.notebook_slots.*`).
 - **2026-10-26..31 — Display Ads Readiness Summary, Free-Tier Notebook Quotas & CORS Fix:** Added `AdsReadinessSummary.tsx` (`GET /v1/admin/ads/readiness`) and 5 free-tier notebook quota keys to `/config`, and fixed local `ADMIN_APP_URL` (`:3002`) CORS defaults.

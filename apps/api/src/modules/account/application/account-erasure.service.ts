@@ -1,10 +1,12 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { NotFoundError } from "../../../common/errors/domain-error";
+import { DomainError, NotFoundError } from "../../../common/errors/domain-error";
+import { ErrorCode } from "../../../common/errors/error-code";
 import { STORAGE_PORT, type StoragePort } from "../../../shared/ports/storage.port";
 import { AiErasureService } from "../../ai/application/ai-erasure.service";
 import { AdsErasureService } from "../../ads/application/ads-erasure.service";
 import { CoachingErasureService } from "../../coaching/application/coaching-erasure.service";
 import { ForumErasureService } from "../../forum/application/forum-erasure.service";
+import { AppleAuthService } from "../../identity/application/apple-auth.service";
 import { SocialErasureService } from "../../identity/application/social-erasure.service";
 import { MentorshipErasureService } from "../../mentorship/application/mentorship-erasure.service";
 import { TokenService } from "../../identity/application/token.service";
@@ -26,7 +28,7 @@ export interface AccountErasureResult {
  * identity is foundational (everyone imports it), so putting the orchestration there would create a
  * cycle. Each module still erases its OWN tables (workstreams §2) — this only sequences them.
  *
- * Order matters: fence new work, then cancel billing before scrubbing personal data.
+ * Order matters: fence new work, then cancel web billing before scrubbing personal data.
  * Steps 1-3 throw on failure (a half-done erasure must not be reported as success); the whole flow is
  * idempotent, so the caller can safely retry. Storage cleanup is best-effort — the DB scrub already
  * landed and a storage hiccup must not undo it.
@@ -51,6 +53,7 @@ export class AccountErasureService {
     private readonly notificationsErasure: NotificationsErasureService,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
     private readonly phoneTrials: PhoneTrialService,
+    private readonly apple: AppleAuthService,
   ) {}
 
   async eraseAccount(userId: string, status: string, sessionId?: string): Promise<AccountErasureResult> {
@@ -71,6 +74,13 @@ export class AccountErasureService {
         this.logger.warn(`Avatar object not deleted for user ${userId}: ${String(err)}`);
       });
     }
+    if (change.appleGrant) {
+      // ponytail: one try, logged; a retry queue if Apple's revoke endpoint proves flaky
+      const { refreshToken, clientId } = change.appleGrant;
+      await this.apple.revoke(refreshToken, clientId).catch((err: unknown) => {
+        this.logger.warn(`Apple sign-in not revoked for user ${userId}: ${String(err)}`);
+      });
+    }
     this.logger.log(`Account erased for user ${userId} (status=${status})`);
     return { before: change.before, after: change.after };
   }
@@ -79,6 +89,8 @@ export class AccountErasureService {
     // 1. Stop the money first — an erased account must not keep renewing.
     await this.subscriptions.cancel(userId).catch((err: unknown) => {
       if (err instanceof NotFoundError) return; // no open subscription — nothing to cancel
+      // Store renewals are owned by Apple or Google and cannot block account erasure.
+      if (err instanceof DomainError && err.code === ErrorCode.PAYMENT_STORE_MANAGED) return;
       throw err;
     });
 

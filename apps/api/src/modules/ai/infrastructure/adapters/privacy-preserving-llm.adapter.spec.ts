@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { InterruptedCompletionError } from "../../domain/interrupted-completion.error";
 import type { LlmCompleteInput, LlmPort, LlmStreamEvent } from "../../domain/llm.port";
 import {
   minimizeUserPrompt,
@@ -8,7 +9,7 @@ import {
 describe("AI provider privacy boundary", () => {
   it("redacts common direct identifiers from Turkish free text", () => {
     const input = [
-      "Adım Emre Erkesikbaş.",
+      "AdÄ±m Emre ErkesikbaÅŸ.",
       "E-posta emre@example.com, telefonum +90 532 123 45 67.",
       "TC 10000000146 ve IBAN TR33 0006 1005 1978 6457 8413 26.",
       "Kart 4111 1111 1111 1111, IP 192.168.1.22.",
@@ -17,7 +18,7 @@ describe("AI provider privacy boundary", () => {
 
     const minimized = minimizeUserPrompt(input);
 
-    expect(minimized).not.toContain("Emre Erkesikbaş");
+    expect(minimized).not.toContain("Emre ErkesikbaÅŸ");
     expect(minimized).not.toContain("emre@example.com");
     expect(minimized).not.toContain("532 123 45 67");
     expect(minimized).not.toContain("10000000146");
@@ -32,13 +33,13 @@ describe("AI provider privacy boundary", () => {
     expect(minimized).toContain("[IBAN]");
     expect(minimized).toContain("[kart]");
     expect(minimized).toContain("[IP]");
-    expect(minimized).toContain("[kullanıcı]");
-    expect(minimized).toContain("[bağlantı]");
+    expect(minimized).toContain("[kullanÄ±cÄ±]");
+    expect(minimized).toContain("[baÄŸlantÄ±]");
   });
 
   it("sanitizes the live turn and history without changing grounded system content", async () => {
     const complete = vi.fn(async (_input: LlmCompleteInput) => ({
-      text: "yanıt",
+      text: "yanÄ±t",
       promptTokens: 1,
       completionTokens: 1,
       model: "stub",
@@ -46,7 +47,7 @@ describe("AI provider privacy boundary", () => {
     const delegate: LlmPort = {
       complete,
       async *completeStream(): AsyncIterable<LlmStreamEvent> {
-        yield { final: { text: "yanıt", promptTokens: 1, completionTokens: 1, model: "stub" } };
+        yield { final: { text: "yanÄ±t", promptTokens: 1, completionTokens: 1, model: "stub" } };
       },
       embed: vi.fn(async () => []),
     };
@@ -56,7 +57,7 @@ describe("AI provider privacy boundary", () => {
     } as never, { get: async () => true } as never);
     const original = {
       system: "Verified source: https://osym.gov.tr/article",
-      user: "Bana emre@example.com üzerinden yaz",
+      user: "Bana emre@example.com Ã¼zerinden yaz",
       history: [{ role: "user" as const, content: "Telefonum 0532 123 45 67" }],
     };
 
@@ -64,7 +65,7 @@ describe("AI provider privacy boundary", () => {
 
     expect(complete).toHaveBeenCalledWith({
       system: original.system,
-      user: "Bana [e-posta] üzerinden yaz",
+      user: "Bana [e-posta] Ã¼zerinden yaz",
       history: [{ role: "user", content: "Telefonum [telefon]" }],
     });
     expect(original.user).toContain("emre@example.com");
@@ -90,7 +91,18 @@ describe("AI provider privacy boundary", () => {
     expect(embed).toHaveBeenCalledWith("Source: https://osym.gov.tr/contact@example.com");
   });
 
-  it("releases the budget hold when the provider fails", async () => {
+  it("replaces the single hold with the estimated cost of reported usage", async () => {
+    const budget = { acquire: vi.fn(async () => "id"), recordInterruptedCost: vi.fn(), release: vi.fn() };
+    const provider = { complete: vi.fn().mockRejectedValue(new InterruptedCompletionError(47)) };
+    const adapter = new PrivacyPreservingLlmAdapter(provider as never, budget as never, { get: async () => true } as never);
+    await expect(adapter.complete({ system: "system", user: "user" })).rejects.toMatchObject({ code: "AI_PROVIDER_ERROR" });
+    expect(budget.acquire).toHaveBeenCalledWith("billing-month");
+    expect(budget.recordInterruptedCost).toHaveBeenCalledTimes(1);
+    expect(budget.recordInterruptedCost).toHaveBeenCalledWith("id", 47);
+    expect(budget.release).not.toHaveBeenCalled();
+  });
+
+  it("retains the budget hold when provider usage is unknown", async () => {
     const release = vi.fn(async () => undefined);
     const adapter = new PrivacyPreservingLlmAdapter(
       {
@@ -105,6 +117,6 @@ describe("AI provider privacy boundary", () => {
     await expect(adapter.complete({ system: "system", user: "user" })).rejects.toThrow(
       "provider down",
     );
-    expect(release).toHaveBeenCalledWith("budget-id");
+    expect(release).not.toHaveBeenCalled();
   });
 });

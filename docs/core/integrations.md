@@ -9,7 +9,7 @@
 | **Own JWT** | Auth (access/refresh) | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | MVP |
 | **Netgsm** | Turkey mobile verification SMS, application-owned OTP | `SMS_PROVIDER`, `NETGSM_*`, `PHONE_OTP_SECRET`, `PHONE_FINGERPRINT_SECRET` | Coach/trial rollout |
 | **OpenAI** | AI text, embeddings + vision classification | `OPENAI_API_KEY`, `OPENAI_*_MODEL`, `AI_PROVIDER`, `VISION_PROVIDER` | MVP |
-| **Gemini** | AI vision (photo→categorize) | `GEMINI_API_KEY`, `GEMINI_MODEL`, `VISION_PROVIDER` | MVP (premium) |
+| **Gemini** | Optional fallback for text/vision (not used in production since 2026-12-09) | `GEMINI_API_KEY`, `GEMINI_MODEL`, `VISION_PROVIDER` | Fallback |
 | **iyzico** | Subscription/payments | `IYZICO_*` | MVP |
 | **Cloudflare R2** | Object storage — **two buckets**: public (avatars, forum ekleri, makale görselleri) + private (`mock-exams/`, `notebook/`, `vision-board/`). Kurulum: [`storage-r2.md`](./storage-r2.md) | `STORAGE_PROVIDER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`, `R2_PUBLIC_BASE_URL`, `R2_JURISDICTION` | MVP |
 | **Cloudflare Turnstile** | Bot/Sybil | `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | MVP |
@@ -36,8 +36,14 @@
   makes four low-cost real calls (chat, stream, embedding, vision), and is never part of `pnpm test`.
 - `OPENAI_EMBED_MODEL` must return 1536 finite dimensions. Changing `AI_PROVIDER`/embedding model
   requires one `POST /v1/admin/ai/reembed` run so stored and query vectors stay compatible.
-- Google AI Studio key → `GEMINI_API_KEY` (vision, rate-limit + premium). Photo categorize:
-  `VISION_PROVIDER=gemini` + `GEMINI_MODEL` (default `gemini-2.0-flash`). Dev/test: `VISION_PROVIDER=fake`.
+- Production runs text + vision on one OpenAI key: `AI_PROVIDER=openai`, `VISION_PROVIDER=openai`,
+  `OPENAI_MODEL=gpt-6-luna` (render.yaml). A new model needs its price in `ai-model-pricing.ts` and a
+  `OPENAI_EVAL_MODEL=<model> pnpm --filter @mentor/api test:eval:openai` run first.
+- Gemini fallback only. **Before switching any provider to `gemini` in production, list Gemini again
+  as an AI processor in the KVKK and privacy texts (`apps/web/src/lib/legal.ts`, both languages) and
+  ship that first** — the Gemini adapters send prompts and uploaded photos to Google.
+  Paid-tier Google AI Studio key → `GEMINI_API_KEY`,
+  `VISION_PROVIDER=gemini` + `GEMINI_MODEL` (default `gemini-3.5-flash-lite`; `gemini-2.0-flash` was shut down 2026-06-01). Dev/test: `VISION_PROVIDER=fake`.
 - Uploads: `STORAGE_PROVIDER=r2` + `R2_*` in prod; every client PUT uses the short-lived
   `/v1/storage/uploads/:ticket` capability. The legacy direct fake-storage route is removed.
 
@@ -249,6 +255,21 @@ Sources checked 2026-10-05: [OTP API](https://www.netgsm.com.tr/dokuman/#otp-sms
   `PHOTOREALISTIC`; if only terrain is usable, persist `TERRAIN_ONLY` with `HYBRID`. Leave the campus
   row disabled when coverage or any of the five official POI coordinates is unverified.
 
+### AdMob (mobile rewarded, server-side verification)
+- Mobile rewarded ads run on AdMob, one app per platform (Android, iOS) with its own rewarded ad
+  unit. The app ids and unit ids live in the mobile build config; the API only needs the unit ids.
+- `ADMOB_REWARDED_AD_UNIT_IDS`: comma-separated rewarded ad unit ids, Android and iOS. Either the digits
+  or the full `ca-app-pub-xxx/NNNN` form is accepted (reduced to the digits after the slash). A callback for any other unit is refused; empty refuses
+  all, and the mobile offer then reports `CLIENT_EVENT` and stays closed in production.
+- SSV callback URL, set on each rewarded unit in AdMob: `https://api.puhukoc.com/v1/ads/admob/ssv`.
+  Google signs it (keys at `gstatic.com/admob/reward/verifier-keys.json`, cached); the API verifies
+  the signature, the unit and the session owner before any Coin moves.
+- Set the AdMob reward item name to plain ASCII `Coin` (amount is ignored; the API pays the 25 Coin
+  reserved on the session).
+- Test devices: a registered AdMob test device on our real rewarded unit gets test creatives and a
+  real SSV callback carrying our `ad_unit`. Google's sample `TestIds` units never call our URL; never
+  add a test/sample unit to `ADMOB_REWARDED_AD_UNIT_IDS`. Use `ads.rewarded.tester_user_ids` to give
+  testers access while the rollout percentage is 0.
 ### Google Ad Manager (web v1)
 - Existing inventory setup/readiness: follow the [account, site, ads.txt and pilot runbook](../qa/2026-10-26-ads-launch-readiness.md).
   Existing admin `/config` embeds a SUPER_ADMIN read-only summary for all eight DISPLAY placements;
@@ -290,6 +311,10 @@ Sources checked 2026-10-05: [OTP API](https://www.netgsm.com.tr/dokuman/#otp-sms
   returns 404, malformed configuration fails visibly. Never publish a placeholder ID. Verify
   `https://puhukoc.com/ads.txt` after domain/DNS/hosting setup and Google's Authorized/Ready status.
   Match the seller ID to the connected demand account. Keep production ad flags off meanwhile.
+- Set web server `ADMOB_PUBLISHER_ID` to the AdMob publisher ID: the `pub-` part of the AdMob app ID
+  (`ca-app-pub-<16 digits>~…`). `/app-ads.txt` serves the same Google DIRECT line with the same rules
+  (blank 404, malformed fails). The App Store and Play listings name `https://puhukoc.com` as the
+  developer website; AdMob crawls `https://puhukoc.com/app-ads.txt` from there.
 - In **Admin → Global settings → Network settings**, keep Programmatic limited ads off until
   the actual data processing, lawful basis for automatic serving in Turkey and updated
   privacy/foreign-transfer copy have passed review. This source change is not a consent signal

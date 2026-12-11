@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AuthService } from "../application/auth.service";
 import { WaitlistService } from "../application/waitlist.service";
 import { GoogleAuthService } from "../application/google-auth.service";
+import { GoogleMobileAuthService } from "../application/google-mobile-auth.service";
 import { AuthController } from "./auth.controller";
 
 describe("web and admin HTTP session isolation", () => {
@@ -41,6 +42,7 @@ describe("web and admin HTTP session isolation", () => {
       providers: [
         { provide: AuthService, useValue: auth },
         { provide: GoogleAuthService, useValue: {} },
+        { provide: GoogleMobileAuthService, useValue: {} },
         { provide: ConfigService, useValue: { get: () => "test" } },
         { provide: I18nService, useValue: {} },
         { provide: WaitlistService, useValue: { join: vi.fn() } },

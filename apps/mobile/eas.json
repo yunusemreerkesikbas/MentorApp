@@ -1,32 +1,89 @@
 {
   "cli": {
-    "version": ">= 15.0.0",
+    "version": ">= 16.0.0",
     "appVersionSource": "remote"
   },
   "build": {
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "environment": "development",
+      "android": {
+        "buildType": "apk"
+      },
       "env": {
-        "APP_ENV": "development"
+        "APP_ENV": "development",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
+    },
+    "development-store": {
+      "extends": "development",
+      "env": {
+        "APP_ENV": "production"
       }
     },
     "preview": {
       "distribution": "internal",
+      "environment": "preview",
       "channel": "preview",
+      "android": {
+        "buildType": "apk"
+      },
       "env": {
-        "APP_ENV": "staging"
+        "APP_ENV": "staging",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },
     "production": {
       "autoIncrement": true,
+      "environment": "production",
       "channel": "production",
       "env": {
         "APP_ENV": "production"
       }
+    },
+    "pilot-play": {
+      "extends": "preview",
+      "distribution": "store",
+      "channel": "pilot-play",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_CHECK_ENABLED": "true"
+      }
+    },
+    "pilot-testflight": {
+      "extends": "preview",
+      "distribution": "store",
+      "channel": "pilot-testflight",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_APP_CHECK_ENABLED": "true"
+      }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "6840171057"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    },
+    "pilot-play": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    },
+    "pilot-testflight": {
+      "ios": {
+        "ascAppId": "6845422059"
+      }
+    }
   }
 }

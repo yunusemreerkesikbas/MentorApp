@@ -5,6 +5,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { needsFocusDueCount, parseAnalysisTab, type AnalysisTab, type AnalysisViewTab } from "@mentor/core";
 import { ExamType, type MockExamDto } from "@mentor/types";
+import { colors, colorsDark } from "@mentor/ui/tokens";
 import { AnalysisFocusCard } from "../../../components/analysis/analysis-focus-card.js";
 import { AnalysisHeader } from "../../../components/analysis/analysis-header.js";
 import { AnalysisLink } from "../../../components/analysis/analysis-link.js";
@@ -12,8 +13,10 @@ import { AnalysisMistakesView } from "../../../components/analysis/analysis-mist
 import { AnalysisNetCard } from "../../../components/analysis/analysis-net-card.js";
 import { AnalysisHistoryCard, AnalysisSubjectsCard } from "../../../components/analysis/analysis-progress-view.js";
 import { AnalysisSavedCard } from "../../../components/analysis/analysis-saved-card.js";
+import { useGhostNarration } from "../../../components/analysis/use-ghost-narration.js";
 
 import { MockExamEntryView } from "../../../components/analysis/mock-exam-entry-view.js";
+import { useKeyboardOpen } from "../../../components/navigation/role-tab-bar.js";
 import { FormSheet, PanelCard, PanelCardTitle } from "../../../components/panel/primitives.js";
 import { AppText, ScreenLoadingSkeleton, StateView } from "../../../components/ui/index.js";
 import {
@@ -27,12 +30,13 @@ import { useThemeTokens } from "../../../providers/theme-provider.js";
 
 export default function AnalysisScreen() {
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardOpen();
   const router = useRouter();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ tab?: string }>();
   const { user } = useAuth();
   const { locale } = useLocale();
-  const { palette, space } = useThemeTokens();
+  const { mode, palette, space } = useThemeTokens();
   const tReport = useTranslations("recapReport");
   const tRecap = useTranslations("recap");
   const tHistory = useTranslations("analysisHistory");
@@ -53,16 +57,11 @@ export default function AnalysisScreen() {
     scrollToTop();
   };
 
-  useFocusEffect(useCallback(() => {
-    if (activeTab !== "entry") return;
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      setActiveTab(returnTab.current);
-      setSaved(null);
-      scrollRef.current?.scrollTo({ y: 0, animated: false });
-      return true;
-    });
-    return () => subscription.remove();
-  }, [activeTab]));
+  const exitEntry = useCallback(() => {
+    setActiveTab(returnTab.current);
+    setSaved(null);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, []);
 
   const examType = user?.examType ?? ExamType.YKS;
   const examVariant = user?.examVariant ?? null;
@@ -72,6 +71,15 @@ export default function AnalysisScreen() {
   });
   const taxonomy = taxonomyQuery.data;
   const examId = taxonomy?.exam.id;
+  const hasEntryForm = Boolean(examId && saved?.examId !== examId);
+  useFocusEffect(useCallback(() => {
+    if (activeTab !== "entry" || hasEntryForm) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      exitEntry();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [activeTab, exitEntry, hasEntryForm]));
 
   const analysisQuery = useQuery({
     queryKey: ["coaching", "analysis", examId, locale],
@@ -79,6 +87,7 @@ export default function AnalysisScreen() {
     enabled: Boolean(examId),
   });
   const analysis = analysisQuery.data;
+  const narration = useGhostNarration(analysis, examId);
   const focus = analysis?.improvementCycle?.focus;
   const focusDue = useQuery({
     queryKey: ["notebook", "summary", examId, focus?.subjectRef, focus?.topicRef],
@@ -117,12 +126,12 @@ export default function AnalysisScreen() {
   const openExamMistakes = (mockExamId: string) => openNotebook({ mockExamId }, false);
   const isLoading = taxonomyQuery.isPending || (Boolean(examId) && analysisQuery.isPending && activeTab !== "entry");
 
-  return (
+  const content = (
     <ScrollView
       ref={scrollRef}
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic"
-      style={{ flex: 1, backgroundColor: palette.bg }}
+      style={{ flex: 1, marginBottom: keyboardOpen ? 0 : tabBarClearance(insets.bottom) }}
       refreshControl={
         <RefreshControl
           refreshing={taxonomyQuery.isRefetching || analysisQuery.isRefetching}
@@ -132,7 +141,7 @@ export default function AnalysisScreen() {
       }
       contentContainerStyle={{
         paddingTop: space.lg,
-        paddingBottom: tabBarClearance(insets.bottom),
+        paddingBottom: space.lg,
         paddingHorizontal: space.lg,
         gap: space.lg,
       }}
@@ -165,7 +174,7 @@ export default function AnalysisScreen() {
         />
       ) : activeTab === "entry" ? (
         saved?.examId === taxonomy.exam.id ? (
-          <AnalysisSavedCard item={saved} analysis={analysis}
+          <AnalysisSavedCard item={saved} analysis={analysis} narration={narration}
             onProgress={() => changeTab("progress")}
             onMistakes={() => openExamMistakes(saved.id)}
             onNew={() => changeTab("entry")} />
@@ -175,6 +184,7 @@ export default function AnalysisScreen() {
             exam={taxonomy.exam}
             subjects={taxonomy.subjects}
             prior={items[0]}
+            onBack={exitEntry}
             onSaved={(item) => {
               setSaved(item);
               scrollToTop();
@@ -187,7 +197,7 @@ export default function AnalysisScreen() {
           onEntry={(entryId, scope) => openNotebook(scope, true, entryId)} />
       ) : analysis ? (
         <>
-          <AnalysisFocusCard key={`focus-${taxonomy.exam.id}`} examId={taxonomy.exam.id} analysis={analysis}
+          <AnalysisFocusCard key={`focus-${taxonomy.exam.id}`} examId={taxonomy.exam.id} analysis={analysis} narration={narration}
             dueCount={focusDue.data?.dueCount ?? null} onEntry={() => changeTab("entry")}
             onReview={openNotebook} onCoach={openCoach} onRefresh={refreshAll} />
           <AnalysisNetCard analysis={analysis} />
@@ -210,4 +220,6 @@ export default function AnalysisScreen() {
       ) : null}
     </ScrollView>
   );
+
+  return <View style={{ flex: 1, backgroundColor: mode === "dark" ? colorsDark.bg : colors.bg }}>{content}</View>;
 }

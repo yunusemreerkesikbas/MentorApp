@@ -1,5 +1,16 @@
-import { View, type DimensionValue, type StyleProp, type ViewStyle } from "react-native";
+import { useEffect } from "react";
+import { type DimensionValue, type StyleProp, type ViewStyle } from "react-native";
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { EASE_IN_OUT } from "./motion.js";
 
 export interface SkeletonProps {
   width?: DimensionValue;
@@ -9,7 +20,7 @@ export interface SkeletonProps {
 }
 
 /**
- * Dimension-matched skeleton block (`DESIGN.md` §10) to prevent layout shifts while data resolves.
+ * Dimension-matched skeleton block (`DESIGN.md` §10) with gentle opacity pulse (disabled under reduced motion).
  */
 export function Skeleton({
   width = "100%",
@@ -18,9 +29,34 @@ export function Skeleton({
   style,
 }: SkeletonProps) {
   const { palette, radii } = useThemeTokens();
+  const reduced = useReducedMotion();
+  const opacity = useSharedValue(1);
+
+  useEffect(() => {
+    if (reduced) {
+      cancelAnimation(opacity);
+      opacity.set(1);
+      return;
+    }
+    opacity.set(
+      withRepeat(
+        withSequence(
+          withTiming(0.55, { duration: 750, easing: EASE_IN_OUT }),
+          withTiming(1, { duration: 750, easing: EASE_IN_OUT }),
+        ),
+        -1,
+        false,
+      ),
+    );
+    return () => cancelAnimation(opacity);
+  }, [opacity, reduced]);
+
+  const pulseStyle = useAnimatedStyle(() => ({
+    opacity: opacity.get(),
+  }));
 
   return (
-    <View
+    <Animated.View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[
@@ -32,6 +68,7 @@ export function Skeleton({
           borderCurve: "continuous",
         },
         style,
+        pulseStyle,
       ]}
     />
   );

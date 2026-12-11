@@ -1,4 +1,14 @@
+import { useEffect } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import { Image } from "expo-image";
 import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import type { QuestProgressView, WeeklyChestView } from "@mentor/types";
@@ -6,6 +16,7 @@ import { art } from "../../lib/art.js";
 import { mixHex } from "../../lib/layout.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { EASE_IN_OUT, PressableScale } from "../ui/motion.js";
 import { AppText } from "../ui/text.js";
 import { chestCanStillFill, chestDaysLeft, chestLamps } from "./chest.js";
 import { PanelCard, PanelCardTitle, ProgressLine } from "./primitives.js";
@@ -110,14 +121,41 @@ function QuestLine({ quest }: { quest: QuestProgressView }) {
 function ChestRow({ chest, onPress }: { chest: WeeklyChestView; onPress: () => void }) {
   const t = useTranslations("panel");
   const { palette } = useThemeTokens();
+  const reduced = useReducedMotion();
+  const floatY = useSharedValue(0);
   const gold = palette.streakCore;
   const reward = chestReward(chest, t);
   const lamps = chestLamps(chest);
 
+  useEffect(() => {
+    if (chest.state !== "READY" || reduced) {
+      cancelAnimation(floatY);
+      floatY.set(0);
+      return;
+    }
+    floatY.set(
+      withRepeat(
+        withSequence(
+          withTiming(-2.5, { duration: 900, easing: EASE_IN_OUT }),
+          withTiming(0, { duration: 900, easing: EASE_IN_OUT }),
+        ),
+        -1,
+        false,
+      ),
+    );
+    return () => cancelAnimation(floatY);
+  }, [chest.state, floatY, reduced]);
+
+  const chestFloatStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: floatY.get() }],
+  }));
+
   if (chest.state === "READY") {
     return (
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
+        scale={0.98}
+        haptic="light"
         onPress={onPress}
         style={[
           styles.chestRow,
@@ -125,7 +163,9 @@ function ChestRow({ chest, onPress }: { chest: WeeklyChestView; onPress: () => v
           { borderColor: gold, backgroundColor: mixHex(gold, palette.surface, 0.42) },
         ]}
       >
-        <Image source={art.chestClosed} style={styles.chestArtReady} contentFit="contain" />
+        <Animated.View style={chestFloatStyle}>
+          <Image source={art.chestClosed} style={styles.chestArtReady} contentFit="contain" />
+        </Animated.View>
         <View style={styles.chestText}>
           <AppText style={styles.chestTitleReady}>
             {chest.carriedOver
@@ -146,7 +186,7 @@ function ChestRow({ chest, onPress }: { chest: WeeklyChestView; onPress: () => v
             {t("chest_open")}
           </AppText>
         </View>
-      </Pressable>
+      </PressableScale>
     );
   }
 

@@ -2,11 +2,9 @@ import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  formatWeekRangeLabel,
-  formatWeekdayShort,
+  firstName,
   shiftDate,
   todayIso,
-  weekDates,
   weekStart,
 } from "@mentor/core";
 import type { MentorshipProgramTemplateDto, MentorshipStudentReportDto } from "@mentor/types";
@@ -16,6 +14,7 @@ import {
   MENTORSHIP_COACH_NOTE_MAX,
   mentorshipAssignmentTaskSchema,
 } from "@mentor/validation";
+import { formatDisplayDate } from "../../../lib/display-date.js";
 import { fetchExamTaxonomy } from "../../../lib/analysis-api.js";
 import { haptics } from "../../../lib/haptics.js";
 import {
@@ -37,7 +36,10 @@ import { useLocale, useTranslations } from "../../../providers/i18n-provider.js"
 import { useThemeTokens } from "../../../providers/theme-provider.js";
 import { useToast } from "../../../providers/toast-provider.js";
 import { PanelCard, PanelCardTitle } from "../../panel/primitives.js";
-import { AppText, Button, Chip, TextField } from "../../ui/index.js";
+import { AppText, Button, Chip, Skeleton, StateView, TextField } from "../../ui/index.js";
+import { MentorshipAction, MentorshipActions } from "../mentorship-action.js";
+import { useMentorshipParityTranslations } from "../mentorship-parity-copy.js";
+import { PlanningWeekHeader } from "./planning-week-header.js";
 import { PlanningTemplateSheets } from "./coach-student-planning-sheets.js";
 
 interface KeyedDraft extends DatedAssignmentDraft {
@@ -46,11 +48,14 @@ interface KeyedDraft extends DatedAssignmentDraft {
 
 export function CoachStudentPlanningTab({
   report,
+  onClose,
 }: {
   report: MentorshipStudentReportDto;
+  onClose: () => void;
 }) {
   const t = useTranslations("students");
   const tCommon = useTranslations("common");
+  const copy = useMentorshipParityTranslations();
   const { locale } = useLocale();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -68,8 +73,6 @@ export function CoachStudentPlanningTab({
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [saveTplOpen, setSaveTplOpen] = useState(false);
   const [loadTplOpen, setLoadTplOpen] = useState(false);
-
-  const days = useMemo(() => weekDates(anchorWeek), [anchorWeek]);
 
   const tasksQuery = useQuery({
     queryKey: ["mentorship-planning-tasks", report.studentId, anchorWeek],
@@ -248,63 +251,47 @@ export function CoachStudentPlanningTab({
 
   return (
     <View style={{ gap: space.md }}>
-      <PanelCard style={{ gap: space.sm }}>
-        <AppText variant="cardTitle" style={{ textAlign: "center" }}>
-          {formatWeekRangeLabel(anchorWeek, shiftDate(anchorWeek, 6), locale)}
+      <View style={{ gap: space.xs }}>
+        <AppText accessibilityRole="header" variant="sectionHeading">{copy("report_plan_week")}</AppText>
+        <AppText variant="caption" tone="secondary">
+          {copy("plan_panel_subtitle", { name: firstName(report.studentDisplayName) })}
         </AppText>
-        <View style={styles.weekBar}>
-          <Button
-            label={t("pager_prev")}
-            variant="secondary"
-            onPress={() => {
-              const prev = shiftDate(anchorWeek, -7);
-              setAnchorWeek(prev);
-              setSelectedDate(prev < today ? today : prev);
-            }}
-            style={{ flex: 1 }}
-          />
-          <Button
-            label={t("pager_next")}
-            variant="secondary"
-            onPress={() => {
-              const next = shiftDate(anchorWeek, 7);
-              setAnchorWeek(next);
-              setSelectedDate(next > maxDate ? maxDate : next);
-            }}
-            style={{ flex: 1 }}
-          />
-        </View>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayStrip}>
-          {days.map((iso) => {
-            const disabled = iso < today || iso > maxDate;
-            const count = (tasksQuery.data ?? []).filter((x) => x.taskDate === iso).length;
-            const dCount = drafts.filter((x) => x.taskDate === iso).length;
-            return (
-              <Chip
-                key={iso}
-                label={`${formatWeekdayShort(iso, locale)} ${iso.slice(8)}${count || dCount ? ` (${count + dCount})` : ""}`}
-                selected={selectedDate === iso}
-                tone={disabled ? "default" : "coach"}
-                onPress={disabled ? undefined : () => setSelectedDate(iso)}
-              />
-            );
-          })}
-        </ScrollView>
-
-        {dayTasks.length > 0 ? (
-          <View style={{ gap: 4 }}>
-            <AppText variant="caption" tone="secondary">
-              {t("planning_existing")}
+      </View>
+      <PlanningWeekHeader
+        week={anchorWeek}
+        selected={selectedDate}
+        today={today}
+        maxDate={maxDate}
+        countTasks={(day) =>
+          (tasksQuery.data ?? []).filter((task) => task.taskDate === day).length +
+          drafts.filter((task) => task.taskDate === day).length
+        }
+        onWeek={(week) => {
+          setAnchorWeek(week);
+          setSelectedDate(today >= week && today <= shiftDate(week, 6) ? today : week);
+        }}
+        onSelect={setSelectedDate}
+      />
+      {tasksQuery.isLoading ? <Skeleton height={56} /> : tasksQuery.isError ? (
+        <StateView
+          title={tCommon("error_title")}
+          body={extractMentorshipError(tasksQuery.error, tCommon("error_body"))}
+          actionLabel={tCommon("retry")}
+          onAction={() => void tasksQuery.refetch()}
+          tone="error"
+        />
+      ) : (
+        <View style={{ gap: space.xs }}>
+          <AppText variant="cardTitle">
+            {copy("plan_panel_day", { date: formatDisplayDate(`${selectedDate}T12:00:00.000Z`, locale) })}
+          </AppText>
+          {dayTasks.length > 0 ? dayTasks.map((task) => (
+            <AppText key={task.id} variant="caption">
+              • {task.title} {task.subject ? `(${task.subject})` : ""}
             </AppText>
-            {dayTasks.map((task) => (
-              <AppText key={task.id} variant="caption">
-                • {task.title} {task.subject ? `(${task.subject})` : ""}
-              </AppText>
-            ))}
-          </View>
-        ) : null}
-      </PanelCard>
+          )) : <AppText variant="caption" tone="secondary">{copy("plan_panel_empty")}</AppText>}
+        </View>
+      )}
 
       <PanelCard style={{ gap: space.sm }}>
         <PanelCardTitle>
@@ -456,13 +443,18 @@ export function CoachStudentPlanningTab({
             disabled={assignMutation.isPending}
             onPress={() => setSaveTplOpen(true)}
           />
-          <Button
-            label={t("assign_action", { count: drafts.length })}
-            loading={assignMutation.isPending}
-            onPress={() => assignMutation.mutate()}
-          />
         </PanelCard>
       ) : null}
+
+      <MentorshipActions>
+        <MentorshipAction label={copy("confirm_cancel")} disabled={assignMutation.isPending} tone="quiet" onPress={onClose} />
+        <Button
+          label={t("assign_action", { count: drafts.length })}
+          disabled={drafts.length === 0}
+          loading={assignMutation.isPending}
+          onPress={() => assignMutation.mutate()}
+        />
+      </MentorshipActions>
 
       <PlanningTemplateSheets
         saveVisible={saveTplOpen}
@@ -480,7 +472,6 @@ export function CoachStudentPlanningTab({
 }
 
 const styles = StyleSheet.create({
-  weekBar: { flexDirection: "row", alignItems: "center", gap: 8 },
   dayStrip: { flexDirection: "row", gap: 8, paddingVertical: 4 },
   btnRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   wideActionBtn: { flexGrow: 1, minWidth: 190 },

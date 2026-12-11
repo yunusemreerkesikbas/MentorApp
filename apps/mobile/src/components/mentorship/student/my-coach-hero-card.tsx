@@ -5,8 +5,9 @@ import type { MyCoachDto } from "@mentor/types";
 import { formatDisplayDate } from "../../../lib/display-date.js";
 import { useLocale, useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
-import { PanelCard } from "../../panel/primitives.js";
-import { AppText, Button } from "../../ui/index.js";
+import { CompanionBubble } from "../../panel/companion-bubble.js";
+import { LedgeButton, PanelCard } from "../../panel/primitives.js";
+import { AppText } from "../../ui/index.js";
 import { CoachAvatar, CoachClaimsView } from "../coach-identity-badges.js";
 
 export function MyCoachHeroCard({
@@ -31,25 +32,16 @@ export function MyCoachHeroCard({
   return (
     <PanelCard style={{ gap: space.md }}>
       {welcome ? (
-        <View
-          style={[
-            styles.banner,
-            { backgroundColor: palette.coachAccentSoft, borderRadius: radii.inner },
-          ]}
-        >
-          <AppText variant="caption" tone="coach">
-            {t("my_coach_welcome", { name: coach.coachDisplayName })}
-          </AppText>
-        </View>
+        <CompanionBubble mood="happy" text={t("my_coach_welcome", { name: coach.coachDisplayName })} />
       ) : null}
 
       <View style={styles.headerRow}>
-        <CoachAvatar name={coach.coachDisplayName} size={56} />
+        <CoachAvatar name={coach.coachDisplayName} size={72} />
         <View style={{ flex: 1, gap: 2 }}>
           <AppText variant="caption" tone="coach">
             {t("my_coach_eyebrow")}
           </AppText>
-          <AppText variant="title">{coach.coachDisplayName}</AppText>
+          <AppText accessibilityRole="header" variant="sectionHeading">{coach.coachDisplayName}</AppText>
           {metaParts.length > 0 ? (
             <AppText variant="caption" tone="secondary">
               {metaParts.join(" · ")}
@@ -96,11 +88,15 @@ export function MyCoachHeroCard({
           <AppText variant="caption" tone="warning">
             {t("sponsored_premium_pending")}
           </AppText>
-          <Button
-            label={t("open_phone_settings_cta")}
-            variant="secondary"
+          <LedgeButton
+            accessibilityLabel={t("open_phone_settings_cta")}
+            variant="outline"
             onPress={() => router.push("/(app)/(tabs)/settings" as never)}
-          />
+          >
+            {(ink) => <AppText variant="cardTitle" style={{ color: ink, textAlign: "center" }}>
+              {t("open_phone_settings_cta")}
+            </AppText>}
+          </LedgeButton>
         </View>
       ) : null}
 
@@ -128,7 +124,6 @@ export function MyCoachHeroCard({
               styles.noteBox,
               {
                 backgroundColor: palette.coachAccentSoft,
-                borderColor: palette.coachAccent,
                 borderRadius: radii.inner,
               },
             ]}
@@ -164,7 +159,6 @@ const styles = StyleSheet.create({
   },
   noteBox: {
     padding: 12,
-    borderWidth: 1,
     gap: 4,
   },
 });

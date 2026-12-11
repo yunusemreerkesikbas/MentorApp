@@ -1,4 +1,6 @@
 export const visionEn = {
+  "noteWriting": "Puhu is preparing a note for you…",
+  "noteLabel": "Puhu",
   "desk": "My notebooks",
   "home": "Vision board",
   "editor": "Edit collage",
@@ -16,7 +18,9 @@ export const visionEn = {
   "photos": "Photos",
   "shareRoom": "Share with community",
   "publishBoard": "Show on dashboard",
-  "noGoal": "Set a goal to start your collage.",
+  "noGoalTitle": "Pick your goal first",
+  "noGoalBody": "The board is built around your goal. Choose it on the map and this page will be waiting.",
+  "noGoalCta": "Choose my goal",
   "searchTarget": "Find a city or target",
   "clearTarget": "Clear selection",
   "remove": "Remove layer",

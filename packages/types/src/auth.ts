@@ -46,3 +46,9 @@ export interface AvatarUploadUrlDto {
   expiresAt: string;
   maxBytes: number;
 }
+
+export interface GoogleMobileStartResponse {
+  browserUrl: string;
+  id: string;
+  verifier: string;
+}

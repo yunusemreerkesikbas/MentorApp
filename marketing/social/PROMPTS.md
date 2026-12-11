@@ -774,3 +774,198 @@ colours and Puhu's glasses and outfit. Only change: <SON POZ>. No text anywhere.
 
 ChatGPT düzenlerken renkleri ya da ışığı kaydırırsa bitiş karesini kullanma. Kling iki kare
 arasında renk geçişi yapar ve oda kayar.
+
+## 7. Puhu oynuyor · kısa yerli videolar (5 sn, 9:16)
+
+Akışta reklam gibi değil, Puhu'nun kendi videosu gibi duran dört kısa klip. Strateji:
+`docs/plans/2026-11-15-social-growth-strategy-design.md` ("Puhu oynuyor" hattı). Yazıyı kitte ben
+eklerim; görüntü modelinden yazı isteme. Kurallar 6. bölümdekiyle aynı: tek espri, net bir son
+poz, sabit kamera, parıltı ve toz yok, üstteki %30 düz duvar (yazı oraya gelir).
+
+Sıra: önce ChatGPT'de başlangıç karesi, sonra Kling'de klip. Referans olarak kitteki iki 3D Puhu'yu
+ekle: `public/art/puhu-host.png` ve `public/art/p1-referee-whistle.png`.
+
+### Başlangıç karesi (ChatGPT, dört klip için ortak kalıp)
+
+```
+Use the two attached images as the character reference: the same white fluffy plush owl with
+round blue glasses, light blue ear tufts and a small blue heart on the chest. No whistle, no bow
+tie. Vertical 9:16 image, 3D plush toy look, soft studio light. <SAHNE>. The top 30% of the frame
+is a plain flat wall in cape blue #2F55D4 with nothing on it. No text, no logos, no other
+characters.
+```
+
+`<SAHNE>` yerine klibin satırını koy:
+- **A:** `Puhu stands on a wooden desk next to a big round ringing alarm clock, one wing raised above it, looking at the camera with a determined grin`
+- **B:** `Puhu stands at the left edge of the frame on a wooden desk; a smartphone lies face down at the right edge of the desk`
+- **C:** `Puhu stands next to an empty wooden chair pulled slightly away from a round study table with open books on it`
+- **D:** `Puhu stands on a wooden desk holding a white sheet of paper with both wings, the paper facing the camera and completely blank`
+
+### A · Alarm (kanca: "Alarm çaldı. Erteleme yok!")
+
+```
+0-1 s: The alarm clock shakes hard, ringing. Puhu winds his wing far back, big anticipation.
+1-2 s: He slaps the top of the clock; it squashes flat and pops back, silent. Puhu bounces from the hit.
+2-3.5 s: He hops forward to the front edge of the desk in two quick hops, leaning toward the camera.
+3.5-5 s: He points one wing straight at the viewer, eyebrows down, beak in a cheeky grin. Hold.
+Cartoon timing, snappy, anticipation and overshoot, short holds. Locked camera. The desk and the
+wall stay exactly the same; the top third stays empty.
+```
+
+### B · Telefon bende (kanca: "Telefon bende. Sen çalış.")
+
+```
+0-1 s: Puhu notices the phone, eyes go wide, body leans toward it.
+1-2 s: He dashes across the desk in a blur of small steps and grabs the phone with both wings.
+2-3.5 s: He spins around and hides the phone behind his back, standing tall, chest out.
+3.5-5 s: He shakes his head "no" twice, quick, then gives a wide innocent smile at the camera. Hold.
+Cartoon timing, snappy, squash and stretch. Locked camera. The phone screen is never shown. The
+desk and the wall stay exactly the same; the top third stays empty.
+```
+
+### C · Bu sandalye boş (kanca: "Bu sandalye boş. Gel.")
+
+```
+0-1 s: Puhu looks at the empty chair, then at the camera, then at the chair again, fast.
+1-2.5 s: He grabs the chair back with both wings and drags it out with a big pull, leaning far back.
+2.5-3.5 s: He pats the seat twice with one wing, dust-free, quick and bouncy.
+3.5-5 s: He waves the viewer over with a big sweeping wing and an open-beak smile. Hold.
+Cartoon timing, snappy, anticipation and overshoot. Locked camera. The table, the books and the
+wall stay exactly the same; the top third stays empty.
+```
+
+### D · Kutlama (kanca: "Denemede 3 net arttı. Kutlama serbest!")
+
+```
+0-1 s: Puhu stares at the sheet, eyes scanning left to right, body frozen.
+1-2 s: His eyes pop wide, he jumps straight up with the sheet over his head.
+2-3.5 s: He lands and does one fast full spin on one foot, the sheet trailing behind him.
+3.5-5 s: He holds the sheet up toward the camera with both wings, beak wide open, cheering. Hold.
+Cartoon timing, snappy, squash on the landing. Locked camera. The sheet stays blank the whole
+time (the number is added later). The desk and the wall stay exactly the same; the top third stays empty.
+```
+
+Negatif ek (hepsi için): `text, letters, numbers, logos, watermark, extra owls, green owl, glow, particles, camera movement, slow floaty motion`.
+
+Çekim kontrolü: Puhu modelde mi (gözlük, kalp, mavi kulak tüyleri)? Son poz net mi? Üstteki duvar
+boş mu? Hareket hızlı ve abartılı mı? Biri tutmuyorsa yeniden üret; düzeltmeye çalışma.
+
+## 8. POV serisi · Aralık 2026 (6–10 sn, 9:16)
+
+Takipçi kazandıracak "Puhu oynuyor" hattının ilk partisi. Karar: 2026-12-09, sahip dördünü de seçti.
+Her klip aynı kalıpta: ilk saniyede POV yazısı + Puhu hareketi, ortada tek espri, sonda gerçek uygulama
+ekranı (kurguda ben eklerim) ve logo. Yazı, telefon ekranı ve damgalar kurguda; modelden yazı isteme.
+
+Sıra: §7'deki ortak başlangıç kalıbıyla ChatGPT'de kare (aynı iki referans: `public/art/puhu-host.png`,
+`public/art/p1-referee-whistle.png`), sonra Kling 5 sn. Kurallar §6 "AI görüntüsünden nasıl kaçıyoruz"
+ile aynı. Negatif: §7 sonundaki satır. Dosyaları `art-source.local/social/gen/pov-E.mp4` … `pov-H.mp4`
+diye kaydet; ChatGPT karesini 9:16'ya ben uzatırım, istersen önce bana ver.
+
+Telefon ekranı görünen her karede ekran düz `#00FF00` yeşil olsun; ekranı ben gerçek uygulama
+görüntüsüyle değiştiririm.
+
+### E · Annen sordu
+
+Kanca: `Annen: "Ders çalışıyor musun?"` → ters çevirdiği telefonda `Ben:` → gerçek odak sayacı `25:00`
+→ son yazı `...ve gerçekten 25 dakika çalıştı.`
+
+`<SAHNE>`:
+```
+Puhu sits slouched at a wooden desk, holding a smartphone close to his face with both wings, the screen
+turned away from the camera, a lazy happy grin; a closed textbook lies on the desk next to him
+```
+
+Kling:
+```
+0-1 s: Puhu slouches, grinning at the phone, one foot swinging.
+1-1.5 s: He freezes. His eyes snap hard to the left, ear tufts shoot straight up.
+1.5-2.5 s: Lightning fast: he sits bolt upright, flips the phone around so its screen faces the camera
+and pushes his glasses up with one wing tip.
+2.5-5 s: He holds the phone out toward the camera with both wings, chest out, nodding twice with a wide
+innocent smile. Hold.
+The phone screen is flat pure green #00FF00 whenever it faces the camera. Cartoon timing, snappy,
+anticipation and overshoot. Locked camera. The desk, the book and the wall stay exactly the same; the
+top third stays empty.
+```
+
+### F · Masa düzenleme
+
+Kanca: `Ders çalışmaya oturdun.` → `40 dakika masa düzenledin.` → son kare gerçek plan ekranı,
+yazı `Masa hazır. Şimdi 25 dakika.`
+
+`<SAHNE>`:
+```
+Puhu stands on a wooden desk behind a closed textbook; next to the book there is a mug with pencils and
+five loose pencils lying crooked on the desk
+```
+
+Kling:
+```
+0-2 s: Turbo tidying: Puhu lines up the five loose pencils in a perfect row at blurring speed, tapping
+each one into place, then squares the closed book with two quick shoves.
+2-3 s: He hops back, wing on chin, admiring the row, eyes half closed in pride.
+3-3.5 s: He leans in and nudges one pencil a tiny bit, very precise.
+3.5-5 s: He looks at the camera, then down at the closed book, then back at the camera, eyes popping
+wide in an "oops" face, beak open. Hold.
+The book stays closed the whole time. No new objects. Cartoon timing, snappy, squash and stretch.
+Locked camera. The desk and the wall stay exactly the same; the top third stays empty.
+```
+
+### G · Mola 45 dakika
+
+Kanca: `Mola: 5 dakika.` → `Sen: 45 dakika.` → son kare gerçek odak sayacı, yazı `Sayaç seni bekliyor.`
+
+`<SAHNE>`:
+```
+Puhu lies sprawled on his back on a small round cushion on the floor, wings behind his head, feet up,
+relaxed grin; a big round alarm clock stands on the floor at the right edge of the frame
+```
+
+Kling:
+```
+0-1 s: Puhu lounges, swinging one foot, eyes half closed, totally relaxed.
+1-1.5 s: He glances at the clock, looks away, then snaps back to it in a double take, eyes popping.
+1.5-3 s: He launches off the cushion straight up, flails mid-air for a beat, lands and sprints out of
+the frame to the left in a blur of tiny steps.
+3-5 s: The cushion keeps bouncing from his launch and slowly settles. The clock stays where it is.
+Cartoon timing, big anticipation, fast exit, overshoot. Locked camera. The floor, the clock and the
+wall stay exactly the same; the top third stays empty.
+```
+
+### H · Deneme bitti
+
+Kanca: `Deneme bitti.` → `İlk iş:` → kurguda kâğıda kırmızı `işlem hatası!` notu ve yeşil `ÇÖZDÜM`
+damgası (kitteki Yanlış Defterim parçaları) → son kare gerçek Yanlış Defterim ekranı.
+
+`<SAHNE>`:
+```
+Puhu stands on a wooden desk next to a single blank white sheet of paper and a roll of clear tape;
+an open notebook lies flat in front of him, its pages blank
+```
+
+Kling:
+```
+0-1 s: Puhu drops onto the desk with a big relieved exhale, wiping his brow with one wing.
+1-2.5 s: He grabs the tape roll and pulls out a long strip with a huge stretch, leaning far back.
+2.5-4 s: He slaps the sheet onto the open notebook page and smooths the tape down with both wings,
+fast and bouncy.
+4-5 s: He spins to the camera and gives a big proud salute, beak wide open. Hold.
+The paper and the notebook stay blank the whole time (marks are added later). No new objects.
+Cartoon timing, snappy, squash on the slap. Locked camera. The desk and the wall stay exactly the same;
+the top third stays empty.
+```
+
+### Kurgu (ben yaparım)
+
+- Süre 6–10 sn: Kling klibi + 1,5–2 sn gerçek uygulama ekranı + 1 sn logo. İlk karede hareket ve yazı
+  birlikte gelir; boş açılış yok.
+- Yazılar üstteki %30 düz duvarda, en fazla iki satır, satırda 3–5 kelime. Story/Reel arayüzü için alt
+  250 px boş.
+- Uygulama ekranları gerçek: odak sayacı (E, G), plan (F), Yanlış Defterim (H). Emülatörden alınır, demo
+  hesabın verisiyle.
+- Müzik videoya gömülür (Reels ve TikTok aynı dosya). Bildirim, "vuş", damga sesi gibi efektler §6'daki
+  listeden.
+- Bitiş kartı yalnız logo. "Çok yakında" ya da mağaza rozeti yok; çağrı açıklamada.
+- Açıklama kalıbı: ilk satır aranan bir ifade (ör. `YKS'ye çalışırken telefonu bırakamıyorsan`), sonra
+  tek cümle espri, son satır `App Store'a geldiğimiz gün ilk sen duy: takip et.` Etiket en fazla 5:
+  `#yks #tyt #dersçalışma #pomodoro #puhukoç` (H için `#pomodoro` yerine `#deneme`).

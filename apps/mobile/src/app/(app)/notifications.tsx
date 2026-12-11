@@ -5,7 +5,6 @@ import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-q
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiClientError } from "@mentor/api-client";
 import type { UserNotificationDto } from "@mentor/types";
-import { NotificationChannelsCard } from "../../components/notifications/notification-channels-card.js";
 import { NotificationRow } from "../../components/notifications/notification-row.js";
 import {
   NotificationsEmpty,
@@ -235,17 +234,16 @@ export default function NotificationsScreen() {
           )
         }
         ListFooterComponent={
-          <View style={{ paddingHorizontal: space.xl, paddingTop: space.xl, gap: space.lg }}>
-            {listQuery.hasNextPage ? (
+          listQuery.hasNextPage ? (
+            <View style={{ paddingHorizontal: space.xl, paddingTop: space.xl }}>
               <Button
                 label={t("load_more")}
                 variant="secondary"
                 loading={listQuery.isFetchingNextPage}
                 onPress={() => void listQuery.fetchNextPage()}
               />
-            ) : null}
-            <NotificationChannelsCard />
-          </View>
+            </View>
+          ) : undefined
         }
       />
 

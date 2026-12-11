@@ -9,7 +9,7 @@
 
 `AIModule` is the intelligence layer of PuhuKoç. It uses **structured context injection (never model
 training or fine-tuning)** over a provider-neutral `LlmPort` (`OpenAI` default) and `VisionPort`
-(`Gemini Flash` / `OpenAI`).
+(`OpenAI` in production; `Gemini` kept as an env-switch fallback).
 
 - **Identity & Voice (`docs/copy/voice.md`):**
   - In user-facing UI and chrome, the AI coach is named **Puhu** (`"Puhu, yapay zekâ koçun"`, `"Puhu’yla planla"`; Turkish writes `"yapay zekâ"`, never `"AI"`).
@@ -68,6 +68,18 @@ training or fine-tuning)** over a provider-neutral `LlmPort` (`OpenAI` default) 
 
 ## 4. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-07 — Puhu chat uses a solid canvas.** Open Puhu on web or mobile to see the white light-theme background. The composer footer reminds students that personal details are optional and links to the privacy policy, which explains how messages may be transferred. Text can wrap when space is limited. See [web composer](../../apps/web/src/app/%5Blocale%5D/%28app%29/coach/_components/coach-composer.tsx) and [mobile composer](../../apps/mobile/src/components/coach/coach-chat-chrome.tsx).
+
+- **2026-12-07 — Mobile chat explains insufficient balance.** When the API denies a new message because of insufficient balance, the composer explains the reason and hides the remaining daily count until sending is available again. Saved conversations stay readable, and the composer does not display a balance or per-message price. See [mobile composer access](../../apps/mobile/src/lib/coach-composer-access.ts) and [composer](../../apps/mobile/src/components/coach/coach-chat-chrome.tsx).
+
+- **2026-12-09 — One provider: OpenAI `gpt-6-luna` for text and vision.** `gemini-2.0-flash` (the old vision default) was shut down by Google on 2026-06-01 and `gpt-4o-mini` retires on 2027-01-14. render.yaml now sets `OPENAI_MODEL=gpt-6-luna` and `VISION_PROVIDER=openai`. GPT-5 and later reasoning models reject `temperature`, so the OpenAI adapters send `reasoning.effort` (`minimal` for the GPT-5 family, `none` for newer models) instead, which keeps the small output caps for the answer. Prompt eval (20 cases, 3 runs) showed at most 2 hard fails (one, `plan-adaptation-note-free-days-tr`, fails on every model) and fewer review warnings than `gpt-4o-mini` at about two-thirds of the cost. See [sampling params](../../apps/api/src/modules/ai/infrastructure/adapters/openai-responses.util.ts) and [model pricing](../../apps/api/src/config/ai-model-pricing.ts).
+- **2026-12-07 — Puhu chat chrome and copy parity.** Web hides the Coin balance on the Puhu chat route in desktop and mobile chrome. XP remains visible when enabled. Android and iOS show a Copy reply button on saved Puhu replies with localized clipboard feedback. The Expo Clipboard dependency must be present in the installed binary. See [web app navigation](../../apps/web/src/components/app-nav.tsx) and [mobile copy action](../../apps/mobile/src/components/coach/coach-copy-reply-button.tsx).
+- **2026-12-07 — Web history scroll position.** Load older messages from the top of a Puhu thread to read previous pages. The first existing message stays in place after React commits the older page, including when the last page removes the load button. The scroll anchor is discarded on failed requests or when switching threads. See [web transcript](../../apps/web/src/app/%5Blocale%5D/%28app%29/coach/_components/coach-transcript.tsx) and [history smoke cases](../../apps/web/e2e/coach.spec.ts).
+- **2026-12-07 — Shared monthly AI budget defaults to USD 10.** The application uses `ai.budget.monthly_cap_usd_cents=1000` in environments with no override. Verify the effective value under Admin → Config before rollout, since a persisted override takes precedence. The guard uses a UTC calendar month and reserves capacity before provider requests. See [the config catalog](../../apps/api/src/common/config/config.catalog.ts) and [the budget guard](../../apps/api/src/modules/ai/application/ai-budget.guard.ts).
+- **2026-12-06 — Mobile Puhu message history.** Open a long Puhu conversation and scroll to its oldest loaded message to use “Load older messages.” If that request fails, the transcript stays visible and offers a retry. The list keeps the reading position during a reply and exposes “Jump to latest messages” when scrolled away. Tapping a prompt focuses the draft, which still needs an explicit send. History uses the existing paginated messages endpoint. Related files include `apps/mobile/src/components/coach/coach-transcript.tsx`, `apps/mobile/src/lib/coach-message-history.ts`, and `apps/mobile/src/app/(app)/(tabs)/coach.tsx`.
+
+- **2026-11-27 — Puhu copy parity.** Open Puhu chat to see the localized privacy and chat allowance copy. On the Panel, the mood reply uses Puhu’s name in its badge on web and Android. Quota rules and data sharing behavior are unchanged. See the web message catalogs, `puhu-speech-modal.tsx`, and mobile `src/i18n/{tr,en}.ts`.
+
 - **2026-11-21 — Puhu mobile state hardening & controlled live OpenAI Android verification (`apps/mobile`):**
   - **What was done:** Eliminated initial `<CoachWelcome />` flash on thread hydration, bounded `<ScreenLoadingSkeleton />` inside `flex: 1; overflow: "hidden"` so `CoachComposer` stays above `RoleTabBar` on `360×760 dp`, gated starter/follow-up chips while loading or errored, added `StateView` retry recovery on `messagesQuery.isError`, disabled `TextInput` when `!canChat`, localized memory fact keys/values in TR & EN, surfaced `deleteMemoryMutation.error` and bubble `actionError` states, invalidated `["economy", "balance"]` in `refreshCoach` so `AppHeader` Coin updates right after a turn, and added bottom breathing room (`space.xl`) on `CoachWelcome`.
   - **Verification (Android `Puhu_Pixel`, live `AI_PROVIDER=openai` / `gpt-4o-mini`):** Verified official countdown interception (`0 Coin`, verbatim KPSS `39 gün · 30 Aralık 2026 · ÖSYM` card), live `gpt-4o-mini` turn (`607` prompt + `76` completion tokens, `50 -> 0 Coin`, calm `Companion` register without `!`), real `CREATE_PLAN_TASK` action confirmation (`Uygula -> Uygulandı`), automatic post-spend composer lock (`0 Coin < 50`), calibration & live `Açık/Kapalı` memory consent persistence, and API-offline `StateView` error recovery (`Yeniden dene` -> recovered transcript); temporary conversation/profile/ledger records cleaned afterward.
@@ -89,3 +101,15 @@ training or fine-tuning)** over a provider-neutral `LlmPort` (`OpenAI` default) 
 - **2026-09-23..26 — Adaptive Planning Brief & Mentorship Coach AI:** Shipped `plan-adaptation/brief` and human-coach AI briefs/homework suggestions (`MentorshipModule`).
 - **2026-08-01..02 — Personalized Mentor V2 & Community Coach Bridge:** Shipped `CoachTurnPlanner`, consent-based structured `coach_memory_facts`, confirmable message actions, and `/v1/forum/threads/:id/coach-bridge`.
 - **2026-07-15..20 — W3 MVP Foundation (`0012–0014`):** Shipped `LlmPort`/`VisionPort`, SSE streaming, pgvector RAG, official-info data card interceptor, and OpenAI Responses API eval suite.
+
+### 2026-12-08 · Mobile prelaunch hardening
+
+Official chat now searches published, verified articles by family and intent without a provider embedding. Date questions use the verified calendar. Active text and vision models require configured positive prices at boot. Editorial re-index jobs and incomplete provider responses still require billing reconciliation. See ChatService and ai-model-pricing.ts.
+
+Gemini adapters send credentials in the API-key header and omit upstream response bodies and exception text from diagnostics.
+
+### 2026-12-09 · Editorial indexing during the pilot
+
+Editorial embeddings default off. Publication and backfill skip enqueueing, and existing queued jobs finish without provider calls. Official answers continue using verified editorial records. Set EDITORIAL_EMBEDDINGS_ENABLED=true only for an approved indexing run and restart the API. The admin backfill processes missing vectors. Re-publish edited articles with stale vectors after enabling indexing. See EmbeddingService, ArticleEmbeddingListener and EmbedArticleHandler.
+
+- 2026-12-09 · Interrupted text completions. With the monthly cap enabled, text requests reserve the configured allowance until the next UTC month. Successful calls settle through the existing usage transaction. An interrupted call with reported tokens updates the same reservation using model pricing. Unknown provider usage retains the allowance, including on stream cancellation. Local quota rejection releases it. These holds affect admission and are excluded from the historical usage dashboard. See the privacy-preserving LLM adapter, OpenAI LLM adapter and AI budget guard.

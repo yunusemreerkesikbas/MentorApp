@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { coachInvitationWebLink } from "@mentor/core";
 import type {
   MentorshipCoachOverviewDto,
   MentorshipCoachRegistrationStateDto,
@@ -23,9 +24,11 @@ import { AppText, Button, ConfirmDialog, Skeleton } from "../../ui/index.js";
 export function CoachInviteSeatsCard({
   overview,
   registrationState,
+  inline = false,
 }: {
   overview: MentorshipCoachOverviewDto | null;
   registrationState: MentorshipCoachRegistrationStateDto | null;
+  inline?: boolean;
 }) {
   const t = useTranslations("students");
   const tCommon = useTranslations("common");
@@ -61,16 +64,16 @@ export function CoachInviteSeatsCard({
     void haptics.selection();
     try {
       await Share.share({
-        message: t("invite_share_message", { code: code.code }),
+        message: `${t("invite_share_message", { code: code.code })}\n${coachInvitationWebLink(code.code, locale)}`,
       });
     } catch {
       // User cancelled share sheet
     }
   }
 
-  return (
-    <PanelCard style={{ gap: space.sm }}>
-      <PanelCardTitle>{t("invite_seats_title")}</PanelCardTitle>
+  const contents = (
+    <>
+      {!inline ? <PanelCardTitle>{t("invite_seats_title")}</PanelCardTitle> : null}
 
       {state.kind === "loading" ? (
         <Skeleton height={96} />
@@ -196,7 +199,10 @@ export function CoachInviteSeatsCard({
           rotateMutation.mutate();
         }}
       />
-    </PanelCard>
+    </>
+  );
+  return inline ? <View style={{ gap: space.sm }}>{contents}</View> : (
+    <PanelCard style={{ gap: space.sm }}>{contents}</PanelCard>
   );
 }
 

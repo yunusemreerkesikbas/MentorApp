@@ -1,9 +1,10 @@
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import type { QuestProgressView } from "@mentor/types";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "../ui/text.js";
+import { RewardedQuestRow } from "../ads/rewarded-quest-row.js";
 import { BottomSheet, ProgressLine } from "./primitives.js";
 
 type Section = "quests_section_daily" | "quests_section_weekly" | "quests_section_milestone";
@@ -20,16 +21,19 @@ const DESTINATIONS: Partial<Record<NonNullable<QuestProgressView["action"]>, Que
 /**
  * Every quest in one sheet (the web's `EconomyQuestsCard` behind "Tüm görevler"), grouped the way
  * the web's tabs are. Subscription quests are left out with the other Premium calls, until the app
- * can sell Premium itself; the rewarded-ad offer is web-only.
+ * can sell Premium itself. The daily section ends with the rewarded-ad row (Coin for a short ad).
  */
 export function QuestsSheet({
   visible,
   quests,
   onClose,
   onGo,
+  onRetry,
 }: {
   visible: boolean;
   quests: QuestProgressView[];
+  /** Set when loading failed, so an empty list reads as an error with a retry, not as "no quests". */
+  onRetry?: () => void;
   onClose: () => void;
   onGo: (destination: QuestDestination) => void;
 }) {
@@ -54,27 +58,50 @@ export function QuestsSheet({
   ].filter((section) => section.quests.length > 0);
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} closeLabel={t("sheet_close")}>
-      <AppText accessibilityRole="header" style={styles.title}>
-        {t("quests_sheet_title")}
-      </AppText>
-      <ScrollView style={{ maxHeight: height * 0.62 }} contentContainerStyle={styles.list}>
-        {sections.map((section) => (
-          <View key={section.label} style={styles.section}>
-            <SectionLabel>{t(section.label)}</SectionLabel>
-            {section.quests.map((quest) => (
-              <QuestRow
-                key={quest.id}
-                quest={quest}
-                onGo={(destination) => {
-                  onClose();
-                  onGo(destination);
-                }}
-              />
-            ))}
-          </View>
-        ))}
-      </ScrollView>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      closeLabel={t("sheet_close")}
+      scrollable
+      sheetStyle={{ maxHeight: height * 0.78 }}
+      bodyContentStyle={styles.list}
+      header={
+        <AppText accessibilityRole="header" style={styles.title}>
+          {t("quests_sheet_title")}
+        </AppText>
+      }
+    >
+      {onRetry && sections.length === 0 ? (
+        <View style={styles.section}>
+          <AppText variant="caption" tone="danger" accessibilityRole="alert">{t("quests_load_error")}</AppText>
+          <Pressable accessibilityRole="button" onPress={onRetry} hitSlop={8} style={{ minHeight: 44, justifyContent: "center" }}>
+            <AppText style={{ fontWeight: "800" }}>{t("retry")}</AppText>
+          </Pressable>
+        </View>
+      ) : null}
+      {sections.map((section) => (
+        <View key={section.label} style={styles.section}>
+          <SectionLabel>{t(section.label)}</SectionLabel>
+          {section.quests.map((quest) => (
+            <QuestRow
+              key={quest.id}
+              quest={quest}
+              onGo={(destination) => {
+                onClose();
+                onGo(destination);
+              }}
+            />
+          ))}
+          {section.label === "quests_section_daily" ? (
+            <RewardedQuestRow
+              onStartSession={() => {
+                onClose();
+                onGo("study-session");
+              }}
+            />
+          ) : null}
+        </View>
+      ))}
     </BottomSheet>
   );
 }

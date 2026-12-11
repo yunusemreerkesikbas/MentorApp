@@ -28,3 +28,10 @@ export const CORRECTION_REASONS = [
   EconomyLedger.AI_CHAT_REFUND_REASON,
   EconomyLedger.STREAK_FREEZE_REFUND_REASON,
 ] as const;
+
+/**
+ * Coin sources with their own ceiling (rewarded ads: a daily limit per Istanbul day). They skip the
+ * rolling daily/weekly Coin cap and do not consume it, so study and invite rewards are never refused
+ * because of ads. Listed here so economy never imports the ads module.
+ */
+export const CAP_EXEMPT_COIN_SOURCES: readonly string[] = ["ad_reward"];

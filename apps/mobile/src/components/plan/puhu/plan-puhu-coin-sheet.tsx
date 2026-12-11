@@ -1,11 +1,15 @@
 import { useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { StarsIcon } from "@solar-icons/react-native/bold/stars";
 import { ClockCircleIcon } from "@solar-icons/react-native/linear/clock-circle";
 import { clockSuffix, planAccessView } from "@mentor/core";
 import type { PlanPreviewAccessDto } from "@mentor/types";
 import { nextAvailableParts, planNoticeText, type PlanCoinSheetState } from "../../../lib/plan-puhu.js";
-import { useTranslations } from "../../../providers/i18n-provider.js";
+import { premiumEn } from "../../../i18n/premium-en.js";
+import { premiumTr } from "../../../i18n/premium-tr.js";
+import { useLocale, useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
+import { WatchAdButton } from "../../ads/watch-ad-button.js";
 import { CoinsGlyph } from "../../navigation/app-header.js";
 import { FormSheet, ProgressLine } from "../../panel/primitives.js";
 import { Button } from "../../ui/index.js";
@@ -13,42 +17,52 @@ import { AppText } from "../../ui/text.js";
 import { UnlockCaption, UnlockConfirm, UnlockPips, UnlockRow } from "../../unlock/unlock-rows.js";
 
 /**
- * "Puhu'yla planla" on the Coin path (the web's `PlanCoinSheet` with purchases off): Coin first,
- * the wizard after. The phone never sells Premium, so there is no Premium row, trial or paywall.
+ * "Puhu'yla planla" on the Coin path (the web's `PlanCoinSheet`): Coin first, the wizard after. The
+ * Premium row shows only while the store channel is open (`premium`); closed, no Premium line at all.
  * `sheet: null` closes it; the last state stays drawn while it fades out.
  */
 export function PlanPuhuCoinSheet({
   offer,
   sheet,
   busy,
+  premium,
+  onPremium,
   onArm,
   onConfirm,
   onCancel,
   onRetry,
   onSaved,
+  onRewarded,
   onClose,
   onDismiss,
 }: {
   offer: PlanPreviewAccessDto | null;
   sheet: PlanCoinSheetState | null;
   busy: boolean;
+  /** The store channel is open: the sheet offers Premium next to Coin. */
+  premium: boolean;
+  onPremium: () => void;
   onArm: () => void;
   onConfirm: () => void;
   onCancel: () => void;
   onRetry: () => void;
   onSaved: () => void;
+  /** A rewarded ad paid Coin: the host re-reads the access offer. */
+  onRewarded: () => void;
   onClose: () => void;
   /** iOS: the sheet has finished closing (see `createDismissQueue`). */
   onDismiss?: () => void;
 }) {
   const t = useTranslations("planCoin");
+  const { locale } = useLocale();
+  const tPremium = locale === "en" ? premiumEn : premiumTr;
   const { palette } = useThemeTokens();
   const last = useRef<{ offer: PlanPreviewAccessDto; sheet: PlanCoinSheetState } | null>(null);
   if (offer && sheet) last.current = { offer, sheet };
   const shown = last.current;
   if (!shown) return null;
 
-  const view = planAccessView(shown.offer, false);
+  const view = planAccessView(shown.offer, premium);
   const { coinConfirmed: balance, dailyLimit: limit, dailyRemaining: remaining } = shown.offer;
   const resume = shown.sheet.resume;
   const cost = resume?.cost ?? shown.offer.cost ?? 0;
@@ -62,6 +76,13 @@ export function PlanPuhuCoinSheet({
       suffix: clockSuffix(time),
     });
   };
+
+  const premiumRow = (lead: boolean, flush = false) => (
+    <UnlockRow flush={flush} title={tPremium.planPremiumTitle} icon={<StarsIcon size={22} color={palette.ctaPlayBg} />}>
+      <UnlockCaption>{tPremium.planPremiumDetail}</UnlockCaption>
+      <Button label={tPremium.planPremiumCta} variant={lead ? "primary" : "secondary"} disabled={busy} onPress={onPremium} />
+    </UnlockRow>
+  );
 
   const body = (() => {
     if (confirming) {
@@ -118,12 +139,14 @@ export function PlanPuhuCoinSheet({
                     />
                   )}
                   {caption ? <UnlockCaption>{caption}</UnlockCaption> : null}
+                  {view.coin === "short" ? <WatchAdButton balance={balance} price={cost} onRewarded={onRewarded} /> : null}
                   {view.lead === "coin" ? (
                     <Button label={t("coin", { cost })} loading={busy} onPress={onArm} />
                   ) : null}
                 </UnlockRow>
               </>
             ) : null}
+            {view.premium ? premiumRow(view.lead === "premium", !view.coin) : null}
             <AppText variant="caption" tone="secondary" style={styles.savedDetail}>
               {t("saved_detail")}
             </AppText>
@@ -143,8 +166,10 @@ export function PlanPuhuCoinSheet({
             </UnlockRow>
           </View>
         );
-      case "notice":
       case "paywall":
+        if (premium) return premiumRow(true, true);
+      // falls through: the store channel is closed, so the phone says so instead
+      case "notice":
         return (
           <AppText variant="body" tone="secondary" style={styles.semibold}>
             {planNoticeText(shown.offer, t("phone_closed"))}

@@ -1,7 +1,7 @@
 "use client";
 import { CalendarDays, Check, Copy, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
 
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { Button, DataCard, Skeleton, SkeletonGroup } from "@mentor/ui";
 import {
@@ -109,6 +109,12 @@ export function CoachTranscript({
   const stateText = useTranslations("coach.chat");
   const bottomRef = useRef<HTMLDivElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const historyAnchorRef = useRef<{
+    conversationId: string | null;
+    firstMessageId: string;
+    row: HTMLElement;
+    top: number;
+  } | null>(null);
   const stickToBottomRef = useRef(true);
   const awayRef = useRef(false);
   const onAwayRef = useRef(onAwayFromBottomChange);
@@ -119,6 +125,22 @@ export function CoachTranscript({
   });
   const newestMessageId = messages.at(-1)?.id;
   const newestRole = messages.at(-1)?.role;
+  const firstMessageId = messages[0]?.id;
+
+  useLayoutEffect(() => {
+    const anchor = historyAnchorRef.current;
+    if (!anchor) return;
+    const log = logRef.current;
+    if (olderMessagesError || activeConversationId !== anchor.conversationId || !log?.contains(anchor.row)) {
+      historyAnchorRef.current = null;
+      return;
+    }
+    if (firstMessageId === anchor.firstMessageId) return;
+
+    historyAnchorRef.current = null;
+    const top = anchor.row.getBoundingClientRect().top - log.getBoundingClientRect().top;
+    log.scrollTo({ top: log.scrollTop + top - anchor.top, behavior: "instant" });
+  }, [activeConversationId, firstMessageId, olderMessagesError]);
 
   useEffect(() => {
     if (!scrollToBottomRef) return;
@@ -181,14 +203,16 @@ export function CoachTranscript({
 
   async function loadOlder() {
     const log = logRef.current;
-    const previousHeight = log?.scrollHeight ?? 0;
-    const previousScroll = log?.scrollTop ?? 0;
+    const row = log?.querySelector<HTMLElement>("[data-coach-message]");
+    if (log && row && firstMessageId) {
+      historyAnchorRef.current = {
+        conversationId: activeConversationId,
+        firstMessageId,
+        row,
+        top: row.getBoundingClientRect().top - log.getBoundingClientRect().top,
+      };
+    }
     await onLoadOlder();
-    window.requestAnimationFrame(() => {
-      if (!log) return;
-      const addedHeight = log.scrollHeight - previousHeight;
-      log.scrollTop = previousScroll + addedHeight;
-    });
   }
   // ↻ appears only under the newest coach reply — older ones are history, not candidates.
   const lastCoachId = [...messages]
@@ -387,6 +411,7 @@ function MessageBubble({
   const isUser = message.role === "user";
   return (
     <motion.div
+      data-coach-message
       className={`flex ${isUser ? "justify-end" : "justify-start"}`}
       initial={reduceMotion ? false : isUser ? chatBubbleInitial : { opacity: 0 }}
       animate={chatBubbleAnimate}

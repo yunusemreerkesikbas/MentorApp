@@ -18,7 +18,12 @@ export class TurnstileService {
 
   constructor(private readonly config: ConfigService<Env, true>) {}
 
-  async assertValid(token: string | undefined, expectedAction?: string): Promise<void> {
+  async assertValid(
+    token: string | undefined,
+    expectedAction?: string,
+    options?: { mobileBypass?: boolean },
+  ): Promise<void> {
+    if (options?.mobileBypass === true) return;
     const secret = this.config.get("TURNSTILE_SECRET_KEY", { infer: true });
     const production = this.config.get("NODE_ENV", { infer: true }) === "production";
     if (!secret?.trim()) {

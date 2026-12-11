@@ -1,5 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { ApiClientError } from "@mentor/api-client";
 import { FORUM_REACTION_EMOJIS, ModerationTargetType, type ForumPollView } from "@mentor/types";
 import { BookmarkIcon as BookmarkSolidIcon } from "@solar-icons/react-native/bold/bookmark";
@@ -9,8 +20,9 @@ import { LikeIcon } from "@solar-icons/react-native/linear/like";
 import { MenuDotsIcon } from "@solar-icons/react-native/linear/menu-dots";
 import { SmileCircleIcon } from "@solar-icons/react-native/linear/smile-circle";
 import { useQueryClient } from "@tanstack/react-query";
+import { communityContentActions } from "../../lib/community-edit.js";
 import { deriveQuestionStatus, type CommunityPostModel } from "../../lib/community-view.js";
-import { bookmarkThread, deleteForumThread, setHelpfulVote, toggleThreadReaction } from "../../lib/forum-api.js";
+import { bookmarkThread, deleteForumThread, setForumThreadPinned, setHelpfulVote, toggleThreadReaction } from "../../lib/forum-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { formatNotificationTime } from "../../lib/notifications-view.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
@@ -18,10 +30,23 @@ import { useAuth } from "../../providers/auth-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
 import { ActionSheet, PanelCard, type SheetAction } from "../panel/primitives.js";
-import { AppText, Chip } from "../ui/index.js";
+import { AppText, Chip, EASE_OUT } from "../ui/index.js";
+import { AttachmentGallery } from "./attachment-gallery.js";
 import { CommunityAvatar } from "./community-avatar.js";
+import { useCommunityCopy } from "./community-copy.js";
+import { CommunityEditSheet } from "./community-edit-sheet.js";
 import { ForumPollCard } from "./forum-poll-card.js";
-import { DeleteForumConfirmDialog, ReportReasonSheet, type ReportTarget } from "./moderation-sheets.js";
+import {
+  BlockUserDialog,
+  DeleteForumConfirmDialog,
+  ReportReasonSheet,
+  useBlocksCopy,
+  type BlockTarget,
+  type ReportTarget,
+} from "./moderation-sheets.js";
+
+const PICKER_ENTER = FadeIn.duration(150);
+const PICKER_EXIT = FadeOut.duration(120);
 
 export function FeedPostCard({
   post,
@@ -47,6 +72,7 @@ export function FeedPostCard({
   const { locale } = useLocale();
   const { palette, radii } = useThemeTokens();
   const t = useTranslations("community");
+  const copy = useCommunityCopy();
   const tNotif = useTranslations("notifications");
   const toast = useToast();
 
@@ -58,9 +84,41 @@ export function FeedPostCard({
   const [bookmarked, setBookmarked] = useState(post.myBookmarked);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const pinning = useRef(false);
+  const reduced = useReducedMotion();
+  const helpfulScale = useSharedValue(1);
+  const bookmarkScale = useSharedValue(1);
+
+  const triggerPop = (sv: typeof helpfulScale) => {
+    if (reduced) return;
+    sv.set(0.88);
+    sv.set(
+      withSequence(
+        withTiming(1.12, { duration: 100, easing: EASE_OUT }),
+        withSpring(1, { duration: 220, dampingRatio: 0.72, reduceMotion: ReduceMotion.System }),
+      ),
+    );
+  };
+
+  const helpfulStyle = useAnimatedStyle(() => ({ transform: [{ scale: helpfulScale.get() }] }));
+  const bookmarkStyle = useAnimatedStyle(() => ({ transform: [{ scale: bookmarkScale.get() }] }));
+
+  async function handlePin() {
+    if (pinning.current) return;
+    pinning.current = true;
+    try {
+      await setForumThreadPinned(post.id, !post.isPinned);
+      await queryClient.invalidateQueries({ queryKey: ["forum"] });
+    } catch (error) {
+      toast.show(error instanceof ApiClientError ? error.message : t("action_failed"));
+    } finally {
+      pinning.current = false;
+    }
+  }
 
   useEffect(() => {
     setPoll(post.poll);
@@ -108,6 +166,7 @@ export function FeedPostCard({
   async function handleHelpful() {
     if (!post.canHelpfulVote) return;
     haptics.selection();
+    triggerPop(helpfulScale);
     const next = !myHelpful;
     setMyHelpful(next);
     setHelpfulCount((v) => Math.max(0, v + (next ? 1 : -1)));
@@ -123,6 +182,7 @@ export function FeedPostCard({
 
   async function handleBookmark() {
     haptics.selection();
+    triggerPop(bookmarkScale);
     const next = !bookmarked;
     setBookmarked(next);
     try {
@@ -149,12 +209,20 @@ export function FeedPostCard({
     }
   }
 
+  const tBlocks = useBlocksCopy();
+  const [blockTarget, setBlockTarget] = useState<BlockTarget | null>(null);
   const isOwn = Boolean(user && post.author.id === user.id);
   const allowDelete = post.canDelete || isOwn;
+  const { canEdit, canPin } = communityContentActions(post.capabilities, "thread");
   const menuActions: SheetAction[] = [
     { label: bookmarked ? t("bookmark_remove") : t("bookmark_add"), onPress: () => void handleBookmark() },
+    ...(canEdit ? [{ label: copy("edit"), onPress: () => setEditOpen(true) }] : []),
+    ...(canPin ? [{ label: copy(post.isPinned ? "unpin" : "pin"), onPress: () => void handlePin() }] : []),
     ...(!isOwn
       ? [{ label: t("report"), onPress: () => setReportTarget({ targetType: ModerationTargetType.THREAD, targetId: post.id }) }]
+      : []),
+    ...(!isOwn && post.author.id
+      ? [{ label: tBlocks("block_action"), onPress: () => setBlockTarget({ userId: post.author.id, name: post.author.displayName }) }]
       : []),
     ...(allowDelete ? [{ label: t("delete"), tone: "danger" as const, onPress: () => setDeleteOpen(true) }] : []),
   ];
@@ -178,7 +246,7 @@ export function FeedPostCard({
         </Pressable>
 
         <View style={styles.headerRight}>
-          {post.isPinned ? <Chip label={t("pin_badge")} tone="coach" /> : null}
+          {post.isPinned ? <Chip label={copy("pinned")} tone="coach" /> : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("actions_label")}
@@ -219,6 +287,8 @@ export function FeedPostCard({
         </AppText>
       </Pressable>
 
+      <AttachmentGallery attachments={post.attachments} compactSingle={excerptLines > 0} />
+
       {post.tags.length > 0 ? (
         <View style={styles.tagsRow}>
           {post.tags.map((tag) => (
@@ -234,7 +304,11 @@ export function FeedPostCard({
       {poll ? <ForumPollCard poll={poll} onUpdated={setPoll} /> : null}
 
       {pickerOpen ? (
-        <View style={[styles.pickerRow, { backgroundColor: palette.surfaceAlt, borderColor: palette.border, borderRadius: radii.pill }]}>
+        <Animated.View
+          entering={PICKER_ENTER}
+          exiting={PICKER_EXIT}
+          style={[styles.pickerRow, { backgroundColor: palette.surfaceAlt, borderColor: palette.border, borderRadius: radii.pill }]}
+        >
           {FORUM_REACTION_EMOJIS.map((emoji) => (
             <Pressable
               key={emoji}
@@ -245,7 +319,7 @@ export function FeedPostCard({
               <AppText>{emoji}</AppText>
             </Pressable>
           ))}
-        </View>
+        </Animated.View>
       ) : null}
 
       <View style={[styles.footer, { borderTopColor: palette.playLine }]}>
@@ -287,19 +361,23 @@ export function FeedPostCard({
               accessibilityRole="button"
               disabled={!post.canHelpfulVote}
               onPress={() => void handleHelpful()}
-              style={[
-                styles.pillBtn,
-                {
-                  borderRadius: radii.pill,
-                  borderColor: myHelpful ? palette.ctaPlayEdge : palette.border,
-                  backgroundColor: myHelpful ? palette.playSelected : palette.surfaceAlt,
-                },
-              ]}
             >
-              <LikeIcon size={16} color={myHelpful ? palette.playSelectedInk : palette.secondary} strokeWidth={1.75} />
-              <AppText variant="caption" tabularNums style={{ color: myHelpful ? palette.playSelectedInk : palette.secondary, fontWeight: "700" }}>
-                {helpfulCount > 0 ? t("helpful_count", { count: helpfulCount }) : t("helpful")}
-              </AppText>
+              <Animated.View
+                style={[
+                  styles.pillBtn,
+                  {
+                    borderRadius: radii.pill,
+                    borderColor: myHelpful ? palette.ctaPlayEdge : palette.border,
+                    backgroundColor: myHelpful ? palette.playSelected : palette.surfaceAlt,
+                  },
+                  helpfulStyle,
+                ]}
+              >
+                <LikeIcon size={16} color={myHelpful ? palette.playSelectedInk : palette.secondary} strokeWidth={1.75} />
+                <AppText variant="caption" tabularNums style={{ color: myHelpful ? palette.playSelectedInk : palette.secondary, fontWeight: "700" }}>
+                  {helpfulCount > 0 ? t("helpful_count", { count: helpfulCount }) : t("helpful")}
+                </AppText>
+              </Animated.View>
             </Pressable>
           ) : null}
         </View>
@@ -317,17 +395,22 @@ export function FeedPostCard({
             onPress={() => void handleBookmark()}
             style={styles.iconBtn}
           >
-            {bookmarked ? (
-              <BookmarkSolidIcon size={20} color={palette.playSelectedInk} />
-            ) : (
-              <BookmarkLinearIcon size={20} color={palette.secondary} strokeWidth={1.75} />
-            )}
+            <Animated.View style={bookmarkStyle}>
+              {bookmarked ? (
+                <BookmarkSolidIcon size={20} color={palette.playSelectedInk} />
+              ) : (
+                <BookmarkLinearIcon size={20} color={palette.secondary} strokeWidth={1.75} />
+              )}
+            </Animated.View>
           </Pressable>
         </View>
       </View>
 
       <ActionSheet title={menuOpen ? t("actions_label") : null} actions={menuActions} onClose={() => setMenuOpen(false)} />
+      {editOpen ? <CommunityEditSheet target={{ kind: "thread", id: post.id, title: post.title, body: post.body }}
+        onClose={() => setEditOpen(false)} /> : null}
       <ReportReasonSheet target={reportTarget} onClose={() => setReportTarget(null)} />
+      <BlockUserDialog target={blockTarget} onClose={() => setBlockTarget(null)} />
       <DeleteForumConfirmDialog visible={deleteOpen} onCancel={() => setDeleteOpen(false)} onConfirm={() => void handleDeleteConfirm()} />
     </PanelCard>
   );

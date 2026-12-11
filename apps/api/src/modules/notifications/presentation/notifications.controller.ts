@@ -50,7 +50,7 @@ export class NotificationsController {
     @CurrentUser() user: RequestUser,
     @Body() body: MobilePushRegisterDto,
   ): Promise<void> {
-    return this.notifications.registerMobilePushToken(user.id, body);
+    return this.notifications.registerMobilePushToken(user.id, user.sessionId, body);
   }
 
   @Delete("mobile-push-tokens")
@@ -58,7 +58,7 @@ export class NotificationsController {
     @CurrentUser() user: RequestUser,
     @Body() body: MobilePushUnregisterDto,
   ): Promise<void> {
-    return this.notifications.unregisterMobilePushToken(user.id, body.token);
+    return this.notifications.unregisterMobilePushToken(user.id, user.sessionId, body.token);
   }
 
   @Get("preferences")

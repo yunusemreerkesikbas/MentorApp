@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { ApiClientError } from "@mentor/api-client";
 import type { StreakRescueView } from "@mentor/types";
 import { art } from "../../lib/art.js";
-import { purchaseStreakRescue } from "../../lib/coaching-api.js";
+import { fetchStreakRescue, purchaseStreakRescue } from "../../lib/coaching-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { WatchAdButton } from "../ads/watch-ad-button.js";
 import { AppText } from "../ui/text.js";
 import { BottomSheet, LedgeButton } from "./primitives.js";
 
@@ -41,7 +42,15 @@ export function StreakRescueSheet({
     setShown(offer);
   }, [offer]);
 
-  const close = () => setShown(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const refreshSeq = useRef(0);
+
+  const close = () => {
+    // A refresh still running for the closed offer must not warn on the next one.
+    refreshSeq.current += 1;
+    setShown(null);
+    setRefreshFailed(false);
+  };
 
   const rescue = async () => {
     if (busy) return;
@@ -59,6 +68,19 @@ export function StreakRescueSheet({
     }
   };
 
+  // A rewarded ad paid Coin: the shown offer catches up, so the sheet turns into the buy sheet.
+  // A failed refresh keeps the old offer and asks to try again: the Coin may already be there.
+  const refreshOffer = () => {
+    const seq = ++refreshSeq.current;
+    setRefreshFailed(false);
+    void fetchStreakRescue().then((fresh) => {
+      // Only the newest refresh may write: a slow older failure must not bring the warning back.
+      if (seq !== refreshSeq.current) return;
+      if (!fresh) return setRefreshFailed(true);
+      setShown((now) => (now && fresh.eligible && fresh.date === now.date ? fresh : now));
+    });
+  };
+
   const short = shown !== null && !shown.canAfford;
 
   return (
@@ -74,6 +96,17 @@ export function StreakRescueSheet({
               ? t("rescue_short_body", { cost: shown.cost })
               : t("rescue_body", { cost: shown.cost })}
           </AppText>
+          {short ? <WatchAdButton balance={shown.coinConfirmed} price={shown.cost} onRewarded={refreshOffer} /> : null}
+          {short && refreshFailed ? (
+            <View accessibilityRole="alert" style={styles.refreshFailed}>
+              <AppText style={[styles.message, { color: palette.secondary }]}>{t("rescue_refresh_failed")}</AppText>
+              <Pressable accessibilityRole="button" onPress={refreshOffer} style={styles.later}>
+                <AppText numberOfLines={1} style={[styles.laterLabel, { color: palette.secondary }]}>
+                  {t("rescue_refresh_retry")}
+                </AppText>
+              </Pressable>
+            </View>
+          ) : null}
           <View style={styles.actions}>
             <LedgeButton
               accessibilityLabel={short ? t("rescue_short_cta") : t("rescue_cta")}
@@ -125,6 +158,9 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: "500",
     textAlign: "center",
+  },
+  refreshFailed: {
+    alignItems: "center",
   },
   actions: {
     alignSelf: "stretch",

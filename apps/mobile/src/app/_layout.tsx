@@ -3,10 +3,12 @@ import { KeyboardAvoidingView, View } from "react-native";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { isCoach } from "@mentor/core";
 import { CoachOnWebScreen } from "../components/coach-on-web-screen.js";
 import { StateView } from "../components/ui/index.js";
+import { initCrashReporting, withCrashReporting } from "../lib/crash-reporting.js";
 import { APP_FONTS } from "../lib/fonts.js";
 import { STUDENT_CORE_ONLY } from "../lib/release-scope.js";
 import { AuthProvider, useAuth } from "../providers/auth-provider.js";
@@ -15,11 +17,14 @@ import { I18nProvider, useTranslations } from "../providers/i18n-provider.js";
 import { QueryProvider } from "../providers/query-provider.js";
 import { ThemeProvider, useThemeTokens } from "../providers/theme-provider.js";
 
+initCrashReporting();
+
 function RootNavigator() {
   const { mode, palette, space } = useThemeTokens();
   const { user, status, retryRestore } = useAuth();
   const tCommon = useTranslations("common");
   const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
 
   return (
     <>
@@ -52,7 +57,7 @@ function RootNavigator() {
             screenOptions={{
               headerShown: false,
               contentStyle: { backgroundColor: palette.bg },
-              animation: "default",
+              animation: reduced ? "fade" : "default",
             }}
           />
         </KeyboardAvoidingView>
@@ -61,7 +66,7 @@ function RootNavigator() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   // Text would otherwise paint once in the system font and jump to Nunito a frame later.
   const [fontsLoaded] = useFonts(APP_FONTS);
   if (!fontsLoaded) return null;
@@ -84,3 +89,5 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+export default withCrashReporting(RootLayout);

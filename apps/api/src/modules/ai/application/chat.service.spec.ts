@@ -75,7 +75,7 @@ describe("ChatService coin refund", () => {
   let getMockExam: ReturnType<typeof vi.fn>;
   let contextBuild: ReturnType<typeof vi.fn>;
   let getInfoArticleSource: ReturnType<typeof vi.fn>;
-  let searchSimilarArticles: ReturnType<typeof vi.fn>;
+  let findOfficialArticleSources: ReturnType<typeof vi.fn>;
   let llmEmbed: ReturnType<typeof vi.fn>;
   let usageAppend: ReturnType<typeof vi.fn>;
   let getExamCalendarByFamily: ReturnType<typeof vi.fn>;
@@ -107,7 +107,7 @@ describe("ChatService coin refund", () => {
       examType: null,
     }));
     getInfoArticleSource = vi.fn();
-    searchSimilarArticles = vi.fn();
+    findOfficialArticleSources = vi.fn();
     llmEmbed = vi.fn();
 
     usageAppend = vi.fn();
@@ -154,7 +154,7 @@ describe("ChatService coin refund", () => {
       { append: usageAppend, countSince: vi.fn() } as never,
       {
         getInfoArticleSource,
-        searchSimilarArticles,
+        findOfficialArticleSources,
         getExamCalendarByFamily,
       } as never,
       config as never,
@@ -441,7 +441,7 @@ describe("ChatService coin refund", () => {
     await service.reply(USER, "Bugun cok kaygiliyim", MSG_ID);
 
     expect(llmEmbed).not.toHaveBeenCalled();
-    expect(searchSimilarArticles).not.toHaveBeenCalled();
+    expect(findOfficialArticleSources).not.toHaveBeenCalled();
   });
 
   it("returns a verified countdown before budget, spend, or completion", async () => {
@@ -491,10 +491,10 @@ describe("ChatService coin refund", () => {
     );
   });
 
-  it("embeds only the fixed official intent label and never calls completion", async () => {
+  it("looks up verified official sources without any provider inference", async () => {
     contextBuild.mockResolvedValue({ examType: "KPSS" });
     llmEmbed.mockResolvedValue([0.1]);
-    searchSimilarArticles.mockResolvedValue([
+    findOfficialArticleSources.mockResolvedValue([
       {
         title: "KPSS Basvuru Sureci",
         slug: "kpss-basvuru-sureci",
@@ -509,7 +509,8 @@ describe("ChatService coin refund", () => {
       MSG_ID,
     );
 
-    expect(llmEmbed).toHaveBeenCalledWith("KPSS APPLICATION");
+    expect(llmEmbed).not.toHaveBeenCalled();
+    expect(findOfficialArticleSources).toHaveBeenCalledWith("KPSS", "APPLICATION", expect.any(Number));
     expect(llmComplete).not.toHaveBeenCalled();
     expect(spend).not.toHaveBeenCalled();
     expect(usageAppend).not.toHaveBeenCalled();
@@ -594,7 +595,7 @@ describe("ChatService coin refund", () => {
       },
     ]);
     llmEmbed.mockResolvedValue([0.1]);
-    searchSimilarArticles.mockResolvedValue([]);
+    findOfficialArticleSources.mockResolvedValue([]);
 
     const events = [];
     for await (const event of service.regenerateStream(USER, CONV_ID))
@@ -633,7 +634,7 @@ describe("ChatService coin refund", () => {
       },
     ]);
     llmEmbed.mockResolvedValue([0.1]);
-    searchSimilarArticles.mockResolvedValue([]);
+    findOfficialArticleSources.mockResolvedValue([]);
     updateCoachReply.mockResolvedValue(false);
 
     const events: unknown[] = [];

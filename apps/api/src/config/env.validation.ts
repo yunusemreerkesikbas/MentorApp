@@ -1,3 +1,4 @@
+import { MODEL_PRICING_MICROS_PER_TOKEN } from "./ai-model-pricing";
 import { z } from "zod";
 import { googleAdUnitPathSchema } from "@mentor/validation";
 import { validateProductionSecurity } from "./env-production-locks";
@@ -45,6 +46,12 @@ const envSchema = z.object({
   GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().optional(),
   GOOGLE_OAUTH_REDIRECT_URI: z.string().url().optional(),
+  /** Comma-separated iOS bundle ids accepted as Sign in with Apple token audiences. Empty = off. */
+  APPLE_SIGN_IN_CLIENT_IDS: z.string().optional(),
+  /** Sign in with Apple key (.p8) for the code exchange + token revoke on account deletion. */
+  APPLE_TEAM_ID: z.string().optional(),
+  APPLE_SIGN_IN_KEY_ID: z.string().optional(),
+  APPLE_SIGN_IN_PRIVATE_KEY: z.string().optional(),
 
   // AI (§8): real providers need their keys; paired `disabled` requires none and rejects all calls.
   // `fake` is the dev/test default. Gotcha: switching AI_PROVIDER changes
@@ -52,9 +59,10 @@ const envSchema = z.object({
   AI_PROVIDER: z.enum(["disabled", "fake", "openai", "gemini"]).default("fake"),
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default("gpt-4o-mini"),
+  EDITORIAL_EMBEDDINGS_ENABLED: z.enum(["true", "false"]).default("false"),
   OPENAI_EMBED_MODEL: z.string().default("text-embedding-3-small"),
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().default("gemini-2.0-flash"),
+  GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
   /** Must support outputDimensionality=1536 (pgvector column size). */
   GEMINI_EMBED_MODEL: z.string().default("gemini-embedding-001"),
   VISION_PROVIDER: z.enum(["disabled", "fake", "gemini", "openai"]).default("fake"),
@@ -74,6 +82,14 @@ const envSchema = z.object({
   IYZICO_SECRET_KEY: z.string().optional(),
   IYZICO_BASE_URL: z.string().url().default("https://sandbox-api.iyzipay.com"),
 
+  // Store purchases through RevenueCat (APP-142 Faz 5). Unset keys = the store sync is off.
+  /** RevenueCat secret API key (REST `GET /v1/subscribers`). Server-only, never in the app. */
+  REVENUECAT_SECRET_API_KEY: z.string().trim().min(8).optional(),
+  /** The exact `Authorization` value set on the RevenueCat webhook integration. */
+  REVENUECAT_WEBHOOK_AUTH: z.string().trim().min(16).optional(),
+  REVENUECAT_ENTITLEMENT_ID: z.string().trim().min(1).default("premium"),
+  REVENUECAT_API_BASE_URL: z.string().url().default("https://api.revenuecat.com"),
+
   // Cloudflare (§8): R2 + Turnstile
   R2_ACCOUNT_ID: z.string().optional(),
   R2_ACCESS_KEY_ID: z.string().optional(),
@@ -85,6 +101,11 @@ const envSchema = z.object({
   TURNSTILE_EXPECTED_HOSTNAME: z.string().max(253).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/).optional(),
   TURNSTILE_EXPECTED_ACTION: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("signup"),
   TURNSTILE_VERIFY_TIMEOUT_MS: z.coerce.number().int().min(100).max(15_000).default(5_000),
+  /** Native mobile bot-protection mode when bypassing browser Turnstile (rate_limit_only | enforced). */
+  FIREBASE_APP_CHECK_PROJECT_ID: z.string().min(1).optional(),
+  FIREBASE_APP_CHECK_IOS_APP_ID: z.string().regex(/^1:\d+:ios:[a-f0-9]+$/i).optional(),
+  FIREBASE_APP_CHECK_ANDROID_APP_ID: z.string().regex(/^1:\d+:android:[a-f0-9]+$/i).optional(),
+  MOBILE_ATTESTATION_MODE: z.enum(["rate_limit_only", "enforced"]).default("rate_limit_only"),
   /** Cloudflare Access issuer and application audience protecting /v1/admin/**. */
   CLOUDFLARE_ACCESS_TEAM_DOMAIN: z.string().url().optional(),
   CLOUDFLARE_ACCESS_AUD: z.string().min(8).max(256).optional(),
@@ -119,6 +140,7 @@ const envSchema = z.object({
   // Google Ad Manager — public inventory paths, never credentials.
   GAM_KNOWLEDGE_ARTICLE_END_AD_UNIT: googleAdUnitPathSchema.refine((value) => value.length > 0).optional(),
   GAM_DASHBOARD_REWARDED_COIN_AD_UNIT: googleAdUnitPathSchema.refine((value) => value.length > 0).optional(),
+  ADMOB_REWARDED_AD_UNIT_IDS: z.string().regex(/^(?:[^,\s]+(?:,[^,\s]+)*)?$/).optional(),
   ADS_LOCAL_TEST_ENABLED: z.enum(["false", "true"]).default("false"),
 });
 
@@ -136,6 +158,17 @@ export function isDevToolingAllowed(env: Pick<Env, "NODE_ENV" | "APP_ENV">): boo
 
 /** Cross-field locks that single-field rules can't express. */
 const envSchemaWithLocks = envSchema.superRefine((env, ctx) => {
+  for (const [provider, key] of [["openai", "OPENAI_MODEL"], ["gemini", "GEMINI_MODEL"]] as const) {
+    if (env.AI_PROVIDER !== provider && env.VISION_PROVIDER !== provider) continue;
+    const price = Object.hasOwn(MODEL_PRICING_MICROS_PER_TOKEN, env[key]) && MODEL_PRICING_MICROS_PER_TOKEN[env[key]];
+    if (!price || price.input <= 0 || price.output <= 0) {
+      ctx.addIssue({ code: "custom", path: [key], message: "An active provider requires a model with configured positive pricing." });
+    }
+  }
+  if (env.MOBILE_ATTESTATION_MODE === "enforced" &&
+      !(env.FIREBASE_APP_CHECK_PROJECT_ID && env.FIREBASE_APP_CHECK_IOS_APP_ID && env.FIREBASE_APP_CHECK_ANDROID_APP_ID)) {
+    ctx.addIssue({ code: "custom", path: ["MOBILE_ATTESTATION_MODE"], message: "Enforcement requires the Firebase project and both registered App Check app IDs." });
+  }
   validateProductionSecurity(env, ctx);
   validateStorageAccess(env, ctx);
   if ((env.AI_PROVIDER === "disabled") !== (env.VISION_PROVIDER === "disabled")) {
@@ -217,6 +250,22 @@ const envSchemaWithLocks = envSchema.superRefine((env, ctx) => {
       path: ["GOOGLE_OAUTH_CLIENT_ID"],
       message:
         "GOOGLE_OAUTH_CLIENT_ID/GOOGLE_OAUTH_CLIENT_SECRET/GOOGLE_OAUTH_REDIRECT_URI must be configured together.",
+    });
+  }
+  const appleKeyVars = [env.APPLE_TEAM_ID, env.APPLE_SIGN_IN_KEY_ID, env.APPLE_SIGN_IN_PRIVATE_KEY].filter(Boolean);
+  if (appleKeyVars.length > 0 && appleKeyVars.length < 3) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["APPLE_SIGN_IN_KEY_ID"],
+      message: "APPLE_TEAM_ID/APPLE_SIGN_IN_KEY_ID/APPLE_SIGN_IN_PRIVATE_KEY must be configured together.",
+    });
+  }
+  // App Store rule: an Apple sign-in must be revocable when the account is deleted.
+  if (env.NODE_ENV === "production" && env.APPLE_SIGN_IN_CLIENT_IDS && appleKeyVars.length < 3) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["APPLE_SIGN_IN_PRIVATE_KEY"],
+      message: "Sign in with Apple in production needs APPLE_TEAM_ID/APPLE_SIGN_IN_KEY_ID/APPLE_SIGN_IN_PRIVATE_KEY.",
     });
   }
   if (env.VISION_PROVIDER === "gemini" && !env.GEMINI_API_KEY) {

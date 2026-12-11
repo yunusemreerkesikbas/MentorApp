@@ -131,6 +131,6 @@ export function BoardEditor({ vision }: { vision: VisionDto }) {
     <Button label={error ? t("retry") : t("save")} loading={saving} disabled={busy} onPress={() => void save()} />
     {doc.status !== "PUBLISHED" && <Button label={t("publishBoard")} variant="secondary" disabled={busy || saving}
       onPress={() => { edit(d => ({ ...d, status: "PUBLISHED" })); void save(); }} />}
-    {availability.forum && <Button label={t("shareRoom")} variant="secondary" disabled={busy || saving} onPress={() => setSharing(true)} />}
+    {availability?.forum && <Button label={t("shareRoom")} variant="secondary" disabled={busy || saving} onPress={() => setSharing(true)} />}
   </>;
 }

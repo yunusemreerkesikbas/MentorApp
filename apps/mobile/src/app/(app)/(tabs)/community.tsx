@@ -13,8 +13,10 @@ import { CommunityFeedView } from "../../../components/community/community-feed-
 import { CommunityHubView } from "../../../components/community/community-hub-view.js";
 import { ForumZonesView } from "../../../components/community/forum-zones-view.js";
 import { LeaderboardView } from "../../../components/community/leaderboard-view.js";
-import { StudyRoomsView } from "../../../components/community/study-rooms-view.js";
-import { AppText, SlidingTabs } from "../../../components/ui/index.js";
+import { SessionRoomsCard } from "../../../components/session/session-rooms-card.js";
+import { SessionStage } from "../../../components/session/session-stage.js";
+import { AppText, SlidingTabs, StateView } from "../../../components/ui/index.js";
+import type { CommunityFeedContent } from "../../../lib/community-discovery.js";
 import type { CommunityPostModel } from "../../../lib/community-view.js";
 import { listForumZones } from "../../../lib/forum-api.js";
 import { haptics } from "../../../lib/haptics.js";
@@ -42,6 +44,7 @@ export default function CommunityScreen() {
       : "hub",
   );
   const [selectedTag, setSelectedTag] = useState<string | null>(params.tag ?? null);
+  const [initialFeedContent, setInitialFeedContent] = useState<CommunityFeedContent>("all");
   const [selectedZoneSlug, setSelectedZoneSlug] = useState<string | null>(
     params.zoneSlug ?? null,
   );
@@ -53,6 +56,7 @@ export default function CommunityScreen() {
 
   useEffect(() => {
     if (params.tab && VALID_TABS.has(params.tab as CommunityTab)) {
+      if (params.tab === "feed") setInitialFeedContent("all");
       setTab(params.tab as CommunityTab);
     }
     if (params.zoneSlug) {
@@ -61,6 +65,7 @@ export default function CommunityScreen() {
     }
     if (params.tag) {
       setSelectedTag(params.tag);
+      setInitialFeedContent("all");
       setTab("feed");
     }
   }, [params.tab, params.tag, params.zoneSlug]);
@@ -68,7 +73,7 @@ export default function CommunityScreen() {
   const zonesQuery = useQuery({
     queryKey: ["forum", "zones"],
     queryFn: listForumZones,
-    enabled: availability.forum,
+    enabled: Boolean(availability?.forum),
   });
 
   const handleOpenComposer = useCallback(
@@ -108,6 +113,7 @@ export default function CommunityScreen() {
 
   const handleOpenFeedWithTag = useCallback((slug: string) => {
     setSelectedTag(slug);
+    setInitialFeedContent("all");
     setTab("feed");
   }, []);
 
@@ -137,7 +143,7 @@ export default function CommunityScreen() {
         ]}
       >
         <View style={styles.headerBar}>
-          <AppText variant="title" accessibilityRole="header" style={{ flex: 1 }} numberOfLines={1}>
+          <AppText variant="sectionHeading" accessibilityRole="header" style={{ flex: 1 }}>
             {t("title")}
           </AppText>
           <View style={styles.headerActions}>
@@ -167,6 +173,7 @@ export default function CommunityScreen() {
             value={tab}
             onChange={(next) => {
               haptics.selection();
+              if (next === "feed" && tab !== "feed") setInitialFeedContent("all");
               setTab(next);
             }}
             items={[
@@ -180,59 +187,75 @@ export default function CommunityScreen() {
         </View>
       </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={{
-          padding: space.md,
-          paddingBottom: tabBarClearance(insets.bottom),
-        }}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void handleRefresh()}
-            tintColor={palette.playSelectedInk}
-          />
-        }
-        keyboardShouldPersistTaps="handled"
-      >
-        {tab === "hub" ? (
-          <CommunityHubView
-            onCompose={(mode) => handleOpenComposer(mode)}
-            onOpenFeed={() => setTab("feed")}
-            onOpenFeedWithTag={handleOpenFeedWithTag}
-            onOpenTables={() => setTab("rooms")}
-            onOpenZone={handleOpenZone}
-            onOpenThread={handleOpenThread}
-            onOpenMember={handleOpenMember}
-          />
-        ) : null}
+      {tab === "feed" ? (
+        <CommunityFeedView
+          refreshing={refreshing}
+          onRefresh={() => void handleRefresh()}
+          bottomInset={tabBarClearance(insets.bottom)}
+          initialContentFilter={initialFeedContent}
+          selectedTag={selectedTag}
+          onClearTag={() => setSelectedTag(null)}
+          onSelectTag={handleOpenFeedWithTag}
+          onCompose={(mode) => handleOpenComposer(mode)}
+          onOpenZone={handleOpenZone}
+          onOpenThread={handleOpenThread}
+          onOpenMember={handleOpenMember}
+        />
+      ) : (
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={{
+            padding: space.lg,
+            paddingBottom: tabBarClearance(insets.bottom),
+          }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void handleRefresh()}
+              tintColor={palette.playSelectedInk}
+            />
+          }
+          keyboardShouldPersistTaps="handled"
+        >
+          {tab === "hub" ? (
+            <CommunityHubView
+              onCompose={(mode) => handleOpenComposer(mode)}
+              onOpenFeed={() => {
+                setInitialFeedContent("all");
+                setTab("feed");
+              }}
+              onOpenWaitingFeed={() => {
+                setSelectedTag(null);
+                setInitialFeedContent("waiting");
+                setTab("feed");
+              }}
+              onOpenFeedWithTag={handleOpenFeedWithTag}
+              onOpenTables={() => setTab("rooms")}
+              onOpenZone={handleOpenZone}
+              onOpenThread={handleOpenThread}
+              onOpenMember={handleOpenMember}
+            />
+          ) : null}
 
-        {tab === "feed" ? (
-          <CommunityFeedView
-            selectedTag={selectedTag}
-            onClearTag={() => setSelectedTag(null)}
-            onSelectTag={handleOpenFeedWithTag}
-            onCompose={(mode) => handleOpenComposer(mode)}
-            onOpenZone={handleOpenZone}
-            onOpenThread={handleOpenThread}
-            onOpenMember={handleOpenMember}
-          />
-        ) : null}
 
-        {tab === "forum" ? (
-          <ForumZonesView
-            initialSlug={selectedZoneSlug}
-            onClearInitialSlug={() => setSelectedZoneSlug(null)}
-            onCompose={(mode, zoneId) => handleOpenComposer(mode, zoneId)}
-            onOpenThread={handleOpenThread}
-            onOpenMember={handleOpenMember}
-          />
-        ) : null}
+          {tab === "forum" ? (
+            <ForumZonesView
+              initialSlug={selectedZoneSlug}
+              onClearInitialSlug={() => setSelectedZoneSlug(null)}
+              onCompose={(mode, zoneId) => handleOpenComposer(mode, zoneId)}
+              onOpenThread={handleOpenThread}
+              onOpenMember={handleOpenMember}
+              onSelectTag={handleOpenFeedWithTag}
+            />
+          ) : null}
 
-        {tab === "rooms" ? <StudyRoomsView onOpenMember={handleOpenMember} /> : null}
+          {tab === "rooms" ? (availability?.studyRooms ? (
+            <SessionStage phase="idle" theme={null}><SessionRoomsCard /></SessionStage>
+          ) : <StateView title={t("soon_title")} body={t("soon_desc")} />) : null}
 
-        {tab === "league" ? <LeaderboardView /> : null}
-      </ScrollView>
+          {tab === "league" ? <LeaderboardView /> : null}
+        </ScrollView>
+      )}
 
       <CommunityComposerSheet
         visible={composerOpen}
@@ -255,7 +278,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   topChrome: { borderBottomWidth: StyleSheet.hairlineWidth },
   headerBar: {
-    height: 48,
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

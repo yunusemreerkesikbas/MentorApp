@@ -23,6 +23,7 @@ import {
 import { AuthService, type AuthResult, type CoachSignupStatus } from "../application/auth.service";
 import { WaitlistService } from "../application/waitlist.service";
 import { GoogleAuthService, type GoogleOAuthState, type GoogleOAuthStatus } from "../application/google-auth.service";
+import { GoogleMobileAuthService } from "../application/google-mobile-auth.service";
 import {
   ForgotPasswordDto,
   GoogleOAuthCallbackQueryDto,
@@ -69,6 +70,7 @@ export class AuthController {
     private readonly config: ConfigService<Env, true>,
     private readonly i18n: I18nService,
     private readonly waitlist: WaitlistService,
+    private readonly mobileGoogle: GoogleMobileAuthService,
   ) {}
 
   @Post("signup")
@@ -78,15 +80,15 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
     @Req() req?: Request,
   ): Promise<AuthSession> {
-    return this.finish(await this.auth.signup(dto), res, REFRESH_COOKIE, REFRESH_COOKIE_PATH, isMobileClient(req));
+    return this.finish(await this.auth.signup(dto, req), res, REFRESH_COOKIE, REFRESH_COOKIE_PATH, isMobileClient(req));
   }
 
   /** Public waitlist: the same 204 for new, duplicate, existing-user and open-mode requests. */
   @Post("waitlist")
   @HttpCode(204)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  async joinWaitlist(@Body() dto: JoinWaitlistDto): Promise<void> {
-    await this.waitlist.join(dto);
+  async joinWaitlist(@Body() dto: JoinWaitlistDto, @Req() req?: Request): Promise<void> {
+    await this.waitlist.join(dto, req);
   }
 
   @Post("login")
@@ -97,7 +99,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
     @Req() req?: Request,
   ): Promise<AuthSession> {
-    return this.finish(await this.auth.login(dto), res, REFRESH_COOKIE, REFRESH_COOKIE_PATH, isMobileClient(req));
+    return this.finish(await this.auth.login(dto, req), res, REFRESH_COOKIE, REFRESH_COOKIE_PATH, isMobileClient(req));
   }
 
   @Post("admin/login")
@@ -156,9 +158,15 @@ export class AuthController {
   ): Promise<void> {
     const raw = (req.cookies as Record<string, string> | undefined)?.[GOOGLE_OAUTH_STATE_COOKIE];
     res.clearCookie(GOOGLE_OAUTH_STATE_COOKIE, { path: GOOGLE_OAUTH_COOKIE_PATH });
+    res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
     let state: GoogleOAuthState | undefined;
     try {
       state = this.googleAuth.verifyState(raw, query.state);
+      if (state.mode !== "link" && state.mobileAttemptId) {
+        await this.mobileGoogle.callback(state, query.code, query.error);
+        res.redirect(303, `/v1/auth/google/mobile/return?locale=${state.locale}`);
+        return;
+      }
       if (!query.code || query.error) {
         throw new DomainError(ErrorCode.AUTH_GOOGLE_STATE_INVALID, 400);
       }
@@ -252,8 +260,8 @@ export class AuthController {
   @Post("forgot-password")
   @HttpCode(200)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ ok: true }> {
-    await this.auth.forgotPassword(dto);
+  async forgotPassword(@Body() dto: ForgotPasswordDto, @Req() req?: Request): Promise<{ ok: true }> {
+    await this.auth.forgotPassword(dto, req);
     return { ok: true }; // always 200 — no user enumeration
   }
 

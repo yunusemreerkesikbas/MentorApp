@@ -20,6 +20,7 @@ describe("AccountErasureService", () => {
   let eraseNotifications: ReturnType<typeof vi.fn>;
   let deleteObject: ReturnType<typeof vi.fn>;
   let detachPhoneTrials: ReturnType<typeof vi.fn>;
+  let appleRevoke: ReturnType<typeof vi.fn>;
   let service: AccountErasureService;
 
   beforeEach(() => {
@@ -41,6 +42,7 @@ describe("AccountErasureService", () => {
     eraseNotifications = vi.fn(async () => undefined);
     deleteObject = vi.fn(async () => undefined);
     detachPhoneTrials = vi.fn(async () => undefined);
+    appleRevoke = vi.fn(async () => undefined);
     service = new AccountErasureService(
       { anonymizeAccount, beginAccountErasure, releaseAccountErasure } as never,
       { revokeAllForUser } as never,
@@ -54,6 +56,7 @@ describe("AccountErasureService", () => {
       { eraseUserData: eraseNotifications } as never,
       { deleteObject } as never,
       { detachUser: detachPhoneTrials } as never,
+      { revoke: appleRevoke } as never,
     );
   });
 
@@ -97,6 +100,14 @@ describe("AccountErasureService", () => {
     expect(eraseAi).toHaveBeenCalledWith(USER);
   });
 
+  it("lets users delete their accounts when the store controls subscription renewal", async () => {
+    cancel.mockRejectedValue(new DomainError("PAYMENT_STORE_MANAGED", 409));
+
+    await expect(service.eraseAccount(USER, "DELETED")).resolves.toBeDefined();
+    expect(anonymizeAccount).toHaveBeenCalledWith(USER, "DELETED");
+    expect(revokeAllForUser).toHaveBeenCalledWith(USER);
+  });
+
   it("propagates a real cancel failure instead of erasing a still-billing account", async () => {
     cancel.mockRejectedValue(new Error("iyzico down"));
 
@@ -119,6 +130,23 @@ describe("AccountErasureService", () => {
 
     await expect(service.eraseAccount(USER, "DELETED")).resolves.toBeDefined();
     expect(revokeAllForUser).toHaveBeenCalledWith(USER);
+  });
+
+  it("revokes the Apple sign-in after the scrub, and a failed revoke does not fail the deletion", async () => {
+    anonymizeAccount.mockResolvedValue({
+      before: {}, after: {}, avatarStorageKey: null,
+      appleGrant: { refreshToken: "apple-refresh", clientId: "com.puhukoc.app" },
+    });
+    appleRevoke.mockRejectedValueOnce(new Error("apple down"));
+
+    await expect(service.eraseAccount(USER, "DELETED")).resolves.toBeDefined();
+    expect(appleRevoke).toHaveBeenCalledWith("apple-refresh", "com.puhukoc.app");
+    expect(anonymizeAccount.mock.invocationCallOrder[0]).toBeLessThan(appleRevoke.mock.invocationCallOrder[0]!);
+  });
+
+  it("does not call Apple when the account has no Apple grant", async () => {
+    await service.eraseAccount(USER, "DELETED");
+    expect(appleRevoke).not.toHaveBeenCalled();
   });
 
   it("passes the admin status through (BANNED) for the admin anonymize path", async () => {

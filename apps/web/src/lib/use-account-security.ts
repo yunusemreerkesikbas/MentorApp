@@ -10,8 +10,8 @@ import { getAuthSessionCoordinator } from "./auth-session-coordinator";
 export function useAccountSecurity() {
   const locale = useLocale();
   const { logout } = useAuth();
-  return async (reason: "reauth" | "emailchanged") => {
-    const href = getPathname({ locale: locale as Locale, href: accountSecurityLoginHref(reason) });
+  return async (reason: "reauth" | "emailchanged", next?: string) => {
+    const href = getPathname({ locale: locale as Locale, href: accountSecurityLoginHref(reason, next) });
     if (reason === "emailchanged") {
       // The successful email mutation already revoked every server session.
       getAuthSessionCoordinator().announce("logout");

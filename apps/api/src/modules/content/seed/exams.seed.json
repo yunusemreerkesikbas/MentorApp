@@ -65,7 +65,7 @@
     },
     {
       "slug": "yks-2026",
-      "name": "YKS 2026",
+      "name": "YKS 2027",
       "family": "YKS",
       "variant": null,
       "isCurrent": true,
@@ -73,11 +73,44 @@
         "kind": "PENALTY",
         "divisor": 4
       },
-      "events": []
+      "events": [
+        {
+          "type": "EXAM_DATE",
+          "eventAt": "2027-06-19T00:00:00.000Z",
+          "source": "ÖSYM 2027 Sınav Takvimi",
+          "sourceUrl": "https://dokuman.osym.gov.tr/web/2026/10/osym-2027-yili-sinav-takvimi-7d09wi-28090734.pdf",
+          "verifiedAt": "2026-11-24T00:00:00.000Z",
+          "verifiedBy": "editorial-seed"
+        },
+        {
+          "type": "APPLICATION_START",
+          "eventAt": "2027-02-04T00:00:00.000Z",
+          "source": "ÖSYM 2027 Sınav Takvimi",
+          "sourceUrl": "https://dokuman.osym.gov.tr/web/2026/10/osym-2027-yili-sinav-takvimi-7d09wi-28090734.pdf",
+          "verifiedAt": "2026-11-24T00:00:00.000Z",
+          "verifiedBy": "editorial-seed"
+        },
+        {
+          "type": "APPLICATION_END",
+          "eventAt": "2027-03-02T00:00:00.000Z",
+          "source": "ÖSYM 2027 Sınav Takvimi",
+          "sourceUrl": "https://dokuman.osym.gov.tr/web/2026/10/osym-2027-yili-sinav-takvimi-7d09wi-28090734.pdf",
+          "verifiedAt": "2026-11-24T00:00:00.000Z",
+          "verifiedBy": "editorial-seed"
+        },
+        {
+          "type": "RESULT_DATE",
+          "eventAt": "2027-07-21T00:00:00.000Z",
+          "source": "ÖSYM 2027 Sınav Takvimi",
+          "sourceUrl": "https://dokuman.osym.gov.tr/web/2026/10/osym-2027-yili-sinav-takvimi-7d09wi-28090734.pdf",
+          "verifiedAt": "2026-11-24T00:00:00.000Z",
+          "verifiedBy": "editorial-seed"
+        }
+      ]
     },
     {
       "slug": "lgs-2026",
-      "name": "LGS 2026",
+      "name": "LGS 2027",
       "family": "LGS",
       "variant": null,
       "isCurrent": true,
@@ -85,7 +118,16 @@
         "kind": "PENALTY",
         "divisor": 3
       },
-      "events": []
+      "events": [
+        {
+          "type": "EXAM_DATE",
+          "eventAt": "2027-06-13T06:30:00.000Z",
+          "source": "MEB ÖDSGM duyurusu",
+          "sourceUrl": "https://www.meb.gov.tr/lgs-kapsamindaki-merkezi-sinavin-tarihi-belli-oldu/haber/42348/tr",
+          "verifiedAt": "2026-12-07T00:00:00.000Z",
+          "verifiedBy": "editorial-seed"
+        }
+      ]
     },
     {
       "slug": "ales-3-2026",

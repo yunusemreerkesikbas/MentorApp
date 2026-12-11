@@ -3,24 +3,39 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { LikeIcon } from "@solar-icons/react-native/linear/like";
 import { DislikeIcon } from "@solar-icons/react-native/linear/dislike";
+import { RestartIcon } from "@solar-icons/react-native/linear/restart";
 import { ApiClientError } from "@mentor/api-client";
 import type { CoachActionStatus, CoachMessageDto } from "@mentor/types";
-import { decideCoachAction, setCoachMessageFeedback } from "../../lib/coach-api.js";
+import { createCommunityCoachPlanTask, decideCoachAction, setCoachMessageFeedback } from "../../lib/coach-api.js";
 import { createPlanTask } from "../../lib/coaching-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText, Button, Chip } from "../ui/index.js";
+import { CoachCopyReplyButton } from "./coach-copy-reply-button.js";
 
 export interface CoachMessageBubbleProps {
   message: CoachMessageDto;
   onActionMutated: () => void;
+  /** Only on the newest Puhu reply while nothing is being sent (web `lastCoachId`). */
+  onRegenerate?: () => void;
+  onFeedbackSaved?: (id: string, feedback: number | null) => void;
+  /** Set when the thread came from a community question: its tasks go through the thread. */
+  communityConversationId?: string | null;
+  suggestedTaskStatus?: "pending" | "added";
+  onSuggestedTaskChange?: (id: string, status: "pending" | "added" | undefined) => void;
 }
 
 export function CoachMessageBubble({
   message,
   onActionMutated,
+  onRegenerate,
+  onFeedbackSaved,
+  communityConversationId,
+  suggestedTaskStatus,
+  onSuggestedTaskChange,
 }: CoachMessageBubbleProps) {
+  const tPuhu = useTranslations("puhu");
   const router = useRouter();
   const t = useTranslations("coach");
   const tDash = useTranslations("dashboard");
@@ -32,7 +47,7 @@ export function CoachMessageBubble({
   );
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [suggestedAdded, setSuggestedAdded] = useState(false);
+  const suggestedAdded = suggestedTaskStatus === "added";
   const [feedback, setFeedback] = useState<number | null>(message.feedback);
 
   const isUser = message.role === "USER";
@@ -54,18 +69,18 @@ export function CoachMessageBubble({
   };
 
   const handleAddSuggestedTask = async () => {
-    if (!message.suggestedTask || suggestedAdded || actionBusy) return;
+    if (!message.suggestedTask || suggestedTaskStatus || actionBusy) return;
     setActionBusy(true);
+    onSuggestedTaskChange?.(message.id, "pending");
     setActionError(null);
     try {
-      await createPlanTask({
-        title: message.suggestedTask.title,
-        subject: message.suggestedTask.subject,
-      });
-      setSuggestedAdded(true);
+      const task = { title: message.suggestedTask.title, subject: message.suggestedTask.subject };
+      await (communityConversationId ? createCommunityCoachPlanTask(communityConversationId, task) : createPlanTask(task));
+      onSuggestedTaskChange?.(message.id, "added");
       haptics.success();
       onActionMutated();
     } catch (err) {
+      onSuggestedTaskChange?.(message.id, undefined);
       setActionError(err instanceof ApiClientError ? err.body.message : tCommon("error_body"));
     } finally {
       setActionBusy(false);
@@ -78,8 +93,9 @@ export function CoachMessageBubble({
     haptics.selection();
     try {
       await setCoachMessageFeedback(message.id, value);
+      onFeedbackSaved?.(message.id, value);
     } catch {
-      // Best-effort rating
+      setFeedback((current) => current === value ? feedback : current);
     }
   };
 
@@ -206,7 +222,7 @@ export function CoachMessageBubble({
             <Button
               label={t("add_suggested_task_cta")}
               onPress={() => void handleAddSuggestedTask()}
-              disabled={actionBusy}
+              disabled={actionBusy || suggestedTaskStatus === "pending"}
               variant="primary"
             />
           )}
@@ -277,6 +293,17 @@ export function CoachMessageBubble({
             {t("helpful_no")}
           </AppText>
         </Pressable>
+        <CoachCopyReplyButton text={message.content} />
+        {onRegenerate ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tPuhu("regenerate")}
+            style={{ minWidth: touchTargets.min, minHeight: touchTargets.min, alignItems: "center", justifyContent: "center" }}
+            onPress={onRegenerate}
+          >
+            <RestartIcon size={18} color={palette.muted} />
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -301,6 +328,7 @@ const styles = StyleSheet.create({
   },
   feedbackRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 16,
   },

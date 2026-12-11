@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import type { MentorshipWeeklyReportListItemDto } from "@mentor/types";
+import { formatWeekRangeLabel } from "@mentor/core";
 import { formatDisplayDate } from "../../../lib/display-date.js";
 import { haptics } from "../../../lib/haptics.js";
 import { fetchMyWeeklyReports } from "../../../lib/mentorship-weekly-reports-api.js";
@@ -31,7 +32,7 @@ export function MyCoachWeeklyReportsCard({ coachName }: { coachName: string }) {
   const visible = showAll ? items : items.slice(0, 1);
 
   const renderRow = (item: MentorshipWeeklyReportListItemDto) => {
-    const periodText = `${formatDisplayDate(`${item.period.startDate}T12:00:00.000Z`, locale)} - ${formatDisplayDate(`${item.period.endDate}T12:00:00.000Z`, locale)}`;
+    const periodText = formatWeekRangeLabel(item.period.startDate, item.period.endDate, locale);
     return (
       <Pressable
         key={item.id}

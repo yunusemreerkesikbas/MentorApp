@@ -25,6 +25,8 @@ export interface PurchaseChannel {
   purchaseEnabled: boolean;
   /** The web cannot sell this plan, a store can, and the hand-off is switched on. */
   redirectToMobile: boolean;
+  /** The app may sell this plan in App Store / Google Play (the audience's mobile switch). */
+  storePurchaseEnabled: boolean;
 }
 
 export function resolvePurchaseChannel(
@@ -41,5 +43,7 @@ export function resolvePurchaseChannel(
     purchaseEnabled,
     // Never to a store that does not sell to this audience, never while the web can sell it itself.
     redirectToMobile: !purchaseEnabled && flags.redirectToMobile && mobile,
+    // Independent of PAYMENTS_PROVIDER: the store bills, iyzico has no part in it.
+    storePurchaseEnabled: mobile,
   };
 }

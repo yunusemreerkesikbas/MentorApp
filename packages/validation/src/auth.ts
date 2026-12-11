@@ -85,6 +85,44 @@ export const googleOAuthStartQuerySchema = z
   });
 export type GoogleOAuthStartQuery = z.infer<typeof googleOAuthStartQuerySchema>;
 
+const googleMobileLocale = z.enum(["tr", "en"]);
+
+const mobileProviderSignIn = z.object({
+  mode: z.enum(["login", "signup"]),
+  locale: googleMobileLocale,
+  kvkkAccepted: z.boolean().optional(),
+  termsAccepted: z.boolean().optional(),
+  ageEligibilityConfirmed: z.boolean().optional(),
+});
+
+function requireSignupConsents(
+  value: z.infer<typeof mobileProviderSignIn>,
+  context: z.RefinementCtx,
+): void {
+  if (value.mode !== "signup") return;
+  for (const field of ["kvkkAccepted", "termsAccepted", "ageEligibilityConfirmed"] as const) {
+    if (value[field] !== true) context.addIssue({ code: "custom", path: [field], message: "required" });
+  }
+}
+
+export const googleMobileStartSchema = mobileProviderSignIn.superRefine(requireSignupConsents);
+export type GoogleMobileStartInput = z.infer<typeof googleMobileStartSchema>;
+
+/** Native Sign in with Apple (iOS). `nonce` is the raw value; the token carries its SHA-256 hex. */
+export const appleMobileSignInSchema = mobileProviderSignIn.extend({
+  identityToken: z.string().min(1).max(8192),
+  authorizationCode: z.string().min(1).max(1024).optional(),
+  nonce: z.string().regex(/^[A-Za-z0-9_-]{32,128}$/),
+  /** Apple sends the name only on the first authorization. */
+  fullName: z.string().trim().max(128).optional(),
+}).superRefine(requireSignupConsents);
+export type AppleMobileSignInInput = z.infer<typeof appleMobileSignInSchema>;
+
+export const googleMobileBrowserSchema = z.object({ id: z.string().uuid() });
+export const googleMobileRedeemSchema = googleMobileBrowserSchema.extend({
+  verifier: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
+
 export const googleOAuthCallbackQuerySchema = z.object({
   code: z.string().min(1).optional(),
   state: z.string().min(16),

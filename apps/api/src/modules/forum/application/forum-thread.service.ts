@@ -59,12 +59,12 @@ import {
   canCommentInZone,
   canDeleteThread,
   canGiveHelpfulVote,
+  canModerateZone,
   canPinThread,
   canPostInZone,
-  isPlatformStaff,
   type ForumActor,
 } from "../domain/forum.policy";
-import { evaluateForumEditPolicy } from "../domain/forum-discovery.policy";
+import { forumContentCapabilities, uniqueForumTagIds } from "../domain/forum-discovery.policy";
 import { ForumEventTopic } from "../domain/forum.events";
 import { ForumZoneRepository } from "../infrastructure/forum-zone.repository";
 import {
@@ -82,7 +82,6 @@ import {
   ForumDiscoveryRepository,
   type ForumTagRow,
 } from "../infrastructure/forum-discovery.repository";
-import { uniqueForumTagIds } from "../domain/forum-discovery.policy";
 import { postRowToCommentView, threadRowToView } from "./forum.mappers";
 import { ForumCoachBridgeService } from "./forum-coach-bridge.service";
 import { ForumPollService } from "./forum-poll.service";
@@ -671,7 +670,7 @@ export class ForumThreadService {
         (total, count) => total + count,
         0,
       );
-      const edit = evaluateForumEditPolicy({
+      view.capabilities = forumContentCapabilities({
         viewerId: actor.id,
         authorId: row.authorId,
         createdAt: row.createdAt,
@@ -682,17 +681,7 @@ export class ForumThreadService {
           reactionCount +
           (helpfulCounts.get(row.id) ?? 0) +
           (view.poll?.totalVoteCount ?? 0),
-      });
-      view.capabilities = {
-        canEdit: edit.allowed,
-        canDelete: canDeleteThread(forumActor, row.authorId),
-        canModerate:
-          isPlatformStaff(actor.roles) ||
-          membership?.role === ZoneRole.OWNER ||
-          membership?.role === ZoneRole.MODERATOR,
-        editDeadline:
-          row.authorId === actor.id ? edit.deadline.toISOString() : null,
-      };
+      }, canModerateZone(forumActor));
       view.canHelpfulVote = canGiveHelpfulVote(actor.id, row.authorId);
     });
   }
@@ -783,6 +772,7 @@ export class ForumThreadService {
     // Notify the parent comment's author about the reply (self-reply skipped in the listener).
     this.events.emit(ForumEventTopic.COMMENT_REPLIED, {
       parentPostId: postId,
+      replyPostId: post.id,
       recipientId: parent.authorId,
       actorId: actor.id,
     });
@@ -940,7 +930,7 @@ export class ForumThreadService {
     view.coachBridge = coachBridge;
     return {
       thread: view,
-      comments: await this.decorateComments(topLevel, viewerId),
+      comments: await this.decorateComments(topLevel, viewerId, view.capabilities?.canModerate ?? false),
     };
   }
 
@@ -948,14 +938,15 @@ export class ForumThreadService {
   async getCommentDetail(
     viewerId: string,
     postId: string,
+    roles: string[] = [],
   ): Promise<CommentDetail> {
     await this.assertEnabled();
     const { post, zoneId } = await this.requirePost(postId, viewerId);
-    const replies = await this.posts.listReplies(postId, viewerId);
-    const [[comment], replyViews] = await Promise.all([
-      this.decorateComments([post], viewerId),
-      this.decorateComments(replies, viewerId),
+    const [replies, { forumActor }] = await Promise.all([
+      this.posts.listReplies(postId, viewerId),
+      this.actorFor(zoneId, { id: viewerId, roles }),
     ]);
+    const [comment, ...replyViews] = await this.decorateComments([post, ...replies], viewerId, canModerateZone(forumActor));
     return { comment: comment!, replies: replyViews, zoneId };
   }
 
@@ -963,9 +954,12 @@ export class ForumThreadService {
   private async decorateComments(
     posts: PostWithAuthor[],
     viewerId: string,
+    canModerate?: boolean,
   ): Promise<CommentView[]> {
+    if (posts.length === 0) return [];
     const ids = posts.map((p) => p.id);
-    const [reactionCounts, myReactions, replyCounts, attachMap, bookmarked] =
+    const includeCapabilities = canModerate !== undefined;
+    const [reactionCounts, myReactions, replyCounts, attachMap, bookmarked, editWindowMinutes, interactions] =
       await Promise.all([
         this.posts.reactionCountsByPost(ids),
         this.posts.myReactionsByPost(ids, viewerId),
@@ -976,9 +970,12 @@ export class ForumThreadService {
           ids,
           viewerId,
         ),
+        includeCapabilities ? this.config.get("forum.discovery.edit_window_minutes") : undefined,
+        includeCapabilities ? this.discovery?.postInteractionCounts(ids) : undefined,
       ]);
-    return posts.map((p) =>
-      postRowToCommentView(
+    const now = new Date();
+    return posts.map((p) => {
+      const view = postRowToCommentView(
         p,
         reactionCounts.get(p.id) ?? {},
         myReactions.get(p.id) ?? [],
@@ -986,8 +983,15 @@ export class ForumThreadService {
         this.storage,
         attachMap.get(p.id) ?? [],
         bookmarked.has(p.id),
-      ),
-    );
+      );
+      if (canModerate !== undefined) {
+        view.capabilities = forumContentCapabilities({
+          viewerId, authorId: p.authorId, createdAt: p.createdAt, now,
+          editWindowMinutes: Number(editWindowMinutes), interactionCount: interactions?.get(p.id),
+        }, canModerate);
+      }
+      return view;
+    });
   }
 
   private async requireCommentView(

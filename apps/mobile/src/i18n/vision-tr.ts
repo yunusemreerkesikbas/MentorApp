@@ -1,4 +1,6 @@
 export const visionTr = {
+  "noteWriting": "Puhu sana özel bir not hazırlıyor…",
+  "noteLabel": "Puhu",
   "desk": "Defterlerim",
   "home": "Hedef Panosu",
   "editor": "Kolajı düzenle",
@@ -16,7 +18,9 @@ export const visionTr = {
   "photos": "Fotoğraflar",
   "shareRoom": "Toplulukta paylaş",
   "publishBoard": "Panelde göster",
-  "noGoal": "Kolajına başlamak için bir hedef belirle.",
+  "noGoalTitle": "Önce hedefini seç",
+  "noGoalBody": "Pano, hedefinin etrafında kuruluyor. Haritadan hedefini seçtiğinde burası seni bekliyor olacak.",
+  "noGoalCta": "Hedefimi seç",
   "searchTarget": "Şehir veya hedef ara",
   "clearTarget": "Seçimi temizle",
   "remove": "Katmanı kaldır",

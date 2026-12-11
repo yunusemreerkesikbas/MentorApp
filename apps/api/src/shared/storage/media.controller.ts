@@ -1,3 +1,4 @@
+import { Throttle } from "@nestjs/throttler";
 import {
   All,
   Controller,
@@ -68,6 +69,7 @@ export class MediaController {
     res.type(result.contentType).send(result.bytes);
   }
   @Public()
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Get("public/*key")
   async readPublic(
     @Param("key") key: string[],

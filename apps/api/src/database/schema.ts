@@ -625,6 +625,12 @@ export const userAuthAccounts = pgTable(
     provider: text("provider").notNull(),
     providerSubject: text("provider_subject").notNull(),
     providerEmail: text("provider_email").notNull(),
+    /**
+     * Apple only: refresh token + the bundle id it was issued to, kept so account deletion can
+     * revoke the Apple sign-in (App Store rule). Unusable without our .p8 client secret.
+     */
+    refreshToken: text("refresh_token"),
+    clientId: text("client_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -2314,6 +2320,39 @@ export const notificationPreferences = pgTable("notification_preferences", {
     .notNull()
     .defaultNow(),
 });
+
+/** Non-identifying shared send-attempt counter. The DB date is evaluated in UTC. */
+export const optionalEmailUsage = pgTable(
+  "notification_optional_email_usage",
+  {
+    day: date("day").primaryKey(),
+    attempts: integer("attempts").notNull(),
+  },
+  () => [
+    pgPolicy("optional_email_service", {
+      for: "all",
+      using: sql`current_setting('app.role', true) = 'SERVICE'`,
+      withCheck: sql`current_setting('app.role', true) = 'SERVICE'`,
+    }),
+  ],
+).enableRLS();
+
+/** One UTC row for all Resend attempts across API instances. */
+export const resendDailyUsage = pgTable(
+  "notification_resend_daily_usage",
+  {
+    day: date("day").primaryKey(),
+    attempts: integer("attempts").notNull(),
+    generalAttempts: integer("general_attempts").notNull(),
+  },
+  () => [
+    pgPolicy("resend_usage_service", {
+      for: "all",
+      using: sql`current_setting('app.role', true) = 'SERVICE'`,
+      withCheck: sql`current_setting('app.role', true) = 'SERVICE'`,
+    }),
+  ],
+).enableRLS();
 
 /** Idempotent delivery log — prevents duplicate daily reminders etc. */
 export const notificationDeliveries = pgTable(

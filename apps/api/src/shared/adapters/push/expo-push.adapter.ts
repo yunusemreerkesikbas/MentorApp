@@ -3,14 +3,24 @@ import { ConfigService } from "@nestjs/config";
 import { mobilePushTokenSchema } from "@mentor/validation";
 import { ConfigRegistryService } from "../../../common/config/config-registry.service";
 import type { Env } from "../../../config/env.validation";
-import { InvalidMobilePushTokenError, type MobilePushPort } from "../../ports/mobile-push.port";
+import {
+  InvalidMobilePushTokenError,
+  type MobilePushPort,
+  type MobilePushReceipt,
+} from "../../ports/mobile-push.port";
 
 const EXPO_PUSH_SEND_URL = "https://exp.host/--/api/v2/push/send";
+const EXPO_PUSH_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
 
 interface ExpoPushTicket {
   status?: string;
+  id?: string;
   message?: string;
   details?: { error?: string };
+}
+
+interface ExpoReceiptsResponse {
+  data?: Record<string, { status?: string; message?: string; details?: { error?: string } }>;
 }
 
 interface ExpoPushResponse {
@@ -35,24 +45,15 @@ export class ExpoPushAdapter implements MobilePushPort {
     title: string;
     body: string;
     url?: string;
-  }): Promise<void> {
+  }): Promise<{ ticketId: string | null }> {
     if (!mobilePushTokenSchema.safeParse(input.token).success) {
       throw new InvalidMobilePushTokenError("Malformed Expo push token");
     }
 
     const timeoutMs = (await this.registry.get("notifications.push.request_timeout_ms")) as number;
-    const headers: Record<string, string> = {
-      Accept: "application/json",
-      "Accept-Encoding": "gzip, deflate",
-      "Content-Type": "application/json",
-    };
-    if (this.accessToken) {
-      headers["Authorization"] = `Bearer ${this.accessToken}`;
-    }
-
     const response = await fetch(EXPO_PUSH_SEND_URL, {
       method: "POST",
-      headers,
+      headers: this.headers(),
       redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify({
@@ -82,5 +83,41 @@ export class ExpoPushAdapter implements MobilePushPort {
         `Expo push ticket error (${ticket.details?.error ?? "unknown"}): ${ticket.message ?? ""}`,
       );
     }
+    return { ticketId: ticket.id ?? null };
+  }
+
+  async getReceipts(ticketIds: string[]): Promise<Map<string, MobilePushReceipt>> {
+    const receipts = new Map<string, MobilePushReceipt>();
+    if (ticketIds.length === 0) return receipts;
+    const timeoutMs = (await this.registry.get("notifications.push.request_timeout_ms")) as number;
+    const response = await fetch(EXPO_PUSH_RECEIPTS_URL, {
+      method: "POST",
+      headers: this.headers(),
+      redirect: "error",
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({ ids: ticketIds }),
+    });
+    if (!response.ok) {
+      throw new Error(`Expo push receipts failed with HTTP ${response.status}`);
+    }
+    const payload = (await response.json()) as ExpoReceiptsResponse;
+    for (const [id, receipt] of Object.entries(payload.data ?? {})) {
+      receipts.set(id, {
+        status: receipt.status === "error" ? "error" : "ok",
+        error: receipt.details?.error,
+        message: receipt.message,
+      });
+    }
+    return receipts;
+  }
+
+  private headers(): Record<string, string> {
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      "Accept-Encoding": "gzip, deflate",
+      "Content-Type": "application/json",
+    };
+    if (this.accessToken) headers["Authorization"] = `Bearer ${this.accessToken}`;
+    return headers;
   }
 }

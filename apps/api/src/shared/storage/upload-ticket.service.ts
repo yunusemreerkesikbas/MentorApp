@@ -1,3 +1,4 @@
+import { sanitizeUpload } from "./sanitize-upload";
 import { createHash, randomBytes } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type { Readable } from "node:stream";
@@ -47,12 +48,13 @@ export class UploadTicketService {
       const timeoutSeconds = await this.config.get("storage.upload.stream_seconds");
       const bytes = await readUploadStream(stream, ticket.maxBytes, timeoutSeconds * 1000);
       validateUploadContent(bytes, ticket.contentType);
+      const stored = await sanitizeUpload(bytes, ticket.contentType, ticket.maxBytes);
       await this.tickets.assertActiveSession(ticket);
       // Durable delayed deletion compensates a process crash between object PUT and DB completion.
       await this.cleanup.enqueueFailedUpload(claimed);
       wrote = true;
-      await this.objects.putObject(ticket.key, bytes, ticket.contentType);
-      await this.tickets.finish(claimed, "COMPLETE", bytes.length);
+      await this.objects.putObject(ticket.key, stored, ticket.contentType);
+      await this.tickets.finish(claimed, "COMPLETE", Math.max(bytes.length, stored.length));
     } catch (error) {
       await this.tickets.finish(claimed, "FAILED");
       if (wrote) await this.cleanup.deleteObject(ticket.key);

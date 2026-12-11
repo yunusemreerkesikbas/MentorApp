@@ -31,7 +31,7 @@ that pain?
 - **Queue: behind `JobQueuePort`** — MVP Cron+jobs table, Phase 2 BullMQ+Redis (rationale: [`docs/core/architecture.md`](./docs/core/architecture.md)).
 - **DB driver:** single `pg` Pool (`drizzle-orm/node-postgres`) — works local + Neon; tx-scoped RLS via `withUserContext` / `SET LOCAL` (§8).
 - **Edge: Cloudflare** (WAF/RateLimit/Turnstile/R2/Images/Access). **Hosting: Render.**
-- **AI: OpenAI (text, GPT-5) + Gemini Flash (vision)** + rule engine (hybrid) + pgvector RAG.
+- **AI: OpenAI `gpt-6-luna` (text + vision; Gemini adapters kept as env fallback)** + rule engine (hybrid) + pgvector RAG.
 - **Auth: own JWT** (refresh rotation, argon2). **Payments: iyzico.** **Email: Resend.** **Monitoring: Sentry.**
 
 ## 2. Module map (bounded contexts — §8)

@@ -4,7 +4,7 @@ import { EXAM_TYPES, type ExamType } from "@mentor/types";
 import { DRIZZLE } from "../../../database/database.constants";
 import type { Database, DatabaseTx } from "../../../database/drizzle";
 import { withServiceContext, withUserContext } from "../../../database/rls";
-import { emailTokens, users } from "../../../database/schema";
+import { emailTokens, userAuthAccounts, users } from "../../../database/schema";
 import { lockUser, revoke } from "./auth-session.repository";
 import { requireRecentAuthentication } from "./recent-authentication";
 import { phoneVerifications } from "../../../database/schema-phone";
@@ -407,6 +407,8 @@ export class UsersRepository {
         before: Record<string, unknown>;
         after: Record<string, unknown>;
         avatarStorageKey: string | null;
+        /** Apple grant to revoke once the scrub has landed (App Store account-deletion rule). */
+        appleGrant: { refreshToken: string; clientId: string } | null;
       }
     | undefined
   > {
@@ -449,12 +451,29 @@ export class UsersRepository {
         .where(eq(users.id, id));
 
       await tx.delete(phoneVerifications).where(eq(phoneVerifications.userId, id));
+      // Provider identities are PII too (subject + provider email); a fresh sign-in starts over.
+      const providerRows = await tx
+        .delete(userAuthAccounts)
+        .where(eq(userAuthAccounts.userId, id))
+        .returning({
+          provider: userAuthAccounts.provider,
+          refreshToken: userAuthAccounts.refreshToken,
+          clientId: userAuthAccounts.clientId,
+        });
+      const apple = providerRows.find((row) => row.provider === "apple");
       await tx
         .delete(signupInvitations)
         .where(sql`lower(${signupInvitations.email}) = lower(${current.email})`);
 
       const { avatarStorageKey, ...before } = current;
-      return { before, after, avatarStorageKey };
+      return {
+        before,
+        after,
+        avatarStorageKey,
+        appleGrant: apple?.refreshToken && apple.clientId
+          ? { refreshToken: apple.refreshToken, clientId: apple.clientId }
+          : null,
+      };
     });
   }
 }

@@ -14,3 +14,15 @@ declare module "*.mp4" {
   const assetId: number;
   export default assetId;
 }
+
+/** A bundled sound: `expo-audio` plays the asset id as its source. */
+declare module "*.mp3" {
+  const assetId: number;
+  export default assetId;
+}
+
+/** A vector asset: `expo-image` draws the asset id (the paywall's Premium mark). */
+declare module "*.svg" {
+  const assetId: number;
+  export default assetId;
+}

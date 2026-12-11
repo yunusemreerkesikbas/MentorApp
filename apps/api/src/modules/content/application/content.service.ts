@@ -820,6 +820,11 @@ export class ContentService {
     );
   }
 
+  /** Resolve an official lookup using only published editorial metadata. */
+  async findOfficialArticleSources(family: string, intent: "APPLICATION" | "RESULT_PLACEMENT" | "PROCESS" | "EXAM_DATE", limit: number) {
+    return withServiceContext(this.db, (tx) => this.articles.findOfficialSources(tx, family, intent, limit));
+  }
+
   /** Exact published article selected by a Knowledge → Coach handoff. */
   async getInfoArticleSource(
     slug: string,

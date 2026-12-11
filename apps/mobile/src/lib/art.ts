@@ -55,6 +55,8 @@ import puhuDefault from "../../../web/public/mascot/puhu/puhu-default.png";
 import puhuEncouraging from "../../../web/public/mascot/puhu/puhu-encouraging.png";
 import puhuHappy from "../../../web/public/mascot/puhu/puhu-happy.png";
 import puhuPremiumHero from "../../../web/public/mascot/puhu/puhu-premium-hero.png";
+import puhuPremiumCancel from "../../../web/public/mascot/puhu/puhu-premium-cancel.png";
+import puhuPremiumEnd from "../../../web/public/mascot/puhu/puhu-premium-end.png";
 import hangRest from "../../../web/public/mascot/puhu/auth/hang-rest.png";
 import hangLookDown from "../../../web/public/mascot/puhu/auth/hang-look-down.png";
 import hangCover from "../../../web/public/mascot/puhu/auth/hang-cover.png";
@@ -72,6 +74,8 @@ import chestOpenClip from "../../../web/public/visuals/chest/chest-open-tall.mp4
 import chestDeskClosed from "../../../web/public/visuals/chest/desk-chest-closed-tall.webp";
 import planStageLoop from "../../../web/public/mascot/puhu/motion/puhu-hero-magic-loop.mp4";
 import planStagePoster from "../../../web/public/mascot/puhu/motion/puhu-hero-magic.webp";
+import premiumFlightLoop from "../../../web/public/mascot/puhu/motion/puhu-premium-flight-loop.mp4";
+import premiumFlightPoster from "../../../web/public/mascot/puhu/motion/puhu-premium-flight.webp";
 import cityFarMobile from "../../../web/public/visuals/landing/city-far-mobile.webp";
 import cityMidMobile from "../../../web/public/visuals/landing/city-mid-mobile.webp";
 import cityFrontMobile from "../../../web/public/visuals/landing/city-front-mobile.webp";
@@ -102,6 +106,12 @@ import decorLavenderShape from "../../../web/public/visuals/weekly-recap-2023/la
 import decorRedPixel from "../../../web/public/visuals/weekly-recap-2023/red-pixel.png";
 import decorSilverWiggle from "../../../web/public/visuals/weekly-recap-2023/silver-wiggle.png";
 import decorWorldMap from "../../../web/public/visuals/weekly-recap-2023/world-map.png";
+import deskReadLeft from "../../../web/public/mascot/puhu/desk/read-left.png";
+import deskReadRight from "../../../web/public/mascot/puhu/desk/read-right.png";
+import deskBlink from "../../../web/public/mascot/puhu/desk/blink.png";
+import deskWave from "../../../web/public/mascot/puhu/desk/wave.png";
+import deskFootLeft from "../../../web/public/mascot/puhu/desk/foot-left.png";
+import deskFootRight from "../../../web/public/mascot/puhu/desk/foot-right.png";
 
 export const authHangArt = { rest: hangRest, lookDown: hangLookDown, cover: hangCover };
 
@@ -200,6 +210,17 @@ export const puhuSpeakingArt = {
   },
 } as const;
 
+/**
+ * The Premium moments: masked Puhu's flying loop (and its first frame) when Premium opens; Puhu
+ * waving with the mask pushed up for a switched-off renewal; Puhu holding the mask once it ended.
+ */
+export const premiumMomentArt = {
+  flightLoop: premiumFlightLoop,
+  flightPoster: premiumFlightPoster,
+  cancel: puhuPremiumCancel,
+  end: puhuPremiumEnd,
+} as const;
+
 /** The daily mood faces, 1 (draining) to 5 (great); the web's `MOOD_IMAGE_BY_VALUE`. */
 export const moodArt: Record<number, number> = {
   1: moodDraining,
@@ -253,4 +274,9 @@ export const levelArt: Record<JourneyLevelKey, number> = {
   star: levelStar,
   trail: levelTrail,
   wing: levelWing,
+};
+
+/** Web `notebook-desk`: Puhu reading on the book stack, in layers (frames over the fixed feet). */
+export const deskPuhuArt = {
+  readLeft: deskReadLeft, readRight: deskReadRight, blink: deskBlink, wave: deskWave, footLeft: deskFootLeft, footRight: deskFootRight,
 };

@@ -3,7 +3,7 @@ import { Currency, LedgerStatus } from "@mentor/types";
 import { ErrorCode } from "../../../common/errors/error-code";
 import { DomainError } from "../../../common/errors/domain-error";
 import { EconomyService } from "./economy.service";
-import { CORRECTION_REASONS, EconomyLedger } from "../domain/economy.constants";
+import { CAP_EXEMPT_COIN_SOURCES, CORRECTION_REASONS, EconomyLedger } from "../domain/economy.constants";
 import type { NewLedgerEntry } from "../infrastructure/ledger.repository";
 
 interface Row extends NewLedgerEntry {
@@ -64,7 +64,8 @@ function makeRepoFake() {
           r.unit === Currency.COIN &&
           r.amount > 0 &&
           r.createdBy == null &&
-          !(CORRECTION_REASONS as readonly string[]).includes(r.reason),
+          !(CORRECTION_REASONS as readonly string[]).includes(r.reason) &&
+          (r.refType == null || !CAP_EXEMPT_COIN_SOURCES.includes(r.refType)),
       );
     },
     activeCoinReservationAmountSince: async (
@@ -77,6 +78,7 @@ function makeRepoFake() {
           (r) =>
             r.userId === userId &&
             r.status === "ACTIVE" &&
+            !CAP_EXEMPT_COIN_SOURCES.includes(r.source) &&
             r.expiresAt > now &&
             r.createdAt >= since,
         )
@@ -396,7 +398,7 @@ describe("EconomyService", () => {
       "u1",
       5,
       {
-        source: "ad_reward",
+        source: "capped_reward",
         refId: "session-1",
         expiresAt: new Date(Date.now() + 60_000),
       },
@@ -412,7 +414,7 @@ describe("EconomyService", () => {
     const svc = service();
     const tx = {} as never;
     const reservation = {
-      source: "ad_reward",
+      source: "capped_reward",
       refId: "session-2",
       expiresAt: new Date(Date.now() + 60_000),
     };
@@ -424,7 +426,7 @@ describe("EconomyService", () => {
         source: reservation.source,
         refId: reservation.refId,
         reason: "ad.reward.completed",
-        ledgerRefType: "ad_reward",
+        ledgerRefType: "capped_reward",
         ledgerRefId: reservation.refId,
       },
       tx,
@@ -435,7 +437,7 @@ describe("EconomyService", () => {
         source: reservation.source,
         refId: reservation.refId,
         reason: "ad.reward.completed",
-        ledgerRefType: "ad_reward",
+        ledgerRefType: "capped_reward",
         ledgerRefId: reservation.refId,
       },
       tx,
@@ -449,7 +451,7 @@ describe("EconomyService", () => {
     const svc = service({ ...CAPS, "economy.coin.daily_cap": 10 });
     const tx = {} as never;
     const reservation = {
-      source: "ad_reward",
+      source: "capped_reward",
       refId: "session-3",
       expiresAt: new Date(Date.now() + 60_000),
     };
@@ -459,5 +461,36 @@ describe("EconomyService", () => {
     await expect(
       svc.grant("u1", Currency.COIN, 10, { reason: "quest.weekly" }),
     ).resolves.toMatchObject({ coinConfirmed: 10 });
+  });
+
+  it("reserves ad_reward Coin when organic Coin already sits at the daily cap", async () => {
+    const svc = service({ ...CAPS, "economy.coin.daily_cap": 500 });
+    vi.spyOn(repo, "coinEarnedSince").mockResolvedValue(500);
+    vi.spyOn(repo, "activeCoinReservationAmountSince").mockResolvedValue(0);
+    const insert = vi.spyOn(repo, "insertCoinReservation");
+    const tx = {} as never;
+    const expiresAt = new Date(Date.now() + 60_000);
+
+    await expect(
+      svc.reserveCoinGrantInServiceTx("u1", 25, { source: "ad_reward", refId: "ad-1", expiresAt }, tx),
+    ).resolves.toBeUndefined();
+    expect(insert).toHaveBeenCalledTimes(1);
+
+    await expect(
+      svc.reserveCoinGrantInServiceTx("u1", 25, { source: "quest", refId: "q-1", expiresAt }, tx),
+    ).rejects.toMatchObject({ code: ErrorCode.ECONOMY_LIMIT_EXCEEDED });
+    expect(insert).toHaveBeenCalledTimes(1);
+  });
+
+  it("still applies min_xp_for_coin to ad_reward reservations", async () => {
+    const svc = service({ ...CAPS, "economy.coin.min_xp_for_coin": 10 });
+    await expect(
+      svc.reserveCoinGrantInServiceTx(
+        "u1",
+        25,
+        { source: "ad_reward", refId: "ad-2", expiresAt: new Date(Date.now() + 60_000) },
+        {} as never,
+      ),
+    ).rejects.toMatchObject({ code: ErrorCode.ECONOMY_LIMIT_EXCEEDED });
   });
 });

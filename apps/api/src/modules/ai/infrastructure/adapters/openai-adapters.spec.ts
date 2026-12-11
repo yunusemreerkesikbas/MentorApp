@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../../../../config/env.validation";
 import { ErrorCode } from "../../../../common/errors/error-code";
 import type { LlmStreamEvent } from "../../domain/llm.port";
+import { estimateCostMicros } from "../../domain/ai.constants";
 import { OpenAiLlmAdapter } from "./openai-llm.adapter";
 import { OpenAiVisionAdapter } from "./openai-vision.adapter";
+import { samplingParams } from "./openai-responses.util";
 
 const MODEL = "gpt-4o-mini";
 const EMBED_MODEL = "text-embedding-3-small";
@@ -107,6 +109,17 @@ describe("OpenAI adapters", () => {
       });
     });
 
+    it.each([
+      ["gpt-4o-mini", { temperature: 0.7 }],
+      ["gpt-4.1-mini", { temperature: 0.7 }],
+      ["gpt-5", { reasoning: { effort: "minimal" } }],
+      ["gpt-5-mini", { reasoning: { effort: "minimal" } }],
+      ["gpt-6-luna", { reasoning: { effort: "none" } }],
+      ["gpt-5.6-luna", { reasoning: { effort: "none" } }],
+    ])("sends the right sampling params for %s", (model, expected) => {
+      expect(samplingParams(model, 0.7)).toEqual(expected);
+    });
+
     it("omits sampling temperature for GPT-5 reasoning models", async () => {
       fetchMock.mockResolvedValue(
         jsonResponse({
@@ -149,7 +162,7 @@ describe("OpenAI adapters", () => {
 
       await expect(
         new OpenAiLlmAdapter(createConfig()).complete({ system: "system", user: "user" }),
-      ).rejects.toMatchObject({ code: ErrorCode.AI_PROVIDER_ERROR });
+      ).rejects.toMatchObject({ code: ErrorCode.AI_PROVIDER_ERROR, costMicros: estimateCostMicros(MODEL, 5, 1) });
     });
 
     it("redacts provider error bodies and logs the request id", async () => {
@@ -238,6 +251,13 @@ describe("OpenAI adapters", () => {
           },
         },
       ]);
+    });
+
+    it("rejects a stream that ends after a delta without terminal usage", async () => {
+      fetchMock.mockResolvedValue(new Response('data: {"type":"response.output_text.delta","delta":"partial"}\n\n'));
+      await expect(collectEvents(new OpenAiLlmAdapter(createConfig()).completeStream({
+        system: "system", user: "user",
+      }))).rejects.toMatchObject({ code: ErrorCode.AI_PROVIDER_ERROR, costMicros: undefined });
     });
 
     it("maps a response.failed stream event to AI_PROVIDER_ERROR", async () => {

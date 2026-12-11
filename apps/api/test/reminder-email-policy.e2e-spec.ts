@@ -69,7 +69,7 @@ describe("pilot daily reminder email control (real PostgreSQL)", () => {
     actorId = (await module.get(UsersRepository).createService({
       email: `reminder-${runId}@test.local`, displayName: "Reminder Fixture", passwordHash: "unused-fixture-hash",
       kvkkAcceptedAt: new Date(), termsAcceptedAt: new Date(), termsVersion: CURRENT_TERMS_VERSION,
-      ageEligibilityConfirmedAt: new Date(),
+      ageEligibilityConfirmedAt: new Date(), emailVerifiedAt: new Date(),
     })).id;
     await withServiceContext(module.get(DRIZZLE), (tx) => module.get(NotificationPreferencesRepository)
       .update(tx, actorId, { emailEnabled: true, pushEnabled: true }));
@@ -108,7 +108,7 @@ describe("pilot daily reminder email control (real PostgreSQL)", () => {
   });
 
   it("consumes a previously queued daily email without sending or retrying it", async () => {
-    const { jobId } = await queue.enqueue(JobName.SEND_EMAIL, { to: `reminder-${runId}@test.local`, template: EmailTemplate.DAILY_REMINDER });
+    const { jobId } = await queue.enqueue(JobName.SEND_EMAIL, { userId: actorId, to: `reminder-${runId}@test.local`, template: EmailTemplate.DAILY_REMINDER });
     await runner.processBatch();
     expect(await jobs.findById(jobId)).toMatchObject({ status: "COMPLETED", attempts: 1 });
     expect(sendTransactional).not.toHaveBeenCalled();
@@ -128,7 +128,7 @@ describe("pilot daily reminder email control (real PostgreSQL)", () => {
 
   it("delivers reminder email after explicit re-enable", async () => {
     await registry.set(actorId, key, true);
-    const { jobId } = await queue.enqueue(JobName.SEND_EMAIL, { to: `reminder-${runId}@test.local`, template: EmailTemplate.DAILY_REMINDER });
+    const { jobId } = await queue.enqueue(JobName.SEND_EMAIL, { userId: actorId, to: `reminder-${runId}@test.local`, template: EmailTemplate.DAILY_REMINDER });
     await runner.processBatch();
     expect(await jobs.findById(jobId)).toMatchObject({ status: "COMPLETED", attempts: 1 });
     expect(sendTransactional).toHaveBeenCalledWith(expect.objectContaining({ to: `reminder-${runId}@test.local`, template: EmailTemplate.DAILY_REMINDER }));

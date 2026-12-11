@@ -22,6 +22,7 @@ import {
 import type { AchievementCelebrationDto, JourneyLevelCelebrationView } from "@mentor/types";
 import { AchievementScene, CoinScene, LevelScene } from "../components/celebrations/scenes.js";
 import { StreakScene } from "../components/celebrations/streak-scene.js";
+import { canPresentRewards, isCelebrationHeldPath } from "../lib/celebration-policy.js";
 import { fetchTodayPanel } from "../lib/coaching-api.js";
 import {
   fetchUnseenAchievements,
@@ -31,6 +32,7 @@ import {
   markLevelCelebrated,
   markRewardsSeen,
 } from "../lib/rewards-api.js";
+import { useAppAvailability } from "./availability-provider.js";
 import { useAuth } from "./auth-provider.js";
 import { useTranslations } from "./i18n-provider.js";
 import { useToast } from "./toast-provider.js";
@@ -55,6 +57,7 @@ const CelebrationContext = createContext<CelebrationContextValue | null>(null);
  */
 export function CelebrationProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const { availability } = useAppAvailability();
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -65,6 +68,12 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
   const [streakDays, setStreakDays] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const economyEnabled = Boolean(availability?.economy);
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+  const economyRef = useRef(economyEnabled);
+  economyRef.current = economyEnabled;
 
   const shown = useRef(new Set<string>());
   // The sync outlives renders; it reads the current toast and copy through this ref.
@@ -81,7 +90,7 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
     const sync = createRewardSync(
       {
         refreshBalance: () => queryClient.invalidateQueries({ queryKey: ["economy", "balance"] }),
-        canPresent: () => true,
+        canPresent: () => canPresentRewards(pathnameRef.current, economyRef.current),
         fetchUnseen: fetchUnseenRewards,
         // The chest's Coin waits for its opening scene, which acknowledges it on open.
         isHeld: (entry) => isHeldChestReceipt(entry, Date.now()),
@@ -117,8 +126,10 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
           if (levelResult.status === "fulfilled") setLevels(levelResult.value);
         },
       );
-      // Unacknowledged receipts stay on the server and come back on the next refresh.
-      sync().catch(() => {});
+      if (economyRef.current) {
+        // Unacknowledged receipts stay on the server and come back on the next refresh.
+        sync().catch(() => {});
+      }
     };
     return {
       refresh: run,
@@ -137,10 +148,10 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
     return stop;
   }, [stop]);
 
-  // Ask on entry, on every screen change, and when the app comes back to the front.
+  // Ask on entry, on every screen change, when economy loads, and when the app comes back to the front.
   useEffect(() => {
     refresh();
-  }, [pathname, refresh]);
+  }, [pathname, economyEnabled, refresh]);
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") refresh();
@@ -190,12 +201,12 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
     }
   }, [busy, current]);
 
-  // A focus session and the weekly story play to the end undisturbed; leaving them refreshes.
-  const hold = pathname.includes("study-session") || pathname.includes("weekly-recap");
+  // Puhu chat (/coach) suppresses Coin/celebrations; notebook/session/recap hold them until exit.
+  const hold = isCelebrationHeldPath(pathname);
 
   // One scene at a time. The streak answers the action the student just took, so it goes first;
   // but a scene already on screen is never swapped for one that arrived later.
-  const ready = { streak: streakDays !== null, coin: coin !== null, queue: current !== undefined };
+  const ready = { streak: streakDays !== null, coin: economyEnabled && coin !== null, queue: current !== undefined };
   const onStage = useRef<keyof typeof ready | null>(null);
   const scene = hold
     ? null

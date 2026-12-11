@@ -1,16 +1,16 @@
-import { useState } from "react";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Linking, View } from "react-native";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import {
-  hasCompletedOnboarding,
-  isWaitlistOn,
-  opensWaitlist,
-  postAuthDestination,
-} from "@mentor/core";
+import { isWaitlistOn, opensWaitlist } from "@mentor/core";
 import { ApiClientError } from "@mentor/api-client";
 import { signupSchema } from "@mentor/validation";
+import { AuthFormField } from "../../components/auth/auth-form-field.js";
 import { AuthFormLink, AuthFormScreen, type AuthFormPose } from "../../components/auth/auth-form-screen.js";
-import { Button, Chip, TextField, AppText } from "../../components/ui/index.js";
+import { SocialAuthButtons } from "../../components/auth/social-auth-buttons.js";
+import { SignupConsent } from "../../components/auth/signup-consent.js";
+import { Button, AppText, Skeleton } from "../../components/ui/index.js";
+import { authFormEn } from "../../i18n/auth-en.js";
+import { authFormTr } from "../../i18n/auth-tr.js";
 import { haptics } from "../../lib/haptics.js";
 import { STUDENT_CORE_ONLY } from "../../lib/release-scope.js";
 import { signupLegalUrl, type SignupLegalDocument } from "../../lib/signup-legal.js";
@@ -21,17 +21,17 @@ import { useThemeTokens } from "../../providers/theme-provider.js";
 
 export default function SignupScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ role?: string }>();
-  const { signup } = useAuth();
-  const { availability } = useAppAvailability();
-  const { space } = useThemeTokens();
+  const params = useLocalSearchParams<{ role?: string; davet?: string }>();
+  const { signup, acceptSession } = useAuth();
+  const { availability, isLoading: availabilityLoading } = useAppAvailability();
+  const { palette, space, touchTargets } = useThemeTokens();
   const { locale } = useLocale();
+  const copy = locale === "en" ? authFormEn : authFormTr;
   const t = useTranslations("auth");
   const tCommon = useTranslations("common");
 
-  const [intent, setIntent] = useState<"STUDENT" | "COACH">(
-    !STUDENT_CORE_ONLY && params.role === "coach" ? "COACH" : "STUDENT",
-  );
+  const routeIntent = !STUDENT_CORE_ONLY && params.role === "coach" ? "COACH" : "STUDENT";
+  const [intent, setIntent] = useState<"STUDENT" | "COACH">(routeIntent);
   const [pose, setPose] = useState<AuthFormPose>("rest");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -39,15 +39,41 @@ export default function SignupScreen() {
   const [kvkkAccepted, setKvkkAccepted] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [socialSubmitting, setSocialSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [consentTried, setConsentTried] = useState(false);
 
-  if (isWaitlistOn(availability)) {
+  useEffect(() => setIntent(routeIntent), [routeIntent]);
+
+  if (availabilityLoading && !availability) {
+    return (
+      <View style={{ flex: 1, backgroundColor: palette.bg, padding: space.lg, justifyContent: "center", gap: space.md }}>
+        <Skeleton height={32} />
+        <Skeleton height={48} />
+        <Skeleton height={48} />
+      </View>
+    );
+  }
+
+  const waitlistOn = isWaitlistOn(availability);
+  const pilotInvite = waitlistOn && params.davet === "1";
+
+  if (waitlistOn && !pilotInvite) {
     const target =
       intent === "COACH" ? "/(auth)/waitlist?role=coach" : "/(auth)/waitlist";
     return <Redirect href={target as never} />;
   }
 
   const isCoachIntent = intent === "COACH";
+
+  const showAuthError = (error: unknown) => {
+    haptics.error();
+    if (error instanceof ApiClientError && opensWaitlist(error.body.code)) {
+      router.replace(isCoachIntent ? "/(auth)/waitlist?role=coach" : "/(auth)/waitlist");
+      return;
+    }
+    setErrorMessage(error instanceof ApiClientError ? error.message : tCommon("error_body"));
+  };
 
   const openLegalDocument = async (document: SignupLegalDocument) => {
     setErrorMessage(null);
@@ -58,18 +84,18 @@ export default function SignupScreen() {
     }
   };
 
+  /** Both boxes ticked? Otherwise each unticked box shows its own error. */
+  const askConsent = () => {
+    if (kvkkAccepted && termsAccepted) return true;
+    haptics.error();
+    setConsentTried(true);
+    return false;
+  };
+
   const handleSubmit = async () => {
+    if (submitting || socialSubmitting) return;
     setErrorMessage(null);
-    if (!kvkkAccepted) {
-      haptics.error();
-      setErrorMessage(t("kvkk_error"));
-      return;
-    }
-    if (!termsAccepted) {
-      haptics.error();
-      setErrorMessage(t("terms_error"));
-      return;
-    }
+    if (!askConsent()) return;
 
     const parsed = signupSchema.safeParse({
       email: email.trim(),
@@ -90,27 +116,10 @@ export default function SignupScreen() {
 
     setSubmitting(true);
     try {
-      const user = await signup(parsed.data);
+      await signup(parsed.data);
       haptics.success();
-      if (!hasCompletedOnboarding(user)) {
-        router.replace("/(onboarding)" as never);
-        return;
-      }
-      const destination = postAuthDestination(user, null, availability);
-      router.replace(destination as never);
     } catch (err) {
-      haptics.error();
-      if (err instanceof ApiClientError && opensWaitlist(err.body.code)) {
-        router.replace(
-          (isCoachIntent
-            ? "/(auth)/waitlist?role=coach"
-            : "/(auth)/waitlist") as never,
-        );
-        return;
-      }
-      setErrorMessage(
-        err instanceof ApiClientError ? err.message : tCommon("error_body"),
-      );
+      showAuthError(err);
     } finally {
       setSubmitting(false);
     }
@@ -118,61 +127,66 @@ export default function SignupScreen() {
 
   return (
     <AuthFormScreen title={t(isCoachIntent ? "signup_title_coach" : "signup_title")}
-      subtitle={isCoachIntent ? t("signup_coach_intro") : undefined} pose={pose}>
-      {STUDENT_CORE_ONLY ? null : (
-        <View style={styles.intentRow}>
-          <Chip label={t("coach_switch_student")} selected={!isCoachIntent} onPress={() => setIntent("STUDENT")} />
-          <Chip label={t("signup_title_coach")} selected={isCoachIntent} onPress={() => setIntent("COACH")} />
-        </View>
-      )}
-      <TextField
-        label={t("name_label")}
-        placeholder={t("name_placeholder")}
-        value={displayName}
-        onChangeText={setDisplayName}
-        autoCapitalize="words"
-        onFocus={() => setPose("lookDown")}
-        onBlur={() => setPose("rest")}
-        autoComplete="name"
-      />
-      <TextField
-        label={t("email_label")}
-        placeholder={t("email_placeholder")}
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        onFocus={() => setPose("lookDown")}
-        onBlur={() => setPose("rest")}
-        autoComplete="email"
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
-      <TextField
-        label={t("password_label")}
-        placeholder={t("password_placeholder")}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        onFocus={() => setPose("cover")}
-        onBlur={() => setPose("rest")}
-        autoComplete="new-password"
-        autoCapitalize="none"
-      />
+      subtitle={pilotInvite ? copy.pilotInviteSubtitle : isCoachIntent ? t("signup_coach_intro") : undefined} pose={pose}>
+      {!pilotInvite ? (
+        <>
+          <AuthFormField
+            label={t("name_label")}
+            value={displayName}
+            onChangeText={setDisplayName}
+            autoCapitalize="words"
+            onFocus={() => setPose("lookDown")}
+            onBlur={() => setPose("rest")}
+            autoComplete="name"
+          />
+          <AuthFormField
+            label={t("email_label")}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            onFocus={() => setPose("lookDown")}
+            onBlur={() => setPose("rest")}
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <AuthFormField
+            label={copy.signupPassword}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            revealPassword
+            onFocus={() => setPose("cover")}
+            onBlur={() => setPose("rest")}
+            autoComplete="new-password"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </>
+      ) : null}
 
-      <SignupConsent
-        checked={kvkkAccepted}
-        label={t("kvkk_label")}
-        linkLabel={t("kvkk_link")}
-        onToggle={() => setKvkkAccepted((prev) => !prev)}
-        onOpen={() => void openLegalDocument("kvkk")}
-      />
-      <SignupConsent
-        checked={termsAccepted}
-        label={t("terms_label")}
-        linkLabel={t("terms_link")}
-        onToggle={() => setTermsAccepted((prev) => !prev)}
-        onOpen={() => void openLegalDocument("terms")}
-      />
+      <View style={{ gap: space.xs }}>
+        <SignupConsent
+          checked={kvkkAccepted}
+          label={t("kvkk_label")}
+          linkLabel={t("kvkk_link")}
+          linkText={copy.kvkk}
+          statement={copy.kvkkStatement}
+          error={consentTried && !kvkkAccepted ? t("kvkk_error") : undefined}
+          onToggle={() => setKvkkAccepted((prev) => !prev)}
+          onOpen={() => void openLegalDocument("kvkk")}
+        />
+        <SignupConsent
+          checked={termsAccepted}
+          label={t("terms_label")}
+          linkLabel={t("terms_link")}
+          linkText={copy.terms}
+          statement={copy.termsStatement}
+          error={consentTried && !termsAccepted ? t("terms_error") : undefined}
+          onToggle={() => setTermsAccepted((prev) => !prev)}
+          onOpen={() => void openLegalDocument("terms")}
+        />
+      </View>
 
       {errorMessage ? (
         <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite">
@@ -180,100 +194,41 @@ export default function SignupScreen() {
         </AppText>
       ) : null}
 
-      <Button
-        label={t("signup_submit")}
-        loading={submitting}
-        onPress={() => {
-          void handleSubmit();
-        }}
-        variant="primary"
-      />
+      {!pilotInvite ? (
+        <Button
+          label={t("signup_submit")}
+          loading={submitting}
+          disabled={socialSubmitting}
+          style={{ minHeight: touchTargets.comfortable + space.md }}
+          onPress={() => {
+            void handleSubmit();
+          }}
+          variant="primary"
+        />
+      ) : null}
+      {!isCoachIntent || pilotInvite ? (
+        <SocialAuthButtons mode="signup" disabled={submitting}
+          kvkkAccepted={kvkkAccepted} termsAccepted={termsAccepted} onNeedConsent={askConsent}
+          onPendingChange={(pending) => {
+            setSocialSubmitting(pending);
+            if (pending) setErrorMessage(null);
+          }}
+          onSession={async (session) => {
+            await acceptSession(session);
+            haptics.success();
+          }}
+          onError={showAuthError} />
+      ) : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: space.xs }}>
         <AppText tone="secondary">{t("login_prompt")}</AppText>
         <AuthFormLink label={t("login_link")} onPress={() => router.push("/(auth)/login")} />
       </View>
+      {STUDENT_CORE_ONLY || pilotInvite ? null : (
+        <View style={{ alignItems: "center" }}>
+          <AuthFormLink label={t(isCoachIntent ? "coach_switch_student" : "coach_switch_coach")}
+            onPress={() => { if (!submitting && !socialSubmitting) setIntent(isCoachIntent ? "STUDENT" : "COACH"); }} />
+        </View>
+      )}
     </AuthFormScreen>
   );
 }
-
-type SignupConsentProps = {
-  checked: boolean;
-  label: string;
-  linkLabel: string;
-  onToggle: () => void;
-  onOpen: () => void;
-};
-
-function SignupConsent({ checked, label, linkLabel, onToggle, onOpen }: SignupConsentProps) {
-  const { palette, radii, touchTargets } = useThemeTokens();
-  return (
-    <View>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityLabel={label}
-        accessibilityState={{ checked }}
-        onPress={() => {
-          haptics.selection();
-          onToggle();
-        }}
-        style={[styles.checkRow, { minHeight: touchTargets.comfortable }]}
-      >
-        <View
-          style={[
-            styles.checkbox,
-            {
-              borderRadius: radii.inner,
-              borderColor: checked ? palette.ctaPlayBg : palette.border,
-              backgroundColor: checked ? palette.ctaPlayBg : palette.surface,
-            },
-          ]}
-        >
-          {checked ? <AppText variant="caption" tone="ctaInk">✓</AppText> : null}
-        </View>
-        <AppText variant="caption" style={styles.checkLabel}>{label}</AppText>
-      </Pressable>
-      <Pressable
-        accessibilityRole="link"
-        onPress={onOpen}
-        style={[styles.legalLink, { minHeight: touchTargets.comfortable }]}
-      >
-        <AppText variant="caption" style={[styles.legalLabel, { color: palette.playSelectedInk }]}>
-          {linkLabel}
-        </AppText>
-      </Pressable>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  intentRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 4,
-  },
-  checkRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  checkLabel: {
-    flex: 1,
-  },
-  legalLink: {
-    alignSelf: "flex-start",
-    justifyContent: "center",
-    marginLeft: 32,
-  },
-  legalLabel: {
-    fontWeight: "800",
-    textDecorationLine: "underline",
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});

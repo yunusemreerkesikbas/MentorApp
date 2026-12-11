@@ -5,27 +5,26 @@ import type { DailyGreetingDto, MoodReflectionDto, SubscriptionView } from "@men
 import { useAuth } from "../providers/auth-provider.js";
 
 /**
- * Premium on the phone is read-only for now: there is no in-app purchase yet, so the app never
- * sells or teases Premium. A student who subscribed on the web still gets what they paid for:
- * the hero mask by their name, Puhu in his mask, and the daily note.
+ * Premium on the phone follows this view, whichever channel sold it (web, App Store, Google Play,
+ * a coach's seat): the hero mask by their name, Puhu in his mask, and the daily note. The app sells
+ * only on `/premium` (`store-purchases.ts`), and only while the backend opens the student store
+ * channel (`PlanDto.storePurchaseEnabled`) and the build carries a RevenueCat key.
  */
-async function fetchSubscription(): Promise<SubscriptionView | null> {
-  try {
-    return (await http<SubscriptionView>("/v1/subscription")) as SubscriptionView;
-  } catch {
-    return null;
-  }
-}
+export const subscriptionKey = (userId?: string) => ["subscription", userId] as const;
 
-/** The signed-in user's subscription view; null while it loads, on failure and when signed out. */
-export function useSubscriptionView(): SubscriptionView | null {
+export function useSubscriptionQuery() {
   const { user } = useAuth();
-  const { data } = useQuery({
-    queryKey: ["subscription"],
-    queryFn: fetchSubscription,
+  return useQuery({
+    queryKey: subscriptionKey(user?.id),
+    queryFn: () => http<SubscriptionView>("/v1/subscription"),
     staleTime: 60_000,
     enabled: Boolean(user),
   });
+}
+
+/** The last known subscription view for surfaces that only need the user's Premium standing. */
+export function useSubscriptionView(): SubscriptionView | null {
+  const { data } = useSubscriptionQuery();
   return data ?? null;
 }
 

@@ -35,6 +35,7 @@ export const CURRENT_TERMS_VERSION = "2026-09-17";
 
 export const AuthProvider = {
   GOOGLE: "google",
+  APPLE: "apple",
 } as const;
 export type AuthProvider = (typeof AuthProvider)[keyof typeof AuthProvider];
 

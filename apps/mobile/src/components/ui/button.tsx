@@ -7,8 +7,16 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { haptics } from "../../lib/haptics.js";
+import { PRESS_DURATION_MS } from "../../lib/sheet-motion.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { EASE_OUT } from "./motion.js";
 import { AppText } from "./text.js";
 
 export type ButtonVariant = "primary" | "secondary" | "danger";
@@ -39,8 +47,14 @@ export function Button({
   style,
 }: ButtonProps) {
   const { palette, radii, touchTargets, ledge, space } = useThemeTokens();
+  const reduced = useReducedMotion();
   const [pressed, setPressed] = useState(false);
+  const depressY = useSharedValue(0);
   const isInteractive = !disabled && !loading;
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: depressY.get() }],
+  }));
 
   const colors =
     variant === "primary"
@@ -73,42 +87,56 @@ export function Button({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !isInteractive, busy: loading }}
       disabled={!isInteractive}
+      pressRetentionOffset={16}
       onPressIn={() => {
         if (!isInteractive) return;
         setPressed(true);
         haptics.lightImpact();
+        depressY.set(
+          reduced
+            ? ledge.pressTranslateY
+            : withTiming(ledge.pressTranslateY, { duration: PRESS_DURATION_MS, easing: EASE_OUT }),
+        );
       }}
-      onPressOut={() => setPressed(false)}
+      onPressOut={() => {
+        setPressed(false);
+        depressY.set(
+          reduced ? 0 : withTiming(0, { duration: PRESS_DURATION_MS, easing: EASE_OUT }),
+        );
+      }}
       onPress={onPress}
-      style={[
-        styles.base,
-        {
-          minHeight: touchTargets.comfortable,
-          borderRadius: radii.button,
-          paddingHorizontal: space.xl,
-          backgroundColor: colors.bg,
-          borderColor: colors.edge,
-          borderWidth: colors.borderWidth,
-          borderBottomWidth: pressed ? Math.max(1, colors.bottomWidth - 2) : colors.bottomWidth,
-          transform: [{ translateY: pressed ? ledge.pressTranslateY : 0 }],
-          opacity: disabled ? 0.55 : 1,
-        },
-        style,
-      ]}
+      style={style}
     >
-      <View style={styles.content}>
-        {loading ? (
-          <ActivityIndicator size="small" color={colors.ink} />
-        ) : (
-          <AppText
-            variant="cardTitle"
-            numberOfLines={1}
-            style={{ color: colors.ink }}
-          >
-            {label}
-          </AppText>
-        )}
-      </View>
+      <Animated.View
+        style={[
+          styles.base,
+          {
+            minHeight: touchTargets.comfortable,
+            borderRadius: radii.button,
+            paddingHorizontal: space.xl,
+            backgroundColor: colors.bg,
+            borderColor: colors.edge,
+            borderWidth: colors.borderWidth,
+            borderBottomWidth: pressed ? Math.max(1, colors.bottomWidth - 2) : colors.bottomWidth,
+            opacity: disabled ? 0.55 : 1,
+          },
+          animatedStyle,
+        ]}
+      >
+        <View style={styles.content}>
+          {loading ? (
+            <ActivityIndicator size="small" color={colors.ink} />
+          ) : (
+            <AppText
+              variant="cardTitle"
+              numberOfLines={1}
+              style={{ color: colors.ink }}
+            >
+              {label}
+            </AppText>
+          )}
+        </View>
+      </Animated.View>
     </Pressable>
   );
 }

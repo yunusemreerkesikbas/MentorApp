@@ -34,6 +34,7 @@ import {
   hidesMobileAppChrome,
   isBoardEditorPath,
   isDefaultCollapsedSidebarPath,
+  isPuhuChatPath,
   parseAppSidebarCookie,
 } from "@/lib/app-sidebar";
 import { useAuth } from "@/lib/auth-context";
@@ -674,6 +675,7 @@ function AvatarLink({
 
 function EconomyPills({ balance }: { balance: EconomyBalance | null }) {
   const t = useTranslations("nav");
+  const pathname = usePathname();
   if (!balance) return null;
 
   return (
@@ -681,11 +683,12 @@ function EconomyPills({ balance }: { balance: EconomyBalance | null }) {
       className="flex items-center gap-1.5"
       aria-label={t("earned_rights_label")}
     >
-      {/* Coins → the spendable currency; Gem → XP reputation. Don't swap these back. */}
-      <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--color-progress-track)_40%,var(--color-surface))] px-2 py-1 text-[11px] font-bold tabular-nums text-[var(--color-main)]">
-        <Coins className="size-3.5 text-[var(--color-progress)]" aria-hidden />
-        {formatCompact(balance.coinConfirmed)}
-      </span>
+      {!isPuhuChatPath(pathname) && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--color-progress-track)_40%,var(--color-surface))] px-2 py-1 text-[11px] font-bold tabular-nums text-[var(--color-main)]">
+          <Coins className="size-3.5 text-[var(--color-progress)]" aria-hidden />
+          {formatCompact(balance.coinConfirmed)}
+        </span>
+      )}
       <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--color-star)_30%,var(--color-surface))] px-2 py-1 text-[11px] font-bold tabular-nums text-[var(--color-main)]">
         {/* Raw star is ~1.5:1 on its own well; mixed toward ink it measures ~3.2:1 and follows the
             theme, which the two hardcoded ambers it replaces did not. */}

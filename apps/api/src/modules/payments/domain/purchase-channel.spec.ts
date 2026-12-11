@@ -20,6 +20,7 @@ describe("resolvePurchaseChannel", () => {
       listed: true,
       purchaseEnabled: true,
       redirectToMobile: false,
+      storePurchaseEnabled: false,
     });
   });
 
@@ -28,6 +29,7 @@ describe("resolvePurchaseChannel", () => {
       listed: true,
       purchaseEnabled: false,
       redirectToMobile: false,
+      storePurchaseEnabled: false,
     });
   });
 
@@ -39,43 +41,49 @@ describe("resolvePurchaseChannel", () => {
         studentMobile: true,
         redirectToMobile: true,
       }),
-    ).toEqual({ listed: true, purchaseEnabled: false, redirectToMobile: true });
+    ).toEqual({ listed: true, purchaseEnabled: false, redirectToMobile: true, storePurchaseEnabled: true });
   });
 
   it("never redirects an audience to a store that does not sell to it", () => {
     expect(
       resolvePurchaseChannel(STUDENT_PLAN, { ...TODAY, studentWeb: false, redirectToMobile: true }),
-    ).toEqual({ listed: true, purchaseEnabled: false, redirectToMobile: false });
+    ).toEqual({ listed: true, purchaseEnabled: false, redirectToMobile: false, storePurchaseEnabled: false });
   });
 
   it("keeps 'coming soon' while the redirect flag is off", () => {
     expect(
       resolvePurchaseChannel(STUDENT_PLAN, { ...TODAY, studentWeb: false, studentMobile: true }),
-    ).toEqual({ listed: true, purchaseEnabled: false, redirectToMobile: false });
+    ).toEqual({ listed: true, purchaseEnabled: false, redirectToMobile: false, storePurchaseEnabled: true });
   });
 
   it("does not redirect while web checkout is open", () => {
     expect(
       resolvePurchaseChannel(STUDENT_PLAN, { ...TODAY, studentMobile: true, redirectToMobile: true }),
-    ).toEqual({ listed: true, purchaseEnabled: true, redirectToMobile: false });
+    ).toEqual({ listed: true, purchaseEnabled: true, redirectToMobile: false, storePurchaseEnabled: true });
+  });
+
+  it("lets the app sell in the stores without a live web payment provider", () => {
+    expect(
+      resolvePurchaseChannel(STUDENT_PLAN, { ...TODAY, providerEnabled: false, studentMobile: true }),
+    ).toMatchObject({ purchaseEnabled: false, storePurchaseEnabled: true });
   });
 
   it("keeps coach plans out of the catalog while both coach channels are off", () => {
     // Student channels wide open: none of them may leak onto a coach plan.
     expect(
       resolvePurchaseChannel(COACH_PLAN, { ...TODAY, studentMobile: true, redirectToMobile: true }),
-    ).toEqual({ listed: false, purchaseEnabled: false, redirectToMobile: false });
+    ).toEqual({ listed: false, purchaseEnabled: false, redirectToMobile: false, storePurchaseEnabled: false });
   });
 
   it("sells coach plans on the web while student web checkout is off", () => {
     expect(
       resolvePurchaseChannel(COACH_PLAN, { ...TODAY, studentWeb: false, coachWeb: true }),
-    ).toEqual({ listed: true, purchaseEnabled: true, redirectToMobile: false });
+    ).toEqual({ listed: true, purchaseEnabled: true, redirectToMobile: false, storePurchaseEnabled: false });
   });
 
   it("lists a coach plan for the store hand-off when only the coach store channel is on", () => {
     expect(
       resolvePurchaseChannel(COACH_PLAN, { ...TODAY, coachMobile: true, redirectToMobile: true }),
-    ).toEqual({ listed: true, purchaseEnabled: false, redirectToMobile: true });
+    ).toEqual({ listed: true, purchaseEnabled: false, redirectToMobile: true, storePurchaseEnabled: true });
   });
 });

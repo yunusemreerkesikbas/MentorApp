@@ -15,6 +15,7 @@ import { NotificationDeliveryRepository } from "../../infrastructure/notificatio
 import { NotificationPreferencesRepository } from "../../infrastructure/notification-preferences.repository";
 
 const sendEmailPayloadSchema = z.object({
+  userId: z.string().uuid().optional(),
   to: z.string().email(),
   template: z.string().min(1),
   variables: z.record(z.string(), z.unknown()).optional(),
@@ -52,8 +53,18 @@ export class SendEmailHandler {
       return;
     }
     const data = sendEmailPayloadSchema.parse(payload);
-    if (data.template === EmailTemplate.DAILY_REMINDER &&
-        await this.config.get(FeatureFlag.DAILY_REMINDER_EMAIL_ENABLED) !== true) return;
+    if (data.template === EmailTemplate.DAILY_REMINDER) {
+      if (!data.userId || await this.config.get(FeatureFlag.DAILY_REMINDER_EMAIL_ENABLED) !== true) return;
+      const userId = data.userId;
+      const contact = await this.users.getVerifiedNotificationContact(userId, false);
+      if (!contact || contact.email !== data.to) return;
+      const limit = await this.config.get("notifications.email.optional_daily_limit");
+      const admitted = await withServiceContext(this.db, async (tx) => {
+        const prefs = await this.preferences.findByUserIdService(tx, userId);
+        return prefs?.emailEnabled === true && this.deliveries.reserveReminderAttempt(tx, limit);
+      });
+      if (!admitted) return;
+    }
     // This template must never fall through to delivery without its access guard.
     if (data.template === EmailTemplate.MENTORSHIP_FOLLOWUP_DUE) {
       followupDuePayloadSchema.parse(payload);

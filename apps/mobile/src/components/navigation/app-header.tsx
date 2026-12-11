@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -8,16 +8,21 @@ import { BellIcon } from "@solar-icons/react-native/linear/bell";
 import { UserIcon } from "@solar-icons/react-native/bold/user";
 import { greetingKeyForHour, isCoach } from "@mentor/core";
 import { fetchEconomyBalance } from "../../lib/coaching-api.js";
+import { shouldShowHeaderCoin } from "../../lib/celebration-policy.js";
 import { APP_HEADER_HEIGHT, mixHex } from "../../lib/layout.js";
 import { listNotifications } from "../../lib/notifications-api.js";
 import { PREMIUM_MASK_EYES, PREMIUM_MASK_OUTLINE, useIsPremium } from "../../lib/premium.js";
+import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "../ui/text.js";
-import { ThemeLamp } from "./theme-lamp.js";
+import { THEME_LAMP_SIZE, ThemeLamp } from "./theme-lamp.js";
 
 const AVATAR_SIZE = 44;
+const BELL_SIZE = 44;
+const ACTION_GAP = 4;
+const ROW_PADDING = 16;
 
 /**
  * The app's top bar on tab screens, from the web's phone header (`app-nav.tsx`): avatar and
@@ -25,19 +30,24 @@ const AVATAR_SIZE = 44;
  */
 export function AppHeader() {
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuth();
-  const { palette } = useThemeTokens();
+  const { availability } = useAppAvailability();
+  const { palette, space } = useThemeTokens();
+  const compact = useWindowDimensions().width <= 380;
   const t = useTranslations("nav");
   const tPanel = useTranslations("panel");
   const premium = useIsPremium();
 
   const coachRole = isCoach(user);
+  const economyEnabled = Boolean(availability?.economy);
+  const showCoin = shouldShowHeaderCoin(pathname, economyEnabled, coachRole);
 
   const balanceQuery = useQuery({
     queryKey: ["economy", "balance"],
     queryFn: fetchEconomyBalance,
-    enabled: Boolean(user) && !coachRole,
+    enabled: Boolean(user) && !coachRole && economyEnabled,
   });
   const unreadQuery = useQuery({
     queryKey: ["notifications", "unread"],
@@ -45,8 +55,9 @@ export function AppHeader() {
   });
   const balance = balanceQuery.data ?? null;
   const unread = unreadQuery.data ?? 0;
+  const rowPadding = compact ? space.sm : ROW_PADDING;
 
-  return (
+  const header = (
     <View
       style={[
         styles.bar,
@@ -57,7 +68,7 @@ export function AppHeader() {
         },
       ]}
     >
-      <View style={styles.row}>
+      <View style={[styles.row, { paddingHorizontal: rowPadding }, compact && { gap: space.sm }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("profile_link")}
@@ -77,7 +88,7 @@ export function AppHeader() {
         </Pressable>
 
         <View style={styles.identity}>
-          <AppText variant="sectionHeading" numberOfLines={1} style={styles.greeting}>
+          <AppText variant="sectionHeading" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.greeting}>
             {t(greetingKeyForHour())}
           </AppText>
           {user ? (
@@ -106,14 +117,16 @@ export function AppHeader() {
         </View>
 
         <View style={styles.actions}>
-          {!coachRole && balance ? (
-            <View accessibilityLabel={t("earned_rights_label")} style={styles.pills}>
-              <Pill
-                value={balance.coinConfirmed}
-                background={mixHex(palette.progressTrack, palette.surface, 0.4)}
-                ink={palette.main}
-                icon={<CoinsGlyph color={palette.progress} />}
-              />
+          {!coachRole && economyEnabled && balance ? (
+            <View accessibilityLabel={t("earned_rights_label")} style={[styles.pills, compact && { flexDirection: "column", alignItems: "flex-end", gap: 2 }]}>
+              {showCoin ? (
+                <Pill
+                  value={balance.coinConfirmed}
+                  background={mixHex(palette.progressTrack, palette.surface, 0.4)}
+                  ink={palette.main}
+                  icon={<CoinsGlyph color={palette.progress} />}
+                />
+              ) : null}
               <Pill
                 value={balance.xp}
                 background={mixHex(palette.star, palette.surface, 0.3)}
@@ -122,7 +135,7 @@ export function AppHeader() {
               />
             </View>
           ) : null}
-          <ThemeLamp />
+          <View style={styles.lampSlot} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
@@ -143,6 +156,16 @@ export function AppHeader() {
         </View>
       </View>
     </View>
+  );
+
+  return (
+    <>
+      {header}
+      <ThemeLamp
+        top={insets.top + (APP_HEADER_HEIGHT - THEME_LAMP_SIZE) / 2}
+        right={rowPadding + BELL_SIZE + ACTION_GAP}
+      />
+    </>
   );
 }
 
@@ -208,7 +231,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingHorizontal: 16,
   },
   avatar: {
     width: AVATAR_SIZE,
@@ -243,7 +265,7 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: ACTION_GAP,
   },
   pills: {
     flexDirection: "row",
@@ -258,9 +280,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
+  lampSlot: {
+    width: THEME_LAMP_SIZE,
+  },
   bell: {
-    width: 44,
-    height: 44,
+    width: BELL_SIZE,
+    height: BELL_SIZE,
     alignItems: "center",
     justifyContent: "center",
   },

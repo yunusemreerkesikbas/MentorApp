@@ -10,10 +10,12 @@ import {
 import { BookmarkIcon as BookmarkSolidIcon } from "@solar-icons/react-native/bold/bookmark";
 import { CheckCircleIcon } from "@solar-icons/react-native/bold/check-circle";
 import { BookmarkIcon as BookmarkLinearIcon } from "@solar-icons/react-native/linear/bookmark";
+import { ChatRoundIcon } from "@solar-icons/react-native/linear/chat-round";
 import { LikeIcon } from "@solar-icons/react-native/linear/like";
 import { MenuDotsIcon } from "@solar-icons/react-native/linear/menu-dots";
 import { SmileCircleIcon } from "@solar-icons/react-native/linear/smile-circle";
 import { useQueryClient } from "@tanstack/react-query";
+import { communityContentActions } from "../../lib/community-edit.js";
 import {
   acceptQuestionAnswer,
   bookmarkPost,
@@ -29,10 +31,16 @@ import { useThemeTokens } from "../../providers/theme-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
 import { ActionSheet, PanelCard, type SheetAction } from "../panel/primitives.js";
 import { AppText, Button, Chip } from "../ui/index.js";
+import { AttachmentGallery } from "./attachment-gallery.js";
 import { CommunityAvatar } from "./community-avatar.js";
+import { useCommunityCopy } from "./community-copy.js";
+import { CommunityEditSheet } from "./community-edit-sheet.js";
 import {
   DeleteForumConfirmDialog,
   ReportReasonSheet,
+  BlockUserDialog,
+  useBlocksCopy,
+  type BlockTarget,
   type ReportTarget,
 } from "./moderation-sheets.js";
 
@@ -44,16 +52,22 @@ export function CommunityReplyCard({
   reply,
   threadId,
   onOpenMember,
+  onOpenReplies,
+  highlighted = false,
 }: {
   reply: ReplyItem;
   threadId: string;
   onOpenMember: (username: string) => void;
+  /** Comments only: opens the comment detail (its replies and the reply bar). */
+  onOpenReplies?: () => void;
+  highlighted?: boolean;
 }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { locale } = useLocale();
   const { palette, radii } = useThemeTokens();
   const t = useTranslations("community");
+  const copy = useCommunityCopy();
   const tNotif = useTranslations("notifications");
   const toast = useToast();
 
@@ -72,6 +86,7 @@ export function CommunityReplyCard({
   const [bookmarked, setBookmarked] = useState(item.myBookmarked);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -105,7 +120,7 @@ export function CommunityReplyCard({
     setPickerOpen(false);
     try {
       await togglePostReaction({ postId: item.id, emoji, active });
-      void queryClient.invalidateQueries({ queryKey: ["forum", "detail", threadId] });
+      void queryClient.invalidateQueries({ queryKey: ["forum"] });
     } catch (err) {
       setCounts(prevCounts);
       setMyReactions(prevMine);
@@ -121,7 +136,7 @@ export function CommunityReplyCard({
     setHelpfulCount((v) => Math.max(0, v + (next ? 1 : -1)));
     try {
       await setHelpfulVote(ModerationTargetType.POST, item.id, next);
-      void queryClient.invalidateQueries({ queryKey: ["forum", "detail", threadId] });
+      void queryClient.invalidateQueries({ queryKey: ["forum"] });
     } catch (err) {
       setMyHelpful(!next);
       setHelpfulCount((v) => Math.max(0, v + (next ? -1 : 1)));
@@ -169,12 +184,19 @@ export function CommunityReplyCard({
     }
   }
 
+  const tBlocks = useBlocksCopy();
+  const [blockTarget, setBlockTarget] = useState<BlockTarget | null>(null);
   const isOwn = Boolean(user && item.authorId === user.id);
   const allowDelete = Boolean(item.capabilities?.canDelete) || isOwn;
+  const { canEdit } = communityContentActions(item.capabilities, "post");
   const menuActions: SheetAction[] = [
     { label: bookmarked ? t("bookmark_remove") : t("bookmark_add"), onPress: () => void handleBookmark() },
+    ...(canEdit ? [{ label: copy("edit"), onPress: () => setEditOpen(true) }] : []),
     ...(!isOwn
       ? [{ label: t("report"), onPress: () => setReportTarget({ targetType: ModerationTargetType.POST, targetId: item.id }) }]
+      : []),
+    ...(!isOwn && item.authorId
+      ? [{ label: tBlocks("block_action"), onPress: () => setBlockTarget({ userId: item.authorId, name: item.authorName }) }]
       : []),
     ...(allowDelete
       ? [{ label: t("delete"), tone: "danger" as const, onPress: () => setDeleteOpen(true) }]
@@ -186,7 +208,7 @@ export function CommunityReplyCard({
   );
 
   return (
-    <PanelCard style={[styles.card, isAccepted && { borderColor: palette.success }]}>
+    <PanelCard style={[styles.card, isAccepted && { borderColor: palette.success }, highlighted && { borderColor: palette.ctaPlayEdge, borderWidth: 2 }]}>
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
@@ -217,6 +239,7 @@ export function CommunityReplyCard({
       </View>
 
       <AppText variant="body">{item.body}</AppText>
+      <AttachmentGallery attachments={item.attachments ?? []} />
 
       {pickerOpen && isComment ? (
         <View style={[styles.pickerRow, { backgroundColor: palette.surfaceAlt, borderColor: palette.border, borderRadius: radii.pill }]}>
@@ -263,6 +286,16 @@ export function CommunityReplyCard({
             </Pressable>
           )}
 
+          {reply.kind === "comment" && onOpenReplies ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={t("reply")} onPress={onOpenReplies}
+              style={[styles.pillBtn, { borderRadius: radii.pill, borderColor: palette.border, backgroundColor: palette.surfaceAlt }]}>
+              <ChatRoundIcon size={16} color={palette.secondary} strokeWidth={1.75} />
+              <AppText variant="caption" tabularNums>
+                {reply.item.replyCount > 0 ? String(reply.item.replyCount) : t("reply")}
+              </AppText>
+            </Pressable>
+          ) : null}
+
           {reply.kind === "answer" && reply.canAccept && !isAccepted ? (
             <Button label={t("accept")} loading={busy} onPress={() => void handleAccept()} variant="secondary" />
           ) : null}
@@ -278,7 +311,10 @@ export function CommunityReplyCard({
       </View>
 
       <ActionSheet title={menuOpen ? t("actions_label") : null} actions={menuActions} onClose={() => setMenuOpen(false)} />
+      {editOpen ? <CommunityEditSheet target={{ kind: "post", id: item.id, body: item.body }}
+        onClose={() => setEditOpen(false)} /> : null}
       <ReportReasonSheet target={reportTarget} onClose={() => setReportTarget(null)} />
+      <BlockUserDialog target={blockTarget} onClose={() => setBlockTarget(null)} />
       <DeleteForumConfirmDialog visible={deleteOpen} onCancel={() => setDeleteOpen(false)} onConfirm={() => void handleDeleteConfirm()} />
     </PanelCard>
   );

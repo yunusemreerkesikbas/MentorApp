@@ -20,6 +20,7 @@ import type {
 import { DRIZZLE } from "../../../database/database.constants";
 import type { Database } from "../../../database/drizzle";
 import { withServiceContext } from "../../../database/rls";
+import { userBlocks } from "../../../database/schema-user-blocks";
 import {
   forumBookmarks,
   forumHelpfulVotes,
@@ -92,6 +93,17 @@ export interface ForumZoneSearchRow {
 export interface ForumFeaturedThreadRow extends ForumThreadSummaryRow {
   featuredUntil: Date;
   featuredBy: string | null;
+}
+
+/**
+ * Threads whose author the viewer has not blocked. These queries run in SERVICE context, which skips
+ * the `forum_threads_read` policy (migration 0146) that applies the same rule to user-context reads.
+ */
+function notBlockedBy(viewerId: string) {
+  return sql`not exists (
+    select 1 from ${userBlocks} ub
+    where ub.blocker_id = ${viewerId} and ub.blocked_id = ${forumThreads.authorId}
+  )`;
 }
 
 @Injectable()
@@ -273,6 +285,7 @@ export class ForumDiscoveryRepository {
         isNull(forumThreads.deletedAt),
         eq(forumZones.visibility, "PUBLIC"),
         eq(forumZones.isArchived, false),
+        notBlockedBy(opts.viewerId),
       ];
       if (opts.examType) {
         conditions.push(or(isNull(forumZones.examType), eq(forumZones.examType, opts.examType))!);
@@ -522,9 +535,9 @@ export class ForumDiscoveryRepository {
     targetType: ModerationTargetType,
     targetId: string,
   ): Promise<number> {
+    if (targetType === "POST") return (await this.postInteractionCounts([targetId])).get(targetId) ?? 0;
     return withServiceContext(this.db, async (tx) => {
-      if (targetType === "THREAD") {
-        const [row] = await tx
+      const [row] = await tx
           .select({
             count: sql<number>`(
               (select count(*) from ${forumPosts} fp
@@ -540,23 +553,30 @@ export class ForumDiscoveryRepository {
           .from(forumThreads)
           .where(eq(forumThreads.id, targetId))
           .limit(1);
-        return Number(row?.count ?? 0);
-      }
-      const [row] = await tx
+      return Number(row?.count ?? 0);
+    });
+  }
+
+  async postInteractionCounts(postIds: string[]): Promise<Map<string, number>> {
+    if (postIds.length === 0) return new Map();
+    // Drizzle removes column qualifiers from a single-table SELECT projection.
+    const outerPostId = sql`${forumPosts}.${sql.identifier(forumPosts.id.name)}`;
+    return withServiceContext(this.db, async (tx) => {
+      const rows = await tx
         .select({
+          id: forumPosts.id,
           count: sql<number>`(
             (select count(*) from ${forumPosts} child
-              where child.parent_post_id = ${targetId} and child.deleted_at is null)
-            + (select count(*) from ${forumPostReactions} fpr where fpr.post_id = ${targetId})
+              where child.parent_post_id = ${outerPostId} and child.deleted_at is null)
+            + (select count(*) from ${forumPostReactions} fpr where fpr.post_id = ${outerPostId})
             + (select count(*) from ${forumHelpfulVotes} fhv
-              where fhv.target_type = 'POST' and fhv.target_id = ${targetId})
+              where fhv.target_type = 'POST' and fhv.target_id = ${outerPostId})
             + (case when ${forumPosts.isAccepted} then 1 else 0 end)
           )::int`,
         })
         .from(forumPosts)
-        .where(eq(forumPosts.id, targetId))
-        .limit(1);
-      return Number(row?.count ?? 0);
+        .where(inArray(forumPosts.id, postIds));
+      return new Map(rows.map(({ id, count }) => [id, Number(count)]));
     });
   }
 
@@ -697,6 +717,7 @@ export class ForumDiscoveryRepository {
   }
 
   async searchThreadSummaries(
+    viewerId: string,
     q: string,
     limit: number,
     zoneType?: ZoneType,
@@ -707,6 +728,7 @@ export class ForumDiscoveryRepository {
         isNull(forumThreads.deletedAt),
         eq(forumZones.visibility, "PUBLIC"),
         eq(forumZones.isArchived, false),
+        notBlockedBy(viewerId),
         match,
       ];
       if (zoneType) conditions.push(eq(forumZones.type, zoneType));
@@ -807,7 +829,7 @@ export class ForumDiscoveryRepository {
     });
   }
 
-  async pinnedThreadSummaries(zoneId: string, limit: number): Promise<ForumThreadSummaryRow[]> {
+  async pinnedThreadSummaries(viewerId: string, zoneId: string, limit: number): Promise<ForumThreadSummaryRow[]> {
     return withServiceContext(this.db, (tx) =>
       tx
         .select({
@@ -830,6 +852,7 @@ export class ForumDiscoveryRepository {
             eq(forumThreads.zoneId, zoneId),
             eq(forumThreads.isPinned, true),
             isNull(forumThreads.deletedAt),
+            notBlockedBy(viewerId),
           ),
         )
         .orderBy(desc(forumThreads.lastActivityAt))

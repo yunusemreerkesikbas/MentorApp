@@ -1,5 +1,8 @@
 import { getStroke } from "perfect-freehand";
+import { distanceToSegment } from "@mentor/core";
 import type { NotebookInkStroke, NotebookInkTool } from "@mentor/types";
+
+export { ERASER_RADIUS, hitStroke, strokeBounds, type InkBounds } from "@mentor/core";
 
 /**
  * The ink engine: samples in, SVG path out, plus the maths the eraser and the store need.
@@ -24,9 +27,6 @@ const STRIDE = 3;
  */
 export const INK_SIZE_MIN = 2;
 export const INK_SIZE_MAX = 60;
-
-/** How far from the cursor the eraser bites, before the stroke's own width is added. */
-export const ERASER_RADIUS = 14;
 
 /**
  * Ramer–Douglas–Peucker tolerance, in design-space px. Under half a nib width, so simplification
@@ -190,13 +190,6 @@ export const INK_TOOL_ORDER: readonly InkToolId[] = [
   "eraser",
 ];
 
-export interface InkBounds {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-}
-
 /** Flat storage array → the `[x, y, pressure]` tuples perfect-freehand and the nib both want. */
 function toSamples(points: number[]): [number, number, number][] {
   const samples: [number, number, number][] = [];
@@ -271,93 +264,6 @@ export function strokeToPath(stroke: NotebookInkStroke): string {
       last: true,
     }),
   );
-}
-
-/** Perpendicular distance from a point to a segment — the eraser's whole geometry. */
-function distanceToSegment(
-  px: number,
-  py: number,
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-): number {
-  const abx = bx - ax;
-  const aby = by - ay;
-  const lengthSquared = abx * abx + aby * aby;
-  // A zero-length segment is a dot (a tap), so fall back to the distance to the point itself.
-  const t =
-    lengthSquared === 0
-      ? 0
-      : Math.max(
-          0,
-          Math.min(1, ((px - ax) * abx + (py - ay) * aby) / lengthSquared),
-        );
-  const cx = ax + t * abx;
-  const cy = ay + t * aby;
-  return Math.hypot(px - cx, py - cy);
-}
-
-/** The stroke's samples padded by its own half-width — the cheap reject before `hitStroke`. */
-export function strokeBounds(stroke: NotebookInkStroke): InkBounds {
-  const pad = stroke.size / 2;
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (let i = 0; i + STRIDE <= stroke.points.length; i += STRIDE) {
-    const x = stroke.points[i];
-    const y = stroke.points[i + 1];
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-  }
-  return {
-    minX: minX - pad,
-    minY: minY - pad,
-    maxX: maxX + pad,
-    maxY: maxY + pad,
-  };
-}
-
-/**
- * Does the eraser at `(x, y)` touch this stroke?
- *
- * Segment distance, not sample distance: a fast stroke can leave its samples 40 design-px apart,
- * and comparing against samples alone would let the eraser pass straight through the gaps.
- */
-export function hitStroke(
-  stroke: NotebookInkStroke,
-  x: number,
-  y: number,
-  radius: number,
-): boolean {
-  const samples = toSamples(stroke.points);
-  if (samples.length === 0) return false;
-
-  const bounds = strokeBounds(stroke);
-  if (
-    x < bounds.minX - radius ||
-    x > bounds.maxX + radius ||
-    y < bounds.minY - radius ||
-    y > bounds.maxY + radius
-  ) {
-    return false;
-  }
-
-  // The nib's half-width counts: a wide highlighter should be catchable anywhere on the band it
-  // actually painted, not only along its centre line.
-  const reach = radius + stroke.size / 2;
-  if (samples.length === 1) {
-    return Math.hypot(x - samples[0][0], y - samples[0][1]) <= reach;
-  }
-  for (let i = 0; i < samples.length - 1; i += 1) {
-    const [ax, ay] = samples[i];
-    const [bx, by] = samples[i + 1];
-    if (distanceToSegment(x, y, ax, ay, bx, by) <= reach) return true;
-  }
-  return false;
 }
 
 /**

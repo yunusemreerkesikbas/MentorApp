@@ -1,12 +1,17 @@
 import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
+import { StarsIcon } from "@solar-icons/react-native/bold/stars";
 import { recapAccessView } from "@mentor/core";
 import type { WeeklyRecapOfferDto } from "@mentor/types";
+import { premiumEn } from "../../i18n/premium-en.js";
+import { premiumTr } from "../../i18n/premium-tr.js";
 import { art, careerArt, recapArt } from "../../lib/art.js";
+import { usePaywall } from "../premium/use-paywall.js";
 import { cardShadow } from "../../lib/layout.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { WatchAdButton } from "../ads/watch-ad-button.js";
 import { CoinsGlyph } from "../navigation/app-header.js";
 import { ProgressLine } from "../panel/primitives.js";
 import { Button } from "../ui/index.js";
@@ -17,8 +22,8 @@ import { formatRecapInstant, formatRecapRange } from "./recap-format.js";
 
 /**
  * The locked weekly story (the web's `WeeklyRecapAccessCard` at phone width): its coral cover with
- * the free basic numbers, then how to open it. Premium is never sold here: mobile shows no upsell,
- * so the core view runs with purchases off and the Premium row never appears.
+ * the free basic numbers, then how to open it. The Premium row shows only while the store channel
+ * is open (`usePaywall().canSell`); closed, the core view runs with purchases off.
  */
 export function RecapAccessCard({
   offer,
@@ -28,6 +33,7 @@ export function RecapAccessCard({
   onOpen,
   onCancel,
   onRetry,
+  onRewarded,
 }: {
   offer: WeeklyRecapOfferDto;
   busy: boolean;
@@ -36,12 +42,16 @@ export function RecapAccessCard({
   onOpen: () => void;
   onCancel: () => void;
   onRetry: () => void;
+  /** A rewarded ad paid Coin: the host re-reads the offer. */
+  onRewarded: () => void;
 }) {
   const t = useTranslations("recap");
   const { locale } = useLocale();
   const { user } = useAuth();
   const { palette, radii } = useThemeTokens();
-  const view = recapAccessView(offer, false);
+  const paywall = usePaywall();
+  const copy = locale === "en" ? premiumEn : premiumTr;
+  const view = recapAccessView(offer, paywall.canSell);
   const { coinConfirmed: balance, cost, coinLimit: limit, coinRemaining: remaining, windowDays: days } = offer;
   const member = view.kind === "member";
   const confirming = armed && view.kind === "choice" && view.coin === "ready";
@@ -51,6 +61,19 @@ export function RecapAccessCard({
       ? careerArt[user.careerGroup]
       : recapArt.puhu.happy;
   const opening = busy ? t("access_preparing") : null;
+
+  const premiumRow = (flush: boolean) =>
+    view.kind === "choice" ? (
+      <UnlockRow flush={flush} title={copy.recapPremiumTitle} icon={<StarsIcon size={22} color={palette.ctaPlayBg} />}>
+        <UnlockCaption>{copy.recapPremiumDetail}</UnlockCaption>
+        <Button
+          label={copy.planPremiumCta}
+          variant={view.lead === "premium" ? "primary" : "secondary"}
+          disabled={busy}
+          onPress={() => paywall.open("weekly.narration")}
+        />
+      </UnlockRow>
+    ) : null;
 
   const body = (() => {
     switch (view.kind) {
@@ -102,7 +125,7 @@ export function RecapAccessCard({
             />
           );
         }
-        if (!view.coin) return null;
+        if (!view.coin) return view.premium ? premiumRow(true) : null;
         return (
           <>
             <AppText style={[styles.choose, { color: palette.main }]} accessibilityRole="header">
@@ -138,10 +161,12 @@ export function RecapAccessCard({
                   {t("access_next_available", { date: formatRecapInstant(offer.nextAvailableAt, locale) })}
                 </UnlockCaption>
               ) : null}
+              {view.coin === "short" ? <WatchAdButton balance={balance} price={cost} onRewarded={onRewarded} /> : null}
               {view.lead === "coin" ? (
                 <Button label={t("access_coin", { cost })} loading={busy} onPress={onOpen} />
               ) : null}
             </UnlockRow>
+            {view.premium ? premiumRow(false) : null}
           </>
         );
     }
