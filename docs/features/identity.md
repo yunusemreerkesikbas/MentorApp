@@ -50,6 +50,10 @@ context helpers (`withUserContext` / `withServiceContext`).
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-11-23. APP-142 Phase 4 student profile on mobile.** Open Settings → Profile → Edit profile to update the display name, username, bio, website, email address, or photo. The form validates changed fields with the shared profile schema, uploads photos with the API's signed URL, and refreshes the visible identity after a successful save. A failed save keeps the editor open for retry. Email changes and recent-authentication prompts lead back to sign-in. Unverified students can request the verification link.
+  - Mobile lint and TypeScript checks passed. Profile cases cover unchanged values on reopening, email normalization, field clearing, and avatar removal. The catalog check passed for TR/EN. On-device profile save, reopen, and Back are pending at 411 dp TR/light and 360 dp EN/dark because ADB could not open its local connection on `Puhu_Pixel`.
+  - See `apps/mobile/src/app/(app)/profile.tsx`, `apps/mobile/src/components/profile/`, and `apps/mobile/src/lib/profile-{api,view}.ts`.
+
 - **2026-11-28 — Google sign-in on Android (QA-04).** In an installed PuhuKoç build, select **Continue with Google** on sign-in or student sign-up after accepting the required terms. Complete Google in the system browser and tap **Return to PuhuKoç**. The flow uses the existing Google OAuth flag, callback, account linking and admission rules. The browser hands off without a token and the app exchanges its verifier once against a temporary RLS-protected attempt. Install migration `0144_google_mobile_attempts` before serving the new API. Expo Go lacks the registered callback scheme. See `google-mobile-auth.service.ts`, `google-mobile.controller.ts`, and the mobile `google-auth-button.tsx`.
 
 - **2026-11-27 — Android username validation.** Enter an invalid username in the onboarding profile or profile editor to see the rule beside the field, in Turkish or English. Both forms use the existing shared username schema. See `profile-step.tsx` and `profile-edit-sheet.tsx`.
