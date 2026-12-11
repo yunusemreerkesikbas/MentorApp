@@ -36,6 +36,7 @@ export function LeaderboardView() {
   const { palette, radii, space } = useThemeTokens();
   const t = useTranslations("community");
   const copy = useCommunityCopy();
+  const tCommon = useTranslations("common");
   const [windowKey, setWindowKey] = useState<LeaderboardWindow>("weekly");
   const [now, setNow] = useState(() => new Date());
 
@@ -44,15 +45,19 @@ export function LeaderboardView() {
     return () => clearInterval(id);
   }, []);
 
-  const leaderboardQuery = useQuery({
-    queryKey: ["community", "leaderboard", windowKey],
-    queryFn: () => fetchCommunityLeaderboard(windowKey),
-  });
-
   const summaryQuery = useQuery({
     queryKey: ["community", "summary"],
     queryFn: fetchCommunitySummary,
     staleTime: 60_000,
+  });
+  const summary = summaryQuery.data;
+  const weeklyBoard = summary?.economyEnabled ? summary.leaderboard : null;
+
+  const leaderboardQuery = useQuery({
+    queryKey: ["community", "leaderboard", windowKey],
+    queryFn: () => fetchCommunityLeaderboard(windowKey),
+    enabled: Boolean(weeklyBoard) && windowKey !== "weekly",
+    retry: (count, error) => !(error instanceof ApiClientError && error.status === 404) && count < 2,
   });
 
   const resetLabel = useMemo(() => {
@@ -68,8 +73,25 @@ export function LeaderboardView() {
     return t("rank_reset", { time });
   }, [now, t, windowKey]);
 
-  const data = leaderboardQuery.data;
-  const summary = summaryQuery.data;
+  const data = windowKey === "weekly" ? weeklyBoard : leaderboardQuery.data;
+  const disabled = Boolean(summary && !weeklyBoard) ||
+    (windowKey !== "weekly" && leaderboardQuery.error instanceof ApiClientError && leaderboardQuery.error.status === 404);
+
+  if (!summary) {
+    return summaryQuery.isError ? (
+      <StateView tone="error" title={t("error_title")} body={tCommon("error_body")} actionLabel={t("retry")}
+        onAction={() => void summaryQuery.refetch()} />
+    ) : <ScreenLoadingSkeleton />;
+  }
+
+  if (disabled) {
+    return (
+      <View style={{ gap: space.md }}>
+        <AppText variant="title" accessibilityRole="header">{t("league_title")}</AppText>
+        <PanelCard><CommunityPuhuNote text={t("league_unavailable")} /></PanelCard>
+      </View>
+    );
+  }
 
   return (
     <View style={{ gap: space.lg }}>

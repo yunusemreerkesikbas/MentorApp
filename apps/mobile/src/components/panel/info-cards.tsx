@@ -1,10 +1,12 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { SnowflakeIcon } from "@solar-icons/react-native/bold/snowflake";
 import { HourglassIcon } from "@solar-icons/react-native/linear/hourglass";
+import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import type { CommunityLevelView, CountdownDto } from "@mentor/types";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "../ui/text.js";
+import { PressableScale } from "../ui/motion.js";
 import { PanelCard, PanelCardTitle, ProgressLine } from "./primitives.js";
 
 /**
@@ -61,9 +63,11 @@ type LevelNameKey = `level_${CommunityLevelView["key"]}`;
 export function JourneyCard({
   level,
   freezeTokens,
+  onPress,
 }: {
   level: CommunityLevelView;
   freezeTokens: number;
+  onPress: () => void;
 }) {
   const t = useTranslations("panel");
   const { locale } = useLocale();
@@ -71,39 +75,49 @@ export function JourneyCard({
   const name = t(`level_${level.key}` as LevelNameKey);
   const group = locale === "tr" ? "." : ",";
   const format = (value: number) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, group);
+  const levelLabel = t("journey_level", { tier: level.tier, name });
+  const progressLabel = level.progress
+    ? t("journey_xp", { current: format(level.progress.current), target: format(level.progress.target) })
+    : t("journey_complete");
+  const freezeLabel = freezeTokens > 0 ? t("journey_freezes", { count: freezeTokens }) : null;
 
   return (
-    <PanelCard style={styles.journey}>
-      <PanelCardTitle>{t("journey_title")}</PanelCardTitle>
-      <View style={styles.levelRow}>
-        <AppText numberOfLines={1} style={[styles.levelText, { color: palette.secondary }]}>
-          {t("journey_level", { tier: level.tier, name })}
-        </AppText>
-        {level.progress ? (
-          <AppText tabularNums style={[styles.levelXp, { color: palette.secondary }]}>
-            {t("journey_xp", {
-              current: format(level.progress.current),
-              target: format(level.progress.target),
-            })}
-          </AppText>
-        ) : null}
-      </View>
-      {level.progress ? (
-        <ProgressLine label={name} value={level.progress.current} max={level.progress.target} />
-      ) : (
-        <AppText style={[styles.levelText, { color: palette.secondary }]}>
-          {t("journey_complete")}
-        </AppText>
-      )}
-      {freezeTokens > 0 ? (
-        <View style={styles.freeze}>
-          <SnowflakeIcon size={16} color={palette.playSelectedInk} />
-          <AppText style={[styles.freezeText, { color: palette.playSelectedInk }]}>
-            {t("journey_freezes", { count: freezeTokens })}
-          </AppText>
+    <PressableScale accessibilityRole="button"
+      accessibilityLabel={t("journey_open", { name })}
+      accessibilityValue={{ text: [levelLabel, progressLabel, freezeLabel].filter(Boolean).join(". ") }}
+      haptic="selection" onPress={onPress}>
+      <PanelCard style={styles.journey}>
+        <View style={styles.levelRow}>
+          <PanelCardTitle>{t("journey_title")}</PanelCardTitle>
+          <AltArrowRightIcon size={18} color={palette.secondary} />
         </View>
-      ) : null}
-    </PanelCard>
+        <View style={styles.levelRow}>
+          <AppText numberOfLines={1} style={[styles.levelText, { color: palette.secondary }]}>
+            {levelLabel}
+          </AppText>
+          {level.progress ? (
+            <AppText tabularNums style={[styles.levelXp, { color: palette.secondary }]}>
+              {progressLabel}
+            </AppText>
+          ) : null}
+        </View>
+        {level.progress ? (
+          <ProgressLine label={name} value={level.progress.current} max={level.progress.target} />
+        ) : (
+          <AppText style={[styles.levelText, { color: palette.secondary }]}>
+            {progressLabel}
+          </AppText>
+        )}
+        {freezeLabel ? (
+          <View style={styles.freeze}>
+            <SnowflakeIcon size={16} color={palette.playSelectedInk} />
+            <AppText style={[styles.freezeText, { color: palette.playSelectedInk }]}>
+              {freezeLabel}
+            </AppText>
+          </View>
+        ) : null}
+      </PanelCard>
+    </PressableScale>
   );
 }
 

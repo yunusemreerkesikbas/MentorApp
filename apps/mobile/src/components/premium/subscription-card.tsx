@@ -1,4 +1,4 @@
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import type { PlanDto, SubscriptionDto, SubscriptionView } from "@mentor/types";
 import { formatDisplayDate } from "../../lib/display-date.js";
 import {
@@ -49,15 +49,14 @@ export function SubscriptionCard({
   t,
   locale,
   onManage,
-  awaiting = false,
+  openingStore = false,
 }: {
   view: SubscriptionView & { subscription: SubscriptionDto };
   plans: PlanDto[];
   t: T;
   locale: "tr" | "en";
   onManage: (store: "APP_STORE" | "PLAY_STORE") => void;
-  /** Back from the store's sheet, its answer not in yet. */
-  awaiting?: boolean;
+  openingStore?: boolean;
 }) {
   const { palette } = useThemeTokens();
   const sub = view.subscription;
@@ -105,15 +104,8 @@ export function SubscriptionCard({
           <AppText variant="caption" tone="secondary">
             {t("storeManaged", { store: storeName })}
           </AppText>
-          {awaiting ? (
-            <View style={styles.awaiting} accessibilityLiveRegion="polite">
-              <ActivityIndicator size="small" color={palette.secondary} />
-              <AppText variant="caption" tone="secondary">
-                {t("awaitingStore")}
-              </AppText>
-            </View>
-          ) : null}
-          <Button variant="secondary" label={t("manage")} onPress={() => onManage(sub.store!)} />
+          <Button variant="secondary" label={t("manage")} loading={openingStore}
+            disabled={openingStore} onPress={() => onManage(sub.store!)} />
         </>
       ) : (
         <AppText variant="caption" tone="secondary">
@@ -129,6 +121,5 @@ const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   title: { flex: 1, fontSize: 18, fontWeight: "800" },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16, minHeight: 44 },
-  awaiting: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32 },
   value: { flexShrink: 1, textAlign: "right", fontWeight: "700" },
 });

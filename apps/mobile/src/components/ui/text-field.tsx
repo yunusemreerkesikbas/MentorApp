@@ -5,6 +5,7 @@ import { AppText } from "./text.js";
 
 export interface TextFieldProps extends TextInputProps {
   label: string;
+  hideLabel?: boolean;
   hint?: string | null;
   errorMessage?: string | null;
 }
@@ -17,6 +18,7 @@ export interface TextFieldProps extends TextInputProps {
  */
 export function TextField({
   label,
+  hideLabel = false,
   hint,
   errorMessage,
   style,
@@ -27,9 +29,7 @@ export function TextField({
 
   return (
     <View style={{ gap: space.xs }}>
-      <AppText variant="caption" tone="secondary">
-        {label}
-      </AppText>
+      {hideLabel ? null : <AppText variant="caption" tone="secondary">{label}</AppText>}
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={palette.muted}

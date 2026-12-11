@@ -43,14 +43,22 @@ function CategoryGlyph({ category }: { category: NotificationCategory }) {
 
 export function NotificationRow({
   item,
+  expanded,
+  actionsDisabled,
   onPress,
-  onOpenActions,
+  onToggleActions,
+  onToggleRead,
+  onDelete,
 }: {
   item: UserNotificationDto;
+  expanded: boolean;
+  actionsDisabled: boolean;
   onPress: () => void;
-  onOpenActions: () => void;
+  onToggleActions: () => void;
+  onToggleRead: () => void;
+  onDelete: () => void;
 }) {
-  const { palette } = useThemeTokens();
+  const { palette, radii, space, touchTargets } = useThemeTokens();
   const { locale } = useLocale();
   const t = useTranslations("notifications");
   const isUnread = item.readAt === null;
@@ -71,73 +79,107 @@ export function NotificationRow({
 
   return (
     <View style={[styles.outer, { borderBottomColor: palette.playLine, backgroundColor: rowBg }]}>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.mainPress,
-          pressed ? { backgroundColor: pressedBg } : null,
-        ]}
-      >
-        <View style={styles.iconSlot}>
-          <CategoryGlyph category={item.category} />
-        </View>
+      <View style={styles.summary}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onPress}
+          style={({ pressed }) => [
+            styles.mainPress,
+            pressed ? { backgroundColor: pressedBg } : null,
+          ]}
+        >
+          <View style={styles.iconSlot}>
+            <CategoryGlyph category={item.category} />
+          </View>
 
-        <View style={styles.textCol}>
-          <AppText
-            numberOfLines={2}
-            style={[
-              styles.title,
-              {
-                color: palette.main,
-                fontWeight: isUnread ? "800" : "700",
-              },
-            ]}
-          >
-            {item.title}
-          </AppText>
-          <AppText
-            numberOfLines={2}
-            style={[styles.body, { color: palette.secondary }]}
-          >
-            {item.body}
-          </AppText>
-        </View>
+          <View style={styles.textCol}>
+            <AppText
+              numberOfLines={2}
+              style={[
+                styles.title,
+                {
+                  color: palette.main,
+                  fontWeight: isUnread ? "800" : "700",
+                },
+              ]}
+            >
+              {item.title}
+            </AppText>
+            <AppText
+              numberOfLines={2}
+              style={[styles.body, { color: palette.secondary }]}
+            >
+              {item.body}
+            </AppText>
+          </View>
 
-        <View style={styles.metaCol}>
-          <AppText
-            numberOfLines={1}
-            style={[styles.time, { color: palette.secondary }]}
-          >
-            {formattedTime}
-          </AppText>
-          {isUnread ? (
-            <View style={[styles.unreadDot, { backgroundColor: palette.ctaPlayBg }]} />
-          ) : null}
-        </View>
-      </Pressable>
+          <View style={styles.metaCol}>
+            <AppText
+              numberOfLines={1}
+              style={[styles.time, { color: palette.secondary }]}
+            >
+              {formattedTime}
+            </AppText>
+            {isUnread ? (
+              <View style={[styles.unreadDot, { backgroundColor: palette.ctaPlayBg }]} />
+            ) : null}
+          </View>
+        </Pressable>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t("row_actions_label")}
-        hitSlop={4}
-        onPress={onOpenActions}
-        style={({ pressed }) => [
-          styles.moreBtn,
-          pressed ? { backgroundColor: pressedBg } : null,
-        ]}
-      >
-        <MenuDotsIcon size={20} color={palette.secondary} strokeWidth={1.75} />
-      </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("row_actions_label")}
+          accessibilityState={{ expanded }}
+          hitSlop={4}
+          onPress={onToggleActions}
+          style={({ pressed }) => [
+            styles.moreBtn,
+            pressed ? { backgroundColor: pressedBg } : null,
+          ]}
+        >
+          <MenuDotsIcon size={20} color={palette.secondary} strokeWidth={1.75} />
+        </Pressable>
+      </View>
+      {expanded ? (
+        <View style={[styles.actions, { gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm }]}>
+          {[
+            { label: t(isUnread ? "mark_read_cta" : "mark_unread_cta"), onPress: onToggleRead, tone: "main" },
+            { label: t("delete_cta"), onPress: onDelete, tone: "danger" },
+          ].map(({ label, onPress, tone }) => (
+            <Pressable
+              key={tone}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: actionsDisabled }}
+              disabled={actionsDisabled}
+              onPress={onPress}
+              style={({ pressed }) => [
+                styles.action,
+                {
+                  minHeight: touchTargets.min,
+                  paddingHorizontal: space.sm,
+                  borderRadius: radii.inner,
+                  backgroundColor: pressed ? palette.surfaceAlt : palette.surface,
+                  borderColor: palette.playLine,
+                  opacity: actionsDisabled ? 0.5 : 1,
+                },
+              ]}
+            >
+              <AppText variant="caption" tone={tone === "danger" ? "danger" : "main"} style={styles.actionLabel}>{label}</AppText>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   outer: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  summary: {
     flexDirection: "row",
     alignItems: "center",
-    borderBottomWidth: StyleSheet.hairlineWidth,
     paddingLeft: 20,
     paddingRight: 8,
   },
@@ -193,5 +235,19 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+  },
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+  },
+  action: {
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionLabel: {
+    fontWeight: "700",
+    textAlign: "center",
   },
 });

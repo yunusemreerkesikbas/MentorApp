@@ -6,6 +6,7 @@ import { mixHex } from "./layout.ts";
 import {
   agendaActiveDay,
   boardDays,
+  boardRowCount,
   boardWeekRow,
   calendarItemsByDate,
   dayGridInitialOffset,
@@ -22,9 +23,17 @@ import {
 
 const nov = (patch: Partial<PlanCalendarState> = {}): PlanCalendarState => ({ anchor: "2026-11-23", selected: "2026-11-25", month: "2026-11-01", monthStep: null, ...patch });
 
-it("restores the three calendar scales and defaults to Ajanda", () => {
+it("restores the three calendar scales and defaults to Ay", () => {
   for (const scale of ["day", "week", "month"]) assert.equal(readPlanCalendarScale(scale), scale);
-  for (const raw of ["garbage", "", null]) assert.equal(readPlanCalendarScale(raw), "week");
+  for (const raw of ["garbage", "", null]) assert.equal(readPlanCalendarScale(raw), "month");
+});
+
+it("omits full spill weeks in Ay and keeps any spill week selected from Ajanda", () => {
+  const december = boardDays("2026-12-01");
+  assert.equal(boardRowCount(december, "2026-12-01", "2026-12-11"), 5);
+  assert.equal(boardRowCount(december, "2026-12-01", "2027-01-06"), 6);
+  assert.equal(boardRowCount(boardDays("2027-02-01"), "2027-02-01", "2027-02-28"), 4);
+  assert.equal(boardRowCount(boardDays("2026-11-01"), "2026-11-01", "2026-11-30"), 6);
 });
 
 it("steps Gün one date at a time in both directions, even across the year boundary", () => {

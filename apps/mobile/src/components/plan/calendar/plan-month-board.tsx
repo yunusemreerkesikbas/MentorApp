@@ -7,16 +7,14 @@ import Animated, {
 import { spotlightDelay, todayIso } from "@mentor/core";
 import type { PlanEventDto, PlanTaskDto, PublicHolidayDto } from "@mentor/types";
 import { mixHex } from "../../../lib/layout.js";
-import { boardDays, boardWeekRow, type PlanBoardItem } from "../../../lib/plan-calendar.js";
+import { boardDays, boardRowCount, boardWeekRow, type PlanBoardItem } from "../../../lib/plan-calendar.js";
 import { useLocale, useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
 import { AppText } from "../../ui/text.js";
 
-const ROW = 84;
-const ROWS = 6;
+const ROW = 72;
 const COLUMNS = 7;
 const COLLAPSED = 40;
-const TRAVEL = ROWS * ROW - COLLAPSED;
 const CIRCLE = 32;
 const DAY_TOP = 4;
 const MAX_CHIPS = 2;
@@ -25,7 +23,7 @@ const PILL_SPRING = { stiffness: 420, damping: 36, mass: 1 };
 const WEEKDAYS = ["week_mon", "week_tue", "week_wed", "week_thu", "week_fri", "week_sat", "week_sun"] as const;
 
 export function PlanMonthBoard({
-  month, selectedDate, itemsByDate, holidaysByDate, highlight, expanded, onSelectDate, onOpenItem, onExpandedChange,
+  month, selectedDate, itemsByDate, holidaysByDate, highlight, expanded, onSelectDate, onOpenDay, onOpenItem, onExpandedChange,
 }: {
   month: string;
   selectedDate: string;
@@ -34,6 +32,7 @@ export function PlanMonthBoard({
   highlight: string | null;
   expanded: boolean;
   onSelectDate: (iso: string) => void;
+  onOpenDay: (iso: string) => void;
   onOpenItem: (source: PlanTaskDto | PlanEventDto) => void;
   onExpandedChange: (expanded: boolean) => void;
 }) {
@@ -51,6 +50,8 @@ export function PlanMonthBoard({
   const today = todayIso();
   const monthKey = month.slice(0, 7);
   const selectedRow = boardWeekRow(days, selectedDate);
+  const rows = boardRowCount(days, month, selectedDate);
+  const travel = rows * ROW - COLLAPSED;
   const selectedColumn = Math.max(0, days.indexOf(selectedDate)) % COLUMNS;
   const [width, setWidth] = useState(0);
   const cellWidth = width / COLUMNS;
@@ -80,7 +81,7 @@ export function PlanMonthBoard({
     pillColumn.value = reduceMotion ? selectedColumn : withSpring(selectedColumn, PILL_SPRING);
   }, [selectedColumn, reduceMotion, pillColumn]);
 
-  const clipStyle = useAnimatedStyle(() => ({ height: COLLAPSED + progress.value * TRAVEL }));
+  const clipStyle = useAnimatedStyle(() => ({ height: COLLAPSED + progress.value * travel }));
   const gridStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: -(1 - progress.value) * row.value * ROW }],
   }));
@@ -111,7 +112,7 @@ export function PlanMonthBoard({
     onUpdate: (event) => {
       "worklet";
       if (dragRevision.value !== revision.value) return;
-      progress.value = Math.min(1, Math.max(0, base.value + event.translationY / TRAVEL));
+      progress.value = Math.min(1, Math.max(0, base.value + event.translationY / travel));
     },
     onDeactivate: (event) => {
       "worklet";
@@ -131,13 +132,14 @@ export function PlanMonthBoard({
     const indices = new Map<PlanBoardItem, number>();
     if (highlight !== null) {
       for (const iso of days) {
-        for (const item of (itemsByDate[iso] ?? []).slice(0, MAX_CHIPS)) {
+        const limit = holidaysByDate[iso] ? MAX_CHIPS - 1 : MAX_CHIPS;
+        for (const item of (itemsByDate[iso] ?? []).slice(0, limit)) {
           if (item.groupKey === highlight) indices.set(item, indices.size);
         }
       }
     }
     return indices;
-  }, [days, itemsByDate, highlight]);
+  }, [days, itemsByDate, holidaysByDate, highlight]);
 
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
@@ -153,7 +155,7 @@ export function PlanMonthBoard({
           {width > 0 ? (
             <Animated.View pointerEvents="none" style={[styles.pill, { backgroundColor: palette.progress }, pillStyle]} />
           ) : null}
-          {Array.from({ length: ROWS }, (_, week) => (
+          {Array.from({ length: rows }, (_, week) => (
             <View
               key={week}
               style={styles.row}
@@ -165,6 +167,8 @@ export function PlanMonthBoard({
                 const isToday = iso === today;
                 const holiday = holidaysByDate[iso];
                 const items = itemsByDate[iso] ?? [];
+                const limit = holiday ? MAX_CHIPS - 1 : MAX_CHIPS;
+                const hiddenCount = items.length - limit;
                 const opacity = iso.slice(0, 7) !== monthKey ? 0.45 : iso < today ? 0.75 : 1;
                 const color = selected ? "#FFFFFF" : isToday ? palette.progress : holiday ? palette.chipText : palette.main;
                 const label = dayLabels[week * COLUMNS + column];
@@ -191,7 +195,7 @@ export function PlanMonthBoard({
                           {holiday.name}
                         </AppText>
                       ) : null}
-                      {items.slice(0, MAX_CHIPS).map((item) => {
+                      {items.slice(0, limit).map((item) => {
                         const litIndex = litIndices.get(item);
                         return (
                           <Pressable
@@ -218,11 +222,17 @@ export function PlanMonthBoard({
                           </Pressable>
                         );
                       })}
-                      {items.length > MAX_CHIPS ? (
-                        <AppText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
-                          style={[styles.micro, { color: palette.progress, fontWeight: "600" }]}>
-                          {t("calendar_more", { count: items.length - MAX_CHIPS })}
-                        </AppText>
+                      {hiddenCount > 0 ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${label}, ${t("calendar_more", { count: hiddenCount })}`}
+                          hitSlop={{ bottom: 8 }}
+                          onPress={() => onOpenDay(iso)}
+                        >
+                          <AppText numberOfLines={1} style={[styles.micro, { color: palette.progress, fontWeight: "700" }]}>
+                            +{hiddenCount}
+                          </AppText>
+                        </Pressable>
                       ) : null}
                     </View>
                   </View>

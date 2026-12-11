@@ -25,7 +25,7 @@ import { shiftPlanWeek } from "./plan-view.ts";
 export type PlanCalendarScale = "day" | "week" | "month";
 
 export function readPlanCalendarScale(raw: string | null): PlanCalendarScale {
-  return raw === "day" || raw === "month" ? raw : "week";
+  return raw === "day" || raw === "week" ? raw : "month";
 }
 
 export interface PlanCalendarState {
@@ -41,6 +41,14 @@ export function initialPlanCalendarState(today: string): PlanCalendarState {
 
 export function boardDays(month: string): string[] {
   return monthGridDays(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1);
+}
+
+/** Keep the weeks that touch this month, and the active week while the agenda scrolls. */
+export function boardRowCount(days: readonly string[], month: string, selected: string): number {
+  const monthKey = month.slice(0, 7);
+  let lastDay = days.length - 1;
+  while (lastDay >= 0 && !days[lastDay]?.startsWith(monthKey)) lastDay--;
+  return Math.max(Math.floor(lastDay / 7), boardWeekRow(days, selected)) + 1;
 }
 
 export function pickDay(state: PlanCalendarState, iso: string): PlanCalendarState {

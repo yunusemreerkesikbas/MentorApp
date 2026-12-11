@@ -71,6 +71,10 @@ export function PlanCalendar({
         highlight={active}
         expanded={expanded}
         onSelectDate={onPick}
+        onOpenDay={(iso) => {
+          onPick(iso);
+          onScaleChange("day");
+        }}
         onOpenItem={openItem}
         onExpandedChange={(open) => onScaleChange(open ? "month" : "day")}
       />

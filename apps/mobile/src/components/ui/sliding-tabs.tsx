@@ -34,6 +34,7 @@ export function SlidingTabs<T extends string>({
   accessibilityLabel,
   variant = "pill",
   compact = false,
+  size = "regular",
   style,
 }: {
   items: readonly { id: T; label: string }[];
@@ -42,6 +43,7 @@ export function SlidingTabs<T extends string>({
   accessibilityLabel: string;
   variant?: "pill" | "underline";
   compact?: boolean;
+  size?: "regular" | "small";
   style?: StyleProp<ViewStyle>;
 }) {
   if (variant === "underline") {
@@ -63,6 +65,7 @@ export function SlidingTabs<T extends string>({
       onChange={onChange}
       accessibilityLabel={accessibilityLabel}
       compact={compact}
+      size={size}
       style={style}
     />
   );
@@ -74,6 +77,7 @@ function PillSlidingTabs<T extends string>({
   onChange,
   accessibilityLabel,
   compact,
+  size,
   style,
 }: {
   items: readonly { id: T; label: string }[];
@@ -81,6 +85,7 @@ function PillSlidingTabs<T extends string>({
   onChange: (id: T) => void;
   accessibilityLabel: string;
   compact: boolean;
+  size: "regular" | "small";
   style?: StyleProp<ViewStyle>;
 }) {
   const { palette } = useThemeTokens();
@@ -105,46 +110,47 @@ function PillSlidingTabs<T extends string>({
     <View
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width - PADDING * 2)}
       style={[
         styles.well,
         { backgroundColor: mixHex(palette.surfaceAlt, palette.bg, 0.8), borderColor: palette.border },
         style,
       ]}
     >
-      {tabWidth > 0 ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.pill, cardShadow, { width: tabWidth, backgroundColor: palette.surface }, pillStyle]}
-        />
-      ) : null}
-      {items.map((item) => {
-        const selected = item.id === value;
-        return (
-          <Pressable
-            key={item.id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            onPress={() => {
-              if (selected) return;
-              haptics.selection();
-              onChange(item.id);
-            }}
-            style={[styles.tab, compact && styles.compactTab]}
-          >
-            <AppText
-              numberOfLines={1}
-              style={[
-                styles.label,
-                compact && styles.compactLabel,
-                { color: selected ? palette.main : palette.secondary },
-              ]}
+      <View style={styles.tabRail} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+        {tabWidth > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.pill, cardShadow, { width: tabWidth, backgroundColor: palette.surface }, pillStyle]}
+          />
+        ) : null}
+        {items.map((item) => {
+          const selected = item.id === value;
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => {
+                if (selected) return;
+                haptics.selection();
+                onChange(item.id);
+              }}
+              style={[styles.tab, compact && styles.compactTab, size === "small" && styles.smallTab]}
             >
-              {item.label}
-            </AppText>
-          </Pressable>
-        );
-      })}
+              <AppText
+                numberOfLines={1}
+                style={[
+                  styles.label,
+                  compact && styles.compactLabel,
+                  { color: selected ? palette.main : palette.secondary },
+                ]}
+              >
+                {item.label}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -251,11 +257,13 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
+  tabRail: { flex: 1, flexDirection: "row", position: "relative" },
+  smallTab: { minHeight: 36 },
   pill: {
     position: "absolute",
-    top: PADDING,
-    bottom: PADDING,
-    left: PADDING,
+    top: 0,
+    bottom: 0,
+    left: 0,
     borderRadius: 999,
   },
   tab: {

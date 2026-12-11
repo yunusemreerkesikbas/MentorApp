@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AltArrowLeftIcon } from "@solar-icons/react-native/linear/alt-arrow-left";
-import { CloseCircleIcon } from "@solar-icons/react-native/linear/close-circle";
+import { CloseIcon } from "@solar-icons/react-native/linear/close";
 import { CheckIcon } from "@solar-icons/react-native/linear/check";
 import { PauseIcon } from "@solar-icons/react-native/bold/pause";
 import { PlayIcon } from "@solar-icons/react-native/bold/play";
@@ -88,7 +88,7 @@ function StudySessionView() {
         onSubjectChange={setSubject}
         theme={scene.theme}
         plain={scene.plain}
-        onThemeChange={(theme) => changeScene({ ...scene, theme })}
+        onThemeChange={(theme) => changeScene({ ...scene, plain: false, theme })}
         onTogglePlain={() => changeScene({ ...scene, plain: !scene.plain })}
         ambient={ambient}
         today={today}
@@ -133,7 +133,7 @@ function SessionBody({
   const look = useStageLook();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const { locale } = useLocale();
   const { availability } = useAppAvailability();
   const running = timer.phase === "focus" || timer.phase === "break";
@@ -152,7 +152,7 @@ function SessionBody({
   return (
     <ScrollView
       style={{ flex: 1 }}
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32, paddingHorizontal: 16, gap: 16 }}
+      contentContainerStyle={{ flexGrow: running ? 1 : undefined, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32, paddingHorizontal: 16, gap: 16 }}
     >
       <View style={styles.topRow}>
         {running ? null : (
@@ -182,23 +182,25 @@ function SessionBody({
           subject={subject} planTaskTitle={params.taskTitle ?? null} focusGoal={today.data?.focusGoal ?? null}
           streakBaseline={streakBaseline} theme={theme} onSubmitFeedback={timer.submitFeedback} onReset={timer.reset} />
       ) : (
-        <View style={styles.timer}>
-          <SessionTimerRing phase={timer.phase} size={Math.min(width - 32, 320)}
-            focusMinutes={timer.focusMinutes} breakMinutes={timer.breakMinutes} secondsLeft={timer.secondsLeft}
-            isStopwatch={timer.isStopwatch} focusElapsed={timer.focusElapsed}
-            presets={presets} selectedPresetId={timer.preset}
-            onMinutesChange={timer.setCustomMinutes}
-            onPresetSelect={(preset) => timer.selectPreset(preset.id)}
-            onStopwatchSelect={() => timer.selectPreset("stopwatch")} />
+        <View style={[styles.timer, running && styles.runningTimer]}>
+          <View style={[styles.dial, running && styles.runningDial]}>
+            <SessionTimerRing phase={timer.phase} size={Math.min(width - 32, running ? height * 0.43 : 320, 320)}
+              focusMinutes={timer.focusMinutes} breakMinutes={timer.breakMinutes} secondsLeft={timer.secondsLeft}
+              isStopwatch={timer.isStopwatch} focusElapsed={timer.focusElapsed}
+              presets={presets} selectedPresetId={timer.preset}
+              onMinutesChange={timer.setCustomMinutes}
+              onPresetSelect={(preset) => timer.selectPreset(preset.id)}
+              onStopwatchSelect={() => timer.selectPreset("stopwatch")} />
 
-          {timer.phase === "idle" ? (
-            <AppText style={[styles.center, { color: look.inkSoft, fontWeight: "600" }]}>
-              {timer.isStopwatch ? t("stopwatch_summary")
-                : t("summary_line", { focus: timer.focusMinutes, breakMin: timer.breakMinutes, finish })}
-            </AppText>
-          ) : null}
-          {timer.errorMessage ? <AppText tone="danger" style={styles.center}>{timer.errorMessage}</AppText> : null}
+            {timer.phase === "idle" ? (
+              <AppText style={[styles.center, { color: look.inkSoft, fontWeight: "600" }]}>
+                {timer.isStopwatch ? t("stopwatch_summary")
+                  : t("summary_line", { focus: timer.focusMinutes, breakMin: timer.breakMinutes, finish })}
+              </AppText>
+            ) : null}
+            {timer.errorMessage ? <AppText tone="danger" style={styles.center}>{timer.errorMessage}</AppText> : null}
 
+          </View>
           {timer.phase === "idle" ? (
             <Pressable accessibilityRole="button" disabled={timer.busy} onPress={() => { haptics.selection(); onStart(); }}
               style={[styles.start, { opacity: timer.busy ? 0.6 : 1 }]}>
@@ -207,7 +209,7 @@ function SessionBody({
           ) : timer.phase === "focus" ? (
             <View style={styles.controls}>
               <IconControl label={t("control_abandon")} disabled={timer.busy} onPress={() => void timer.finalize("ABANDONED")}>
-                <CloseCircleIcon size={26} color={look.inkSoft} />
+                <CloseIcon size={25} color={look.ink} strokeWidth={1.75} />
               </IconControl>
               <IconControl big label={timer.isPaused ? t("control_resume") : t("control_pause")} disabled={timer.busy} onPress={timer.togglePause}>
                 {timer.isPaused ? <PlayIcon size={32} color="#0F2233" /> : <PauseIcon size={32} color="#0F2233" />}
@@ -240,7 +242,7 @@ function SessionBody({
           <SessionTodayCard focusGoal={today.isError ? null : today.data?.focusGoal} />
           {/* Web rail order: today, the student's tables, then the study buddy. */}
           {params.roomId || !availability?.studyRooms ? null : <SessionRoomsCard />}
-          {availability?.social ? <SessionBuddyCard /> : null}
+          {availability?.social ? <SessionBuddyCard partnerOnly={!availability.studyRooms} /> : null}
         </>
       )}
     </ScrollView>
@@ -270,6 +272,9 @@ const styles = StyleSheet.create({
   back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   center: { textAlign: "center" },
   timer: { alignItems: "center", gap: 16 },
+  runningTimer: { flexGrow: 1, paddingBottom: 16 },
+  dial: { alignItems: "center", gap: 16 },
+  runningDial: { flexGrow: 1, justifyContent: "center", paddingVertical: 20 },
   start: { minHeight: 56, minWidth: 200, paddingHorizontal: 32, borderRadius: 28, backgroundColor: "#55ACEE", alignItems: "center", justifyContent: "center" },
   startLabel: { color: "#0F2233", fontWeight: "900", fontSize: 18 },
   controls: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 24 },

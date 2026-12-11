@@ -16,6 +16,7 @@ import { useThemeTokens } from "../../providers/theme-provider.js";
 import { ActionSheet, PanelCard, PanelCardTitle, ProgressLine } from "../panel/primitives.js";
 import { AppText, Chip, Skeleton } from "../ui/index.js";
 import { AnalysisLink } from "./analysis-link.js";
+import { HistorySubjectBreakdown } from "./history-subject-breakdown.js";
 
 export function AnalysisSubjectsCard({ analysis }: { analysis: CoachingAnalysisDto }) {
   const { locale } = useLocale();
@@ -133,25 +134,17 @@ export function AnalysisHistoryCard({
               <Arrow size={18} color={palette.secondary} />
             </Pressable>
             {opened ? (
-              <View style={{ backgroundColor: palette.surfaceAlt, borderRadius: radii.inner, padding: space.md, gap: space.sm }}>
-                {item.subjects.filter((subject) => subject.correct || subject.wrong || subject.blank).map((subject) => (
-                  <View key={subject.subjectRef} style={[styles.spread, { gap: space.sm }]}>
-                    <View style={{ flex: 1 }}>
-                      <AppText variant="caption" style={styles.bold}>{subject.subjectName}</AppText>
-                      <AppText variant="micro" tone="secondary">{t("row_counts", { correct: subject.correct, wrong: subject.wrong, blank: subject.blank })}</AppText>
-                    </View>
-                    <AppText variant="caption" tabularNums>{tAnalysis("net_suffix", { net: formatNet(subject.net, locale) })}</AppText>
-                  </View>
-                ))}
-                <View style={styles.spread}>
-                  <AnalysisLink label={t("open_mistakes")} onPress={() => onMistakes(item.id)} style={{ flex: 1 }} />
+              <View style={{ backgroundColor: palette.surfaceAlt, borderRadius: radii.inner, padding: space.md, gap: space.md }}>
+                <HistorySubjectBreakdown subjects={item.subjects} />
+                <View style={[styles.inline, { flexWrap: "wrap", columnGap: space.md }]}>
+                  <AnalysisLink label={t("open_mistakes")} onPress={() => onMistakes(item.id)} />
+                  <AnalysisLink label={tAnalysis("ask_puhu_cta")}
+                    onPress={() => onCoach(item.id, t("coach_seed", { date, exam: name }))} />
                   <Pressable accessibilityRole="button" accessibilityLabel={t("more_actions")} onPress={() => setMenu(item)}
-                    style={{ minWidth: touchTargets.min, minHeight: touchTargets.min, alignItems: "center", justifyContent: "center" }}>
+                    style={{ marginLeft: "auto", minWidth: touchTargets.min, minHeight: touchTargets.min, alignItems: "center", justifyContent: "center" }}>
                     <MenuDotsIcon size={22} color={palette.secondary} />
                   </Pressable>
                 </View>
-                <AnalysisLink label={tAnalysis("ask_puhu_cta")}
-                  onPress={() => onCoach(item.id, t("coach_seed", { date, exam: name }))} />
               </View>
             ) : null}
           </View>

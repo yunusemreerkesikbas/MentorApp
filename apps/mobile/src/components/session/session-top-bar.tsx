@@ -16,6 +16,7 @@ import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { ActionSheet, FormSheet, type SheetAction } from "../panel/primitives.js";
 import { AppText } from "../ui/index.js";
+import { SettingsOptionsSheet } from "../settings/settings-options-sheet.js";
 import { useStageLook } from "./session-stage.js";
 
 const TRACK_LABEL = {
@@ -60,15 +61,15 @@ export function SessionTopBar({
   const [sheet, setSheet] = useState<"scene" | "sound" | "subject" | null>(null);
 
   const sceneLabel = plain ? tRoom("plain_view_on") : tRoom(`theme_${theme}`);
-  const sceneActions: SheetAction[] = [
+  const sceneOptions = [
     ...ROOM_THEMES.map((id) => ({
-      label: `${!plain && id === theme ? "✓ " : ""}${tRoom(`theme_${id}`)}`,
+      label: tRoom(`theme_${id}`),
+      selected: !plain && id === theme,
       onPress: () => {
-        if (id !== theme) onThemeChange(id);
-        if (plain) onTogglePlain();
+        if (plain || id !== theme) onThemeChange(id);
       },
     })),
-    { label: tRoom(plain ? "plain_view_off" : "plain_view_on"), onPress: onTogglePlain },
+    { label: tRoom("plain_view_on"), selected: plain, onPress: () => { if (!plain) onTogglePlain(); } },
   ];
   const soundActions: SheetAction[] = [
     ...AMBIENT_TRACK_IDS.map((id) => ({
@@ -97,7 +98,13 @@ export function SessionTopBar({
             : <MusicNotesIcon size={18} color={look.ink} />} />
       </View>
 
-      <ActionSheet title={sheet === "scene" ? tRoom("theme_label") : null} actions={sceneActions} onClose={() => setSheet(null)} />
+      {sheet === "scene" ? (
+        <SettingsOptionsSheet title={tRoom("theme_label")} onClose={() => setSheet(null)}
+          options={sceneOptions.map((option) => ({
+            ...option,
+            onPress: () => { option.onPress(); setSheet(null); },
+          }))} />
+      ) : null}
       <ActionSheet title={sheet === "sound" ? tAmbient("picker_label") : null} actions={soundActions} onClose={() => setSheet(null)} />
       <SubjectSheet visible={sheet === "subject"} value={subject} onClose={() => setSheet(null)}
         onChange={(next) => { onSubjectChange(next); setSheet(null); }} />

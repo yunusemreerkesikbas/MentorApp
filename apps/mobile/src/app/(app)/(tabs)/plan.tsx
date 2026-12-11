@@ -124,6 +124,11 @@ function StudentPlanScreen() {
     requestScroll();
   };
   const changeScale = (next: PlanCalendarScale) => {
+    if (next === "month") {
+      setView((current) => current.selected.slice(0, 7) === current.month.slice(0, 7)
+        ? current
+        : pickDay(current, current.selected));
+    }
     setScale(next);
     savePlanCalendarScale(next);
   };

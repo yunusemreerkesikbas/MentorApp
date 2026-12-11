@@ -13,7 +13,7 @@ import { PremiumCard } from "../../../components/settings/premium-card.js";
 import { PhoneVerificationCard } from "../../../components/settings/phone-verification-card.js";
 import { ProfileEditSheet } from "../../../components/settings/profile-edit-sheet.js";
 import {
-  AppSupportCard, CoachScopeCard, GoogleAccountCard, LegalLinks, SocialFollowCard,
+  AppSupportCard, CoachScopeCard, GoogleAccountCard, SocialFollowCard,
 } from "../../../components/settings/settings-cards.js";
 import { SettingsIdentity } from "../../../components/settings/settings-identity.js";
 import { PROFILE_AVATAR_SIZE } from "../../../components/settings/profile-avatar.js";
@@ -71,7 +71,6 @@ export default function SettingsScreen() {
           <SocialFollowCard />
           {coach ? null : <EconomyCard />}
           <AccountCard user={user} />
-          <LegalLinks />
           {editing ? <ProfileEditSheet user={user} onClose={() => setEditing(false)} /> : null}
         </>
       )}

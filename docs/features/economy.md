@@ -69,6 +69,10 @@
 
 ## 5. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-12 Mobile level journey replay.** Tap Yolculuğun on Dashboard to open the full-screen badge scene at the current level. The arrow controls browse the shared level ladder and mark future tiers as locked. Replay uses the existing balance and leaves automatic reward acknowledgements to the celebration queue. See `info-cards.tsx` and `level-journey-scene.tsx`.
+
+- **2026-12-11 Mobile UI and web parity.** Open Quests from Dashboard or Settings to browse Ritual, Weekly, Milestones, and Getting started. Rows use the web's outlined surface, completion check and reward chip. The rewarded-ad quest remains under Ritual, and quests with unsupported destinations remain readable. See `quests-sheet.tsx`.
+
 - **2026-11-09 — Phase 2.2..2.6 Mobile Economy Surfaces (`apps/mobile`):** Shipped mobile XP/Coin balance & daily ritual quests (`economy-quests-card.tsx`), Coin-based Streak Rescue (`streak-and-countdown-row.tsx` calling `/v1/economy/streak-rescue`), Weekly Effort Chest (`weekly-ritual-and-vision-card.tsx` calling `GET /v1/economy/weekly-chest` and `POST /v1/economy/weekly-chest/open`), permanent `+1` Custom Notebook Slot unlock (`GET/POST /v1/economy/notebook-slots`), and `PUHU-XXXXXXXX` Friend Invites (`friend-invite-card.tsx` calling `GET /v1/economy/invite` and `POST /v1/economy/invite/redeem`).
 
 - **2026-11-01..04 — `×10` Economy Rebalance, Weekly Chest ("Masa Lambası") & Unified Report Unlock (`APP-133–APP-135`):** Rebalanced all XP/Coin amounts and level thresholds by `×10`, switched Premium effort rewards from Coin to XP, shipped backend + web Weekly Chest opening scene (`0138`), and unified Weekly Recap + Deep Analysis under a single `250 Coin` acquisition.

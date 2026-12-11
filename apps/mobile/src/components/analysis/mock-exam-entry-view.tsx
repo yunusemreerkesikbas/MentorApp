@@ -97,7 +97,7 @@ export function MockExamEntryView({ exam, subjects, onSaved, prior, edit, onCanc
           Keyboard.dismiss();
           setDateOpen(true);
         }} style={[styles.date, {
-          borderColor: palette.border, backgroundColor: palette.surfaceAlt, borderRadius: radii.inner,
+          borderColor: palette.border, backgroundColor: palette.surface, borderRadius: radii.inner,
           paddingHorizontal: space.md, minHeight: touchTargets.comfortable,
         }]}>
           <AppText>{dateLabel}</AppText>
@@ -115,7 +115,7 @@ export function MockExamEntryView({ exam, subjects, onSaved, prior, edit, onCanc
         const bad = subject.questionCount != null && subjectTotal(row) > subject.questionCount;
         return (
           <View key={subject.slug} style={{
-            backgroundColor: palette.surfaceAlt, borderColor: bad ? palette.danger : palette.border,
+            backgroundColor: palette.surface, borderColor: bad ? palette.danger : palette.border,
             borderRadius: radii.inner, borderWidth: StyleSheet.hairlineWidth, padding: space.sm, gap: space.sm,
           }}>
             <View style={[styles.date, { gap: space.sm }]}>

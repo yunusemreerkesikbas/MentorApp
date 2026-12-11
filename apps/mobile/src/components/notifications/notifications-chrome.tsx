@@ -25,7 +25,7 @@ export function NotificationsHeader({
   onTabChange: (tab: NotificationInboxTab) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { palette } = useThemeTokens();
+  const { palette, radii, space } = useThemeTokens();
   const t = useTranslations("notifications");
 
   return (
@@ -54,9 +54,11 @@ export function NotificationsHeader({
             {t("title")}
           </AppText>
           {unreadCount > 0 ? (
-            <AppText variant="caption" tone="secondary" tabularNums style={styles.unreadCount}>
-              {unreadCount > 99 ? "99+" : String(unreadCount)}
-            </AppText>
+            <View style={[styles.unreadBadge, { backgroundColor: palette.playSelected, borderRadius: radii.pill, paddingHorizontal: space.xs }]}>
+              <AppText variant="micro" tabularNums style={{ color: palette.playSelectedInk, fontWeight: "800" }}>
+                {unreadCount > 99 ? "99+" : String(unreadCount)}
+              </AppText>
+            </View>
           ) : null}
         </View>
 
@@ -149,9 +151,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     fontWeight: "800",
   },
-  unreadCount: {
-    fontWeight: "800",
-  },
+  unreadBadge: { minWidth: 24, minHeight: 24, alignItems: "center", justifyContent: "center" },
   tabsPad: {
     paddingHorizontal: 20,
   },

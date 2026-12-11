@@ -12,7 +12,6 @@ import {
   type NotificationInboxTab,
 } from "../../components/notifications/notifications-chrome.js";
 import { NotificationsSkeleton } from "../../components/notifications/notifications-skeleton.js";
-import { ActionSheet, type SheetAction } from "../../components/panel/primitives.js";
 import { AppText, Button, StateView } from "../../components/ui/index.js";
 import { haptics } from "../../lib/haptics.js";
 import {
@@ -52,7 +51,7 @@ export default function NotificationsScreen() {
   const tCommon = useTranslations("common");
 
   const [activeTab, setActiveTab] = useState<NotificationInboxTab>("ALL");
-  const [actionItem, setActionItem] = useState<UserNotificationDto | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const listQuery = useInfiniteQuery({
     queryKey: ["notifications", "inbox"],
@@ -142,35 +141,18 @@ export default function NotificationsScreen() {
     }
   };
 
-  const sheetActions: SheetAction[] = actionItem
-    ? [
-        {
-          label: actionItem.readAt ? t("mark_unread_cta") : t("mark_read_cta"),
-          onPress: () => {
-            if (actionItem.readAt) {
-              markUnreadMutation.mutate(actionItem.id);
-            } else {
-              markReadMutation.mutate(actionItem.id);
-            }
-          },
-        },
-        {
-          label: t("delete_cta"),
-          tone: "danger",
-          onPress: () => deleteMutation.mutate(actionItem.id),
-        },
-      ]
-    : [];
-
   return (
-    <View style={[styles.screen, { backgroundColor: palette.bg }]}>
+    <View style={[styles.screen, { backgroundColor: palette.surface }]}>
       <NotificationsHeader
         unreadCount={unreadCount}
         activeTab={activeTab}
         markingAll={markAllMutation.isPending}
         onBack={() => router.back()}
         onMarkAllRead={() => markAllMutation.mutate()}
-        onTabChange={setActiveTab}
+        onTabChange={(tab) => {
+          setExpandedId(null);
+          setActiveTab(tab);
+        }}
       />
 
       <FlatList
@@ -206,10 +188,26 @@ export default function NotificationsScreen() {
           return (
             <NotificationRow
               item={row.item}
-              onPress={() => void handleOpenNotification(row.item)}
-              onOpenActions={() => {
+              expanded={expandedId === row.item.id}
+              actionsDisabled={markAllMutation.isPending ||
+                (markReadMutation.isPending && markReadMutation.variables === row.item.id) ||
+                (markUnreadMutation.isPending && markUnreadMutation.variables === row.item.id) ||
+                (deleteMutation.isPending && deleteMutation.variables === row.item.id)}
+              onPress={() => {
+                setExpandedId(null);
+                void handleOpenNotification(row.item);
+              }}
+              onToggleActions={() => {
                 haptics.selection();
-                setActionItem(row.item);
+                setExpandedId((id) => id === row.item.id ? null : row.item.id);
+              }}
+              onToggleRead={() => {
+                setExpandedId(null);
+                (row.item.readAt ? markUnreadMutation : markReadMutation).mutate(row.item.id);
+              }}
+              onDelete={() => {
+                setExpandedId(null);
+                deleteMutation.mutate(row.item.id);
               }}
             />
           );
@@ -245,12 +243,6 @@ export default function NotificationsScreen() {
             </View>
           ) : undefined
         }
-      />
-
-      <ActionSheet
-        title={actionItem?.title ?? null}
-        actions={sheetActions}
-        onClose={() => setActionItem(null)}
       />
     </View>
   );

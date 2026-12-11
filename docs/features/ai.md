@@ -68,6 +68,10 @@ training or fine-tuning)** over a provider-neutral `LlmPort` (`OpenAI` default) 
 
 ## 4. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-11 — Compact mobile Puhu chat.** Open Puhu to see the solid theme canvas and the short privacy reminder with an inline policy link. The policy explains message transfers. The composer shows the remaining allowance from five messages and keeps access messages visible when chat is blocked. See [Coach chat chrome](../../apps/mobile/src/components/coach/coach-chat-chrome.tsx).
+
+- **2026-12-11 — Android chat parity.** The chat uses the same light and dark canvas tokens as web. Starter and follow-up prompts keep a visible outline on the solid canvas. Premium Puhu is scaled to the web's phone layout, and the smaller send icon keeps the native 44 dp tap area. See [mobile chat](../../apps/mobile/src/app/%28app%29/%28tabs%29/coach.tsx) and [chat chrome](../../apps/mobile/src/components/coach/coach-chat-chrome.tsx).
+
 - **2026-12-07 — Puhu chat uses a solid canvas.** Open Puhu on web or mobile to see the white light-theme background. The composer footer reminds students that personal details are optional and links to the privacy policy, which explains how messages may be transferred. Text can wrap when space is limited. See [web composer](../../apps/web/src/app/%5Blocale%5D/%28app%29/coach/_components/coach-composer.tsx) and [mobile composer](../../apps/mobile/src/components/coach/coach-chat-chrome.tsx).
 
 - **2026-12-07 — Mobile chat explains insufficient balance.** When the API denies a new message because of insufficient balance, the composer explains the reason and hides the remaining daily count until sending is available again. Saved conversations stay readable, and the composer does not display a balance or per-message price. See [mobile composer access](../../apps/mobile/src/lib/coach-composer-access.ts) and [composer](../../apps/mobile/src/components/coach/coach-chat-chrome.tsx).

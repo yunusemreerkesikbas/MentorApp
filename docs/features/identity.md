@@ -50,6 +50,7 @@ context helpers (`withUserContext` / `withServiceContext`).
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-11 Mobile UI and web parity.** Open Settings → App → Legal documents to access the six localized documents in the in-app browser. The TR/EN control uses a compact tab rail with a 44-point touch area. Mobile light-theme surfaces use the neutral tokens from the sheet and Appearance design. See `settings-cards.tsx` and `theme-provider.tsx`.
 - **2026-11-23. APP-142 Phase 4 student profile on mobile.** Open Settings → Profile → Edit profile to update the display name, username, bio, website, email address, or photo. The form validates changed fields with the shared profile schema, uploads photos with the API's signed URL, and refreshes the visible identity after a successful save. A failed save keeps the editor open for retry. Email changes and recent-authentication prompts lead back to sign-in. Unverified students can request the verification link.
   - Mobile lint and TypeScript checks passed. Profile cases cover unchanged values on reopening, email normalization, field clearing, and avatar removal. The catalog check passed for TR/EN. On-device profile save, reopen, and Back are pending at 411 dp TR/light and 360 dp EN/dark because ADB could not open its local connection on `Puhu_Pixel`.
   - See `apps/mobile/src/app/(app)/profile.tsx`, `apps/mobile/src/components/profile/`, and `apps/mobile/src/lib/profile-{api,view}.ts`.

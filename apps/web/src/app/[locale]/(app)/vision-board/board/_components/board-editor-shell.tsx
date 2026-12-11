@@ -18,6 +18,7 @@ import { useItemGesture } from "@/components/stage/use-item-gesture";
 import {
   createStickerItem,
   createTextItem,
+  duplicateItem,
   seededBoard,
 } from "@/components/vision-board/board-document";
 import { useMentorToast } from "@/lib/mentor-toast";
@@ -58,10 +59,6 @@ const BoardShareSheet = dynamic(
 /** Tailwind's `lg`, read in JS for what CSS cannot decide: whether the panel starts open. */
 const WIDE_QUERY = "(min-width: 1024px)";
 const isWide = () => window.matchMedia(WIDE_QUERY).matches;
-
-function nextZ(items: readonly VisionBoardItem[]): number {
-  return items.reduce((max, item) => Math.max(max, item.z), 0) + 1;
-}
 
 export function BoardEditorShell() {
   const t = useTranslations("vision.board");
@@ -163,14 +160,10 @@ export function BoardEditorShell() {
 
   const duplicateSelected = useCallback(() => {
     if (!selected) return;
-    const clone: VisionBoardItem = {
-      ...selected,
-      id: crypto.randomUUID(),
-      x: selected.x + 40,
-      y: selected.y + 40,
-      z: nextZ(state.doc.items),
-    };
-    dispatch({ type: "add", item: clone });
+    dispatch({
+      type: "add",
+      item: duplicateItem(selected, crypto.randomUUID(), state.doc.items),
+    });
   }, [dispatch, selected, state.doc.items]);
 
   /*

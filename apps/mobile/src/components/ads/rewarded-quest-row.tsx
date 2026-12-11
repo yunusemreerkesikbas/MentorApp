@@ -28,7 +28,7 @@ export function RewardedQuestRow({ onStartSession }: { onStartSession: () => voi
         onPress={() => void watch()}
         style={({ pressed }) => [
           styles.row,
-          { backgroundColor: pressed ? palette.surfaceHover : palette.surfaceAlt, opacity: busy ? 0.6 : 1 },
+          { backgroundColor: pressed ? palette.surfaceAlt : palette.surface, borderColor: palette.border, opacity: busy ? 0.6 : 1 },
         ]}
       >
         <View style={styles.body}>
@@ -49,7 +49,7 @@ export function RewardedQuestRow({ onStartSession }: { onStartSession: () => voi
   }
 
   return (
-    <View style={[styles.row, { backgroundColor: palette.surfaceAlt }]}>
+    <View style={[styles.row, { backgroundColor: palette.surface, borderColor: palette.border }]}>
       <View style={styles.body}>
         <View style={styles.head}>
           <AppText numberOfLines={2} style={styles.title}>
@@ -78,6 +78,7 @@ export function RewardedQuestRow({ onStartSession }: { onStartSession: () => voi
 const styles = StyleSheet.create({
   row: {
     minHeight: 56,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,

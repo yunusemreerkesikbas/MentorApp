@@ -53,6 +53,8 @@
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-11 Mobile UI and web parity.** Open Settings → Premium to see the plan and the applicable status chip. Manage Subscription opens the native store, then syncs in the background without holding the card in a waiting state. The deadline uses wall-clock time, and only a focused Premium page dismisses when a change is received. See `premium.tsx` and `store-confirmation.ts`.
+
 - **2026-12-06 · APP-142 sandbox purchases count in production.** App Review buys the subscription in the
   sandbox against the production API, which used to ignore it, so Premium never opened (a 2.1 rejection).
   A sandbox purchase now opens Premium everywhere. Its webhook books no charge and pays no invite reward.

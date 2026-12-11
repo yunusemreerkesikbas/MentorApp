@@ -94,6 +94,16 @@
 
 ## 5. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-11 — Mobile collage editor redesign.** Open **Kolajı düzenle** to see the board above a bottom dock (Görsel, Metin, Çıkartma, Şablon, Pano); each tab opens a half panel that leaves the board in view. Tap a layer to select it, then drag, pinch or rotate it; the layer bar offers edit, font, colour, frame, opacity, front/back, duplicate and delete. Double-tap a text, or add one from **Metin**, to type in a row above the keyboard while the board updates. A whole drag or edit is one undo step, and the board saves itself. **Paylaş** sends the board or a phone wallpaper as a PNG to any app, or posts it to a community room. See `apps/mobile/src/components/vision-board/editor/` and `packages/core/src/board-reducer.ts`.
+
+- **2026-12-11 Study buddy visibility.** On the mobile and web session screens, an empty study buddy card with table suggestions appears only when Study Rooms is enabled. Existing pairings and pending requests remain available while social features are enabled. See both session screens and `SessionBuddyCard`.
+
+- **2026-12-11 Mobile UI and web parity.** Open a running focus session to see the dial centered above the safe-area controls. The Theme sheet uses the same radio options as Appearance, and selecting a room from Plain view restores that room in one state update. Under Analysis, expand a past mock exam for correct, wrong, and blank counts with a per-subject bar and net. New and edited result fields use the neutral mobile surface. See `study-session.tsx` and `components/analysis/`.
+
+- **2026-12-11 — Mobile plan setup and month view.** Open **Puhu’yla planla** for the web-style Puhu question bubble, progress indicator, choice cards, and footer. Open **Takvim** to see **Ay** by default when no view has been saved. The month board omits rows that fall entirely outside the displayed month. Tap a day's excess-task count to open **Gün** with all its tasks. See the [plan wizard](../../apps/mobile/src/components/plan/puhu/plan-puhu-wizard.tsx) and [month board](../../apps/mobile/src/components/plan/calendar/plan-month-board.tsx).
+
+- **2026-12-11 — Mobile plan wizard canvas.** Open **Puhu’yla planla** to see the theme-aware onboarding canvas with a soft glow in opposite corners. The backdrop sits behind the controls and works with the keyboard and scrollable steps. See [plan wizard backdrop](../../apps/mobile/src/components/plan/puhu/plan-wizard-backdrop.tsx).
+
 - **2026-12-07 — Analysis canvas matches web on mobile.** The mobile Analysis screen uses the web canvas tokens in both themes. Open Analysis to see the same background on the progress, mistakes, and result-entry views. See [mobile Analysis](../../apps/mobile/src/app/%28app%29/%28tabs%29/analysis.tsx) and [the shared color tokens](../../packages/ui/src/tokens.ts).
 
 - **2026-12-03 — Android Plan form input and accessibility.** In Plan, open **Add task** or **Edit

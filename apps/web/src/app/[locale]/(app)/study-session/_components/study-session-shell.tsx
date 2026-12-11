@@ -409,7 +409,9 @@ export function StudySessionShell() {
             onOpenHistory={() => setHistoryOpen(true)}
           />
           <AvailableFeature feature="studyRooms"><SessionRoomList /></AvailableFeature>
-          <AvailableFeature feature="social"><SessionBuddyCard /></AvailableFeature>
+          <AvailableFeature feature="social">
+            <SessionBuddyCard partnerOnly={!availability?.studyRooms} />
+          </AvailableFeature>
         </>
       }
       drawer={

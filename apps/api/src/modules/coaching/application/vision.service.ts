@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import type { VisionBoardDoc, VisionDto } from "@mentor/types";
 import type { UpsertVisionInput, VisionBoardDocInput } from "@mentor/validation";
@@ -23,6 +23,8 @@ import { DomainError, ForbiddenError } from "../../../common/errors/domain-error
 const VISION_BOARD_PREFIX = "vision-board/";
 /** An object younger than this belongs to an editing session that has not saved yet. */
 const VISION_BOARD_ORPHAN_GRACE_MS = 24 * 60 * 60 * 1000;
+/** A photo dropped from a board stays this long, so the editor's undo can still bring it back. */
+const VISION_BOARD_UNDO_GRACE_MS = 60 * 60 * 1000;
 /** Fixed work per sweep pass; the next pass picks up whatever is left. */
 const VISION_BOARD_ORPHAN_SWEEP_BATCH = 500;
 
@@ -41,7 +43,13 @@ function imageKeysOf(board: VisionBoardDoc | null): Set<string> {
  */
 @Injectable()
 export class VisionService {
-  private readonly logger = new Logger(VisionService.name);
+  /**
+   * Keys a save dropped, with when. The sweep deletes them once the undo window has passed.
+   * ponytail: in-process, so an API restart forgets them and the next sweep may delete one early
+   * (the old behaviour); move it to a table if the API ever runs as more than one instance.
+   */
+  private readonly removedAt = new Map<string, number>();
+
 
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
@@ -223,19 +231,11 @@ export class VisionService {
       },
     );
 
-    // Outside the tx, best-effort: a photo the user dropped from the board must not keep living at
-    // a public R2 URL (KVKK), but a storage hiccup must not roll back a save that already landed.
-    if (removedKeys.length > 0) {
-      const results = await Promise.allSettled(
-        removedKeys.map((key) => this.storage.deleteObject(key)),
-      );
-      const failed = results.filter((r) => r.status === "rejected").length;
-      if (failed > 0) {
-        this.logger.warn(
-          `Vision board: ${failed}/${removedKeys.length} removed image objects could not be deleted for user ${userId}`,
-        );
-      }
-    }
+    // A dropped photo is not deleted here: the editor's undo can put it back seconds later. The
+    // sweep deletes it once VISION_BOARD_UNDO_GRACE_MS has passed and nothing references it (KVKK).
+    const now = Date.now();
+    for (const key of removedKeys) this.removedAt.set(key, now);
+    for (const key of imageKeysOf(board as VisionBoardDoc)) this.removedAt.delete(key);
     if (board.items.length > 0) {
       this.events?.emit(
         CoachingEventTopic.VISION_BOARD_SAVED,
@@ -248,7 +248,7 @@ export class VisionService {
   /**
    * Delete board photos that no saved board references.
    *
-   * `putBoard` already cleans up images removed from a board, but it cannot see the other leak:
+   * Photos a save dropped go here once the undo window has passed. It also covers the other leak:
    * a user who uploads photos in the editor and closes the tab without ever saving. Those objects
    * are referenced by nothing, so nothing will ever find them again — and they are personal data
    * sitting at a public URL (KVKK), which is the real reason this exists. Storage cost is noise.
@@ -264,6 +264,7 @@ export class VisionService {
     if (candidates.length === 0) return { deleted: 0 };
 
     const cutoff = Date.now() - VISION_BOARD_ORPHAN_GRACE_MS;
+    const undoCutoff = Date.now() - VISION_BOARD_UNDO_GRACE_MS;
     const referenced = new Set(
       await withServiceContext(this.db, (tx) => this.visions.listAllReferencedImageKeys(tx)),
     );
@@ -273,11 +274,13 @@ export class VisionService {
         !referenced.has(object.key) &&
         // Unknown age is treated as "too young": never delete on missing metadata.
         object.lastModified != null &&
-        object.lastModified.getTime() < cutoff,
+        object.lastModified.getTime() < cutoff &&
+        (this.removedAt.get(object.key) ?? 0) < undoCutoff,
     );
 
     for (const orphan of orphans) {
       await this.storage.deleteObject(orphan.key); // best-effort; a missing object is a no-op
+      this.removedAt.delete(orphan.key);
     }
     return { deleted: orphans.length };
   }

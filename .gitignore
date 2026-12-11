@@ -93,3 +93,7 @@ apps/api/eval-results/
 
 # Local deployment evidence; never includes published source
 .artifacts/deployment/
+
+# Local git worktrees & QA build sandboxes
+.worktrees/
+.qa-eas-build/
