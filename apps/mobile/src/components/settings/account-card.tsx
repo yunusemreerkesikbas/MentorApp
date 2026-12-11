@@ -28,6 +28,7 @@ import { SettingsCard, SettingsRow } from "./settings-row.js";
  */
 export function AccountCard({ user }: { user: AuthUser }) {
   const t = useTranslations("settings");
+  const tProfile = useTranslations("profile");
   const tOnboarding = useTranslations("onboarding");
   const tBlocks = useBlocksCopy();
   const router = useRouter();
@@ -94,6 +95,7 @@ export function AccountCard({ user }: { user: AuthUser }) {
 
   return (
     <SettingsCard title={t("account_section")}>
+      {!coach ? <SettingsRow label={tProfile("title")} onPress={() => router.push("/(app)/profile" as never)} /> : null}
       <SettingsRow label={t(coach ? "exam_row_coach" : "exam_row")} description={examSummary} onPress={savingExam ? undefined : () => setExamSheet("type")} />
       <SettingsRow label={t("member_since")} description={joined} />
       {availability?.humanCoaching && !coach ? (
