@@ -41,6 +41,8 @@
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-13 | Premium welcome email.** On subscription activation, the HTML and text variants list the five default student paywall benefits, including weekly planning and ad-free study. The main button opens the dashboard, and the footer links to subscription settings. The header uses `/mascot/puhu/puhu-premium-hero.png` from the web app. Keep the older `/img/email/puhu-welcome.png` URL available for delivered messages. See `apps/api/src/shared/adapters/email/email-render.ts` and the `email.paymentsWelcome` locale entries.
+
 - **2026-12-11 — Inline mobile notification actions.** In **Bildirimler**, tap the three dots to show read status and delete actions below the row. Opening another row's actions or changing tabs closes the expanded row. The existing inbox mutations refresh the list and unread count. See [Notification row](../../apps/mobile/src/components/notifications/notification-row.tsx).
 
 - **2026-12-11 — Mobile inbox header parity.** The notification screen uses the surface color through the whole inbox. The header displays the unread count in the same tinted pill as the web drawer. See [mobile notification chrome](../../apps/mobile/src/components/notifications/notifications-chrome.tsx).

@@ -100,12 +100,18 @@ describe("renderEmail", () => {
     expect(render("identity.verify-email", { link: "https://puhukoc.com/x" }).html).not.toContain("notification-settings");
   });
 
-  it("welcome has the header art, badge and three benefits", () => {
-    const { html } = render("payments.subscription-welcome", { displayName: "Selin" });
-    expect(html).toContain(`${APP}/img/email/puhu-welcome.png`);
+  it.each(["tr", "en"] as const)("shows the five student Premium benefits in both formats (%s)", (lang) => {
+    const { html, text } = render("payments.subscription-welcome", { displayName: "Selin" }, lang);
+    const benefits = locales[lang].email.paymentsWelcome.benefits;
+    const ordered = [benefits.coach, benefits.notebook, benefits.analysis, benefits.plan, benefits.adfree];
+
+    expect(html).toContain(`${APP}/mascot/puhu/puhu-premium-hero.png`);
     expect(html).toContain("PREMIUM");
-    expect(html.match(/data-email-benefit/g)).toHaveLength(3);
-    expect(html).toContain(`${APP}/abonelik`);
+    expect(html.match(/data-email-benefit/g)).toHaveLength(5);
+    expect(text.match(/^- .+$/gm)).toEqual(ordered.map((benefit) => `- ${benefit}`));
+    for (const benefit of ordered) expect(html).toContain(benefit);
+    expect(html).toContain(`${APP}${lang === "tr" ? "/abonelik" : "/en/subscription"}`);
+    expect(buttons(html)).toHaveLength(1);
   });
 
   it("drops an unsafe link instead of rendering it", () => {
@@ -145,7 +151,8 @@ describe("renderEmail", () => {
   it("text version", () => {
     const { text } = render("payments.subscription-welcome", { displayName: "Selin" });
     expect(text).toContain("Premium'a hoş geldin!");
-    expect(text).toContain("Merhaba Selin, koçun");
+    expect(text).toContain("Merhaba Selin, Premium açıldı.");
+    expect(text).toContain("Paneli aç");
     expect(text).toContain(`${APP}/panel`);
     expect(text).not.toContain("<");
   });

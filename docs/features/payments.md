@@ -53,6 +53,8 @@
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-13 | Student Premium copy.** Open Premium from web or mobile to see the same five default benefits as the welcome email. The web landing page reuses the paywall labels and also describes the weekly story. Chat has a usage cap, and Premium notebooks still have a maximum page count per notebook. Update the TR/EN catalogs together and verify them with `apps/web/src/lib/paywall-benefits.spec.ts`. The display order lives in `packages/core/src/premium-benefits.ts`.
+
 - **2026-12-11 Mobile UI and web parity.** Open Settings → Premium to see the plan and the applicable status chip. Manage Subscription opens the native store, then syncs in the background without holding the card in a waiting state. The deadline uses wall-clock time, and only a focused Premium page dismisses when a change is received. See `premium.tsx` and `store-confirmation.ts`.
 
 - **2026-12-06 · APP-142 sandbox purchases count in production.** App Review buys the subscription in the

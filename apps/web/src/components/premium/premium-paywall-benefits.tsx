@@ -8,20 +8,13 @@ import { CheckCircleIcon } from "@solar-icons/react/bold/check-circle";
 import { ClipboardCheckIcon } from "@solar-icons/react/bold/clipboard-check";
 import { NotebookIcon } from "@solar-icons/react/bold/notebook";
 import { Sun2Icon } from "@solar-icons/react/bold/sun-2";
+import { STUDENT_PREMIUM_BENEFITS } from "@mentor/core";
 import type { PremiumFeatureId } from "@mentor/types";
 import { orderPaywallBenefits, type PaywallBenefit } from "@/lib/paywall-benefits";
 
 const EASE_SMOOTH_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-type DisplayedBenefit = PaywallBenefit | "notebook" | "adfree";
-
-const DEFAULT_DISPLAY_BENEFITS: readonly DisplayedBenefit[] = [
-  "coach",
-  "notebook",
-  "analysis",
-  "plan",
-  "adfree",
-];
+type DisplayedBenefit = PaywallBenefit | (typeof STUDENT_PREMIUM_BENEFITS)[number];
 
 const benefitListVariants: Variants = {
   hidden: { opacity: 0 },
@@ -60,14 +53,14 @@ function buildDisplayedBenefits(
     return {
       rows: [
         "notebook",
-        ...DEFAULT_DISPLAY_BENEFITS.filter((item) => item !== "notebook"),
+        ...STUDENT_PREMIUM_BENEFITS.filter((item) => item !== "notebook"),
       ],
       highlighted: "notebook",
     };
   }
   const base = orderPaywallBenefits(sourceFeature);
   if (!base.highlighted) {
-    return { rows: DEFAULT_DISPLAY_BENEFITS, highlighted: undefined };
+    return { rows: STUDENT_PREMIUM_BENEFITS, highlighted: undefined };
   }
   if (base.highlighted === "daily") {
     return {
@@ -78,7 +71,7 @@ function buildDisplayedBenefits(
   return {
     rows: [
       base.highlighted,
-      ...DEFAULT_DISPLAY_BENEFITS.filter((item) => item !== base.highlighted),
+      ...STUDENT_PREMIUM_BENEFITS.filter((item) => item !== base.highlighted),
     ],
     highlighted: base.highlighted,
   };

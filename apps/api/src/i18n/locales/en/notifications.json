@@ -297,15 +297,19 @@
     },
     "paymentsWelcome": {
       "subject": "Welcome to Premium!",
-      "preheader": "Your coach is with you every day now.",
+      "preheader": "Plan with Puhu, see your progress, and study ad-free.",
       "badge": "PREMIUM",
       "heading": "Welcome to Premium!",
-      "body": "{hello} your coach is with you now. Take a small step today, and we'll carry the rest together.",
-      "benefitsTitle": "Now yours",
-      "benefit1": "24/7 personal AI coach & instant feedback",
-      "benefit2": "Deep weekly analytics, report card & progress comparison",
-      "benefit3": "Unlimited notebooks, pages & question photos",
-      "cta": "Start today"
+      "body": "{hello} Premium is on. Ready to take a small step with Puhu today?",
+      "benefitsTitle": "What you unlocked",
+      "benefits": {
+        "coach": "AI chat with Puhu",
+        "notebook": "More notebooks, pages, and question photos",
+        "analysis": "Weekly report card and progress insights",
+        "plan": "Weekly planning with Puhu",
+        "adfree": "Ad-free studying"
+      },
+      "cta": "Open dashboard"
     },
     "dailyReminder": {
       "subject": "Shall we take a small step today?",

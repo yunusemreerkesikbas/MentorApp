@@ -297,15 +297,19 @@
     },
     "paymentsWelcome": {
       "subject": "Premium'a hoş geldin!",
-      "preheader": "Koçun artık her gün yanında.",
+      "preheader": "Puhu’yla planla, gelişimini gör, reklamsız çalış.",
       "badge": "PREMIUM",
       "heading": "Premium'a hoş geldin!",
-      "body": "{hello} koçun artık yanında. Bugün küçük bir adımla başla, gerisini birlikte taşırız.",
-      "benefitsTitle": "Artık senin olanlar",
-      "benefit1": "7/24 kişisel AI koç ve anında geri bildirim",
-      "benefit2": "Derin haftalık analiz, karne ve gelişim kıyaslaması",
-      "benefit3": "Sınırsız ders defteri, sayfa ve soru fotoğrafı",
-      "cta": "Bugüne başla"
+      "body": "{hello} Premium açıldı. Puhu’yla bugün küçük bir adım atalım mı?",
+      "benefitsTitle": "Premium’la neler açıldı?",
+      "benefits": {
+        "coach": "Puhu’yla yapay zekâ sohbeti",
+        "notebook": "Daha çok defter, sayfa ve soru fotoğrafı",
+        "analysis": "Haftalık karne ve gelişim analizi",
+        "plan": "Puhu’yla haftalık planlama",
+        "adfree": "Reklamsız çalışma"
+      },
+      "cta": "Paneli aç"
     },
     "dailyReminder": {
       "subject": "Bugün küçük bir adım atalım mı?",

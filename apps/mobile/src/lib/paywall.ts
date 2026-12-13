@@ -1,9 +1,8 @@
-import { isPremiumFeatureAvailable } from "@mentor/core";
+import { isPremiumFeatureAvailable, STUDENT_PREMIUM_BENEFITS } from "@mentor/core";
 import type { NotebookLimitsDto, PremiumFeatureId, SubscriptionView } from "@mentor/types";
 
 /** The web's paywall rows (`premium-paywall-benefits.tsx`); "adfree" is always last. */
-export type PaywallBenefit = "coach" | "daily" | "analysis" | "plan" | "notebook" | "adfree";
-const DEFAULT_ROWS: readonly PaywallBenefit[] = ["coach", "notebook", "analysis", "plan", "adfree"];
+export type PaywallBenefit = (typeof STUDENT_PREMIUM_BENEFITS)[number] | "daily";
 
 const FEATURE_BENEFIT: Partial<Record<PremiumFeatureId, PaywallBenefit>> = {
   "coach.chat": "coach",
@@ -38,8 +37,8 @@ export function paywallRows(
   highlighted: PaywallBenefit | undefined;
 } {
   const highlighted = limit ? "notebook" : feature ? FEATURE_BENEFIT[feature] : undefined;
-  if (!highlighted) return { rows: DEFAULT_ROWS, highlighted };
-  return { rows: [highlighted, ...DEFAULT_ROWS.filter((row) => row !== highlighted)], highlighted };
+  if (!highlighted) return { rows: STUDENT_PREMIUM_BENEFITS, highlighted };
+  return { rows: [highlighted, ...STUDENT_PREMIUM_BENEFITS.filter((row) => row !== highlighted)], highlighted };
 }
 
 export function paywallHeadlineKey(feature: PremiumFeatureId | undefined): string {

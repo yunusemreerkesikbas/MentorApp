@@ -133,3 +133,4 @@ export * from "./plan-adaptation.js";
 export * from "./plan-calendar-layout.js";
 export * from "./plan-calendar.js";
 export * from "./notebook-ink.js";
+export * from "./premium-benefits.js";

@@ -20,13 +20,12 @@ import "./landing-premium.css";
  * Premium adds on the right. Only while the AI coach and student purchases are both on; an unknown
  * availability reads as off, so the landing never offers a trial nobody can start.
  *
- * Every row is something Premium opens on the web today: the paywall's coach, daily, analysis,
- * notebook and ad-free rows, plus "Koçla planla" and the weekly story (both Coin or Premium). The
+ * The landing uses the paywall's benefit labels and gives the weekly story its own row. The
  * weekly chest is not here: everyone gets it, Premium only turns its Coin into XP. "7 gün" is fixed
  * copy of the plan catalog's default `trial_days`: change them together.
  */
 const BENEFITS = [
-  { key: "chat", Icon: ChatRoundDotsIcon },
+  { key: "coach", Icon: ChatRoundDotsIcon },
   { key: "daily", Icon: Sun2Icon },
   { key: "plan", Icon: ClipboardCheckIcon },
   { key: "analysis", Icon: Chart2Icon },
@@ -36,7 +35,7 @@ const BENEFITS = [
 ] as const;
 
 export async function LandingPremium() {
-  const [p, availability] = await Promise.all([getTranslations("landing.premium"), landingAvailability()]);
+  const [t, availability] = await Promise.all([getTranslations(), landingAvailability()]);
   if (availability?.aiCoach !== true || availability.studentPurchases !== true) return null;
 
   return (
@@ -58,26 +57,26 @@ export async function LandingPremium() {
             <svg viewBox="0 0 24 24" width={20} height={20} aria-hidden="true" focusable="false">
               <path fill="currentColor" fillRule="evenodd" d={PREMIUM_MASK_PATH} />
             </svg>
-            {p("pill")}
+            {t("landing.premium.pill")}
           </p>
           <h2 id="landing-premium-title" className={PAPER_TITLE}>
-            {p.rich("title", { lit: (chunks) => <span className="lp-lit">{chunks}</span> })}
+            {t.rich("landing.premium.title", { lit: (chunks) => <span className="lp-lit">{chunks}</span> })}
           </h2>
-          <p className="lp-lead">{p("lead")}</p>
+          <p className="lp-lead">{t("landing.premium.lead")}</p>
 
           <ul className="lp-benefits">
             {BENEFITS.map(({ key, Icon }) => (
               <li key={key}>
                 <Icon size={24} aria-hidden="true" />
-                {p(`benefit.${key}`)}
+                {key === "story" ? t("landing.premium.weekly_story") : t(`paywall.benefit_${key}_title`)}
               </li>
             ))}
           </ul>
 
           <SignupCta href="/welcome" role="student" className={`${LEDGE} lp-cta max-sm:w-full`}>
-            {p("cta")}
+            {t("landing.premium.cta")}
           </SignupCta>
-          <p className="lp-note">{p("cancel")}</p>
+          <p className="lp-note">{t("landing.premium.cancel")}</p>
         </div>
       </div>
     </section>

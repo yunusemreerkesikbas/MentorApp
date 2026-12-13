@@ -1,10 +1,11 @@
+import { STUDENT_PREMIUM_BENEFITS } from "@mentor/core";
 import { EMAIL_COPY_KEY } from "../../notifications/constants";
 import { assertSafeHttpUrl, escapeHtml } from "./email-html.util";
 
 /**
  * Builds every transactional email (DESIGN: e-posta canvas, 2026-11-01): one 600px card on the
  * blob-blue wash, one button, a footer. Table layout with inline styles so Gmail and Outlook keep it;
- * art is hosted PNG under the web app's `public/img/email/` (no SVG, no CSS gradients).
+ * art uses hosted PNGs from the web app's `public/` directory.
  * Copy lives in `notifications.email.*`; `t` returns "" for a missing key.
  */
 export type EmailLang = "tr" | "en";
@@ -62,7 +63,9 @@ export function renderEmail({ template, vars, lang, appUrl, t }: RenderEmailInpu
   const cta = ctaHref ? copy("cta") : "";
   const date = template === "payments.dunning" ? formatDate(vars.graceUntil, lang) : "";
   const students = kind === "coach" && Array.isArray(vars.studentNames) ? vars.studentNames.map(String) : [];
-  const benefits = kind === "welcome" ? [1, 2, 3].map((i) => copy(`benefit${i}`)) : [];
+  const benefits = kind === "welcome"
+    ? STUDENT_PREMIUM_BENEFITS.map((benefit) => copy(`benefits.${benefit}`))
+    : [];
 
   const subject = copy("subject");
   const heading = copy("heading");
@@ -75,7 +78,8 @@ export function renderEmail({ template, vars, lang, appUrl, t }: RenderEmailInpu
   const logo = img(`${appUrl}/img/email/puhukoc-wordmark.png`, "PuhuKoç", 122, 30);
   if (kind === "welcome") {
     blocks.push(row(logo, "32px 44px 0"));
-    blocks.push(row(img(`${appUrl}/img/email/puhu-welcome.png`, "", 600, 260, "width:100%;height:auto;"), "16px 0 0"));
+    const hero = img(url("/mascot/puhu/puhu-premium-hero.png"), "", 280, 200, "max-width:100%;height:auto;margin:0 auto;");
+    blocks.push(row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background-color:#E4EEFE;padding:16px 0;">${hero}</td></tr></table>`, "16px 0 0"));
   } else if (kind === "reminder") {
     blocks.push(row(`${logo}${reminderBand(`${appUrl}/img/email/puhu-encouraging.png`, copy("bubble"))}`, "32px 44px 28px", "background:#EAF5FD;"));
   } else if (kind === "coach") {
