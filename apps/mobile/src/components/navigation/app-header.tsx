@@ -4,23 +4,21 @@ import { usePathname, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
-import { BellIcon } from "@solar-icons/react-native/linear/bell";
 import { UserIcon } from "@solar-icons/react-native/bold/user";
 import { greetingKeyForHour, isCoach } from "@mentor/core";
 import { fetchEconomyBalance } from "../../lib/coaching-api.js";
 import { shouldShowHeaderCoin } from "../../lib/celebration-policy.js";
 import { APP_HEADER_HEIGHT, mixHex } from "../../lib/layout.js";
-import { listNotifications } from "../../lib/notifications-api.js";
 import { PREMIUM_MASK_EYES, PREMIUM_MASK_OUTLINE, useIsPremium } from "../../lib/premium.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "../ui/text.js";
+import { BELL_SIZE, NotificationBell } from "./notification-bell.js";
 import { THEME_LAMP_SIZE, ThemeLamp } from "./theme-lamp.js";
 
 const AVATAR_SIZE = 44;
-const BELL_SIZE = 44;
 const ACTION_GAP = 4;
 const ROW_PADDING = 16;
 
@@ -49,12 +47,7 @@ export function AppHeader() {
     queryFn: fetchEconomyBalance,
     enabled: Boolean(user) && !coachRole && economyEnabled,
   });
-  const unreadQuery = useQuery({
-    queryKey: ["notifications", "unread"],
-    queryFn: async () => (await listNotifications()).unreadCount,
-  });
   const balance = balanceQuery.data ?? null;
-  const unread = unreadQuery.data ?? 0;
   const rowPadding = compact ? space.sm : ROW_PADDING;
 
   const header = (
@@ -136,23 +129,7 @@ export function AppHeader() {
             </View>
           ) : null}
           <View style={styles.lampSlot} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              unread > 0 ? t("notifications_unread_label", { count: unread }) : t("notifications_label")
-            }
-            onPress={() => router.push("/(app)/notifications" as never)}
-            style={styles.bell}
-          >
-            <BellIcon size={24} color={palette.main} strokeWidth={1.75} />
-            {unread > 0 ? (
-              <View style={[styles.badge, { backgroundColor: palette.ctaPlayBg, borderColor: palette.surface }]}>
-                <AppText variant="micro" tabularNums style={{ color: palette.ctaPlayInk, fontWeight: "800" }}>
-                  {unread > 9 ? "9+" : String(unread)}
-                </AppText>
-              </View>
-            ) : null}
-          </Pressable>
+          <NotificationBell ground={palette.surface} />
         </View>
       </View>
     </View>
@@ -282,23 +259,5 @@ const styles = StyleSheet.create({
   },
   lampSlot: {
     width: THEME_LAMP_SIZE,
-  },
-  bell: {
-    width: BELL_SIZE,
-    height: BELL_SIZE,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badge: {
-    position: "absolute",
-    top: 4,
-    right: 2,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 1.5,
-    paddingHorizontal: 3,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });

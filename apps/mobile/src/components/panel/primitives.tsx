@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -15,6 +16,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { haptics } from "../../lib/haptics.js";
 import { cardShadow } from "../../lib/layout.js";
+import { createDismissQueue } from "../../lib/plan-puhu.js";
 import { PRESS_DURATION_MS, PROGRESS_DURATION_MS } from "../../lib/sheet-motion.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { DraggableSheet } from "../ui/draggable-sheet.js";
@@ -233,7 +235,10 @@ export function BottomSheet({
   );
 }
 
-/** A small sheet of actions, used where the web opens a popover menu on a path node. */
+/**
+ * A small sheet of actions, used where the web opens a popover menu on a path node. Actions often
+ * open another sheet or dialog, so on iOS they run once this one has closed.
+ */
 export function ActionSheet({
   title,
   actions,
@@ -244,9 +249,11 @@ export function ActionSheet({
   onClose: () => void;
 }) {
   const { palette } = useThemeTokens();
+  const [dismiss] = useState(() => createDismissQueue(Platform.OS));
 
   return (
-    <BottomSheet visible={title !== null} onClose={onClose} closeLabel={title ?? ""}>
+    <BottomSheet visible={title !== null} onClose={onClose} closeLabel={title ?? ""}
+      onDismiss={dismiss.flush}>
       <AppText numberOfLines={2} style={styles.sheetTitle}>
         {title}
       </AppText>
@@ -257,7 +264,7 @@ export function ActionSheet({
           onPress={() => {
             haptics.selection();
             onClose();
-            action.onPress();
+            dismiss.queue(action.onPress);
           }}
           style={({ pressed }) => [
             styles.sheetAction,
@@ -400,7 +407,9 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderRadius: PLAY_RADIUS,
     paddingHorizontal: 16,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
   },
   formSheetHeader: {
     minHeight: 52,
@@ -426,6 +435,8 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   sheetActionLabel: {
+    // Fills the row: a label sized to its own text can come out a pixel short on Android and lose its last word.
+    flex: 1,
     fontSize: 15,
     lineHeight: 20,
     fontWeight: "700",

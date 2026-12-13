@@ -1,379 +1,287 @@
 import { useMemo, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { FlatList, Image, StyleSheet, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiClientError } from "@mentor/api-client";
-import type { CommunityBadgeId } from "@mentor/types";
-import { AltArrowLeftIcon } from "@solar-icons/react-native/linear/alt-arrow-left";
+import type { AchievementView, CommentView, PublicProfile } from "@mentor/types";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CommunityAvatar } from "../../components/community/community-avatar.js";
-import { FeedPostCard } from "../../components/community/feed-post-card.js";
-import { PanelCard } from "../../components/panel/primitives.js";
-import {
-  AppText,
-  Button,
-  Chip,
-  ScreenLoadingSkeleton,
-  Skeleton,
-  SlidingTabs,
-  StateView,
-} from "../../components/ui/index.js";
+import { CommunityEmpty } from "../../components/community/community-empty.js";
+import { DetailBar } from "../../components/community/detail-bar.js";
+import { PostRow, PostRowSkeleton } from "../../components/community/post-row.js";
+import { ReplyRow } from "../../components/community/reply-row.js";
+import { useCommunityNav } from "../../components/community/use-community-nav.js";
+import { AppText, Button, Skeleton, SlidingTabs, StateView } from "../../components/ui/index.js";
 import { achievementArt, levelArt } from "../../lib/art.js";
-import {
-  fetchProfileAchievements,
-  fetchPublicProfile,
-  followUser,
-  unfollowUser,
-} from "../../lib/community-api.js";
-import { threadViewToPostModel } from "../../lib/community-view.js";
-import { getUserForumActivity } from "../../lib/forum-api.js";
+import { fetchProfileAchievements, fetchPublicProfile, followUser, unfollowUser } from "../../lib/community-api.js";
+import { threadViewToPostModel, type CommunityPostModel } from "../../lib/community-view.js";
+import { getUserForumActivity, isForumDisabled } from "../../lib/forum-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
 
-function badgeLabelKey(id: CommunityBadgeId) {
-  if (id === "marathon") return "badge_marathon" as const;
-  if (id === "night_owl") return "badge_night_owl" as const;
-  if (id === "motivator") return "badge_motivator" as const;
-  return "badge_newcomer" as const;
-}
+type Row =
+  | { kind: "post"; id: string; post: CommunityPostModel }
+  | { kind: "reply"; id: string; comment: CommentView; place: string }
+  | { kind: "achievement"; id: string; item: AchievementView };
 
-function formatMemberSince(iso: string, locale: "tr" | "en"): string {
-  try {
-    return new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-US", {
-      timeZone: "Europe/Istanbul",
-      month: "long",
-      year: "numeric",
-    }).format(new Date(iso));
-  } catch {
-    return iso.slice(0, 10);
-  }
-}
-
+/** A member: who they are, then their posts and replies in the feed's own rows, or what they earned. */
 export default function CommunityMemberScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const queryClient = useQueryClient();
-  const { username } = useLocalSearchParams<{ username?: string }>();
-  const { user } = useAuth();
-  const { locale } = useLocale();
-  const { palette, radii, space } = useThemeTokens();
+  const params = useLocalSearchParams<{ username?: string }>();
+  const username = typeof params.username === "string" ? params.username.trim() : "";
+  const { palette, space } = useThemeTokens();
   const t = useTranslations("community");
-  const toast = useToast();
-
+  const common = useTranslations("common");
+  const nav = useCommunityNav();
   const [tab, setTab] = useState<"posts" | "achievements">("posts");
-  const [followBusy, setFollowBusy] = useState(false);
-
-  const cleanUsername = typeof username === "string" ? username.trim() : "";
+  const [refreshing, setRefreshing] = useState(false);
 
   const profileQuery = useQuery({
-    queryKey: ["community", "profile", cleanUsername],
-    queryFn: () => fetchPublicProfile(cleanUsername),
-    enabled: Boolean(cleanUsername),
+    queryKey: ["community", "profile", username],
+    queryFn: () => fetchPublicProfile(username),
+    enabled: username !== "",
+    retry: (count, error) => !isMissing(error) && count < 2,
   });
-
-  const achievementsQuery = useQuery({
-    queryKey: ["community", "profile-achievements", cleanUsername],
-    queryFn: () => fetchProfileAchievements(cleanUsername),
-    enabled: Boolean(cleanUsername) && Boolean(profileQuery.data?.achievementsEnabled),
+  const profile = profileQuery.data;
+  const achievements = useQuery({
+    queryKey: ["community", "profile-achievements", username],
+    queryFn: () => fetchProfileAchievements(username),
+    enabled: Boolean(profile?.achievementsEnabled),
   });
-
-  const activityQuery = useInfiniteQuery({
-    queryKey: ["forum", "member-activity", cleanUsername],
+  const activity = useInfiniteQuery({
+    queryKey: ["forum", "member-activity", username],
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => getUserForumActivity(cleanUsername, pageParam),
+    queryFn: ({ pageParam }) => getUserForumActivity(username, pageParam),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    enabled: Boolean(cleanUsername),
+    enabled: username !== "",
   });
 
-  const activityItems = useMemo(
-    () => activityQuery.data?.pages.flatMap((page) => page.items) ?? [],
-    [activityQuery.data],
-  );
+  const showAchievements = tab === "achievements" && Boolean(profile?.achievementsEnabled);
+  const list = showAchievements ? achievements : activity;
+  const rows = useMemo<Row[]>(() => (showAchievements
+    ? (achievements.data?.items ?? []).map((item) => ({ kind: "achievement", id: item.id, item }))
+    : (activity.data?.pages.flatMap((page) => page.items) ?? []).map((entry) => (entry.type === "thread"
+      ? {
+        kind: "post",
+        id: entry.thread.id,
+        // Only questions carry a title, and the activity list does not say the room's type.
+        post: threadViewToPostModel(entry.thread, { id: entry.thread.zoneId, ...entry.zone, type: entry.thread.title ? "QA" : "CHAT" }),
+      }
+      : { kind: "reply", id: entry.comment.id, comment: entry.comment, place: entry.zone.title }))),
+  [achievements.data, activity.data, showAchievements]);
 
-  async function handleFollowToggle() {
-    const profile = profileQuery.data;
-    if (!profile || followBusy) return;
-    setFollowBusy(true);
-    haptics.selection();
+  async function refresh() {
+    setRefreshing(true);
     try {
-      if (profile.isFollowing) await unfollowUser(profile.username);
-      else await followUser(profile.username);
-      await queryClient.invalidateQueries({ queryKey: ["community", "profile", cleanUsername] });
-      await queryClient.invalidateQueries({ queryKey: ["forum", "feed"] });
-    } catch (err) {
-      toast.show(err instanceof ApiClientError ? err.message : t("error_title"));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["community", "profile", username] }),
+        queryClient.invalidateQueries({ queryKey: ["community", "profile-achievements", username] }),
+        queryClient.invalidateQueries({ queryKey: ["forum", "member-activity", username] }),
+      ]);
     } finally {
-      setFollowBusy(false);
+      setRefreshing(false);
     }
   }
 
-  const profile = profileQuery.data;
-  const isSelf = Boolean(profile && user && profile.userId === user.id);
-
+  const missing = username === "" || isMissing(profileQuery.error);
   return (
     <View style={[styles.screen, { backgroundColor: palette.bg }]}>
-      <View
-        style={[
-          styles.topChrome,
-          {
-            paddingTop: insets.top,
-            backgroundColor: palette.surface,
-            borderBottomColor: palette.playLine,
-          },
-        ]}
-      >
-        <View style={styles.navBar}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("back_cta")}
-            onPress={() => router.back()}
-            style={styles.iconBtn}
-          >
-            <AltArrowLeftIcon size={22} color={palette.main} strokeWidth={1.75} />
-          </Pressable>
-          <AppText accessibilityRole="header" style={styles.navTitle} numberOfLines={1}>
-            {t("profile_title")}
-          </AppText>
-          <View style={styles.spacer} />
+      <DetailBar title={t("profile_title")} />
+      {missing ? <CommunityEmpty puhu={false} text={t("profile_not_found")} /> : profileQuery.isError && !profile ? (
+        <View style={{ padding: space.lg }}>
+          <StateView tone="error" title={t("error_title")}
+            body={profileQuery.error instanceof ApiClientError ? profileQuery.error.message : common("error_body")}
+            actionLabel={t("retry")} onAction={() => void profileQuery.refetch()} />
         </View>
-      </View>
-
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={{
-          padding: space.xl,
-          paddingBottom: insets.bottom + 24,
-          gap: 14,
-        }}
-      >
-        {!cleanUsername || profileQuery.isError ? (
-          <StateView
-            tone="error"
-            title={t("profile_title")}
-            body={t("profile_not_found")}
-            actionLabel={t("back_cta")}
-            onAction={() => router.back()}
-          />
-        ) : profileQuery.isLoading || !profile ? (
-          <View style={{ gap: space.lg }} accessibilityRole="progressbar">
-            <PanelCard style={{ gap: space.md, padding: space.xl }}>
-              <View style={[styles.identityRow, { gap: space.md }]}>
-                <Skeleton width={72} height={72} borderRadius={36} />
-                <View style={[styles.identityMeta, { gap: space.sm }]}>
-                  <Skeleton width="90%" height={24} />
-                  <Skeleton height={16} />
-                </View>
+      ) : !profile ? <ProfileSkeleton /> : (
+        <FlatList
+          style={styles.screen}
+          data={rows}
+          keyExtractor={(row) => row.id}
+          contentContainerStyle={{ paddingBottom: insets.bottom + space.lg }}
+          refreshing={refreshing}
+          onRefresh={() => void refresh()}
+          onEndReachedThreshold={0.6}
+          onEndReached={() => {
+            if (!showAchievements && activity.hasNextPage && !activity.isFetching && !activity.isError) void activity.fetchNextPage();
+          }}
+          ListHeaderComponent={(
+            <>
+              <ProfileHead profile={profile} />
+              {profile.achievementsEnabled ? (
+                <SlidingTabs fill variant="underline" accessibilityLabel={t("profile_title")} value={tab} onChange={setTab}
+                  items={[
+                    { id: "posts", label: t("profile_tab_posts") },
+                    { id: "achievements", label: t("profile_tab_achievements") },
+                  ]} />
+              ) : <View style={[styles.line, { backgroundColor: palette.border }]} />}
+            </>
+          )}
+          ListEmptyComponent={list.isPending ? <PostRowSkeleton /> : isForumDisabled(list.error) ? (
+            <CommunityEmpty puhu={false} text={t("soon_desc")} />
+          ) : list.isError ? (
+            <View style={{ padding: space.lg }}>
+              <StateView tone="error" title={t("error_title")}
+                body={list.error instanceof ApiClientError ? list.error.message : common("error_body")}
+                actionLabel={t("retry")} onAction={() => void list.refetch()} />
+            </View>
+          ) : <CommunityEmpty text={t(showAchievements ? "profile_achievements_empty" : "profile_activity_empty")} />}
+          renderItem={({ item: row }) => (row.kind === "post" ? <PostRow post={row.post} onOpenThread={nav.openThread} />
+            : row.kind === "reply" ? (
+              <ReplyRow reply={{ kind: "comment", item: row.comment }} threadId={row.comment.threadId} place={row.place}
+                onOpen={() => nav.openReply(row.comment)} />
+            ) : <AchievementRow item={row.item} />)}
+          ListFooterComponent={showAchievements ? undefined : activity.isFetchingNextPage ? <PostRowSkeleton rows={1} />
+            : activity.hasNextPage && activity.isError ? (
+              <View style={{ padding: space.lg }}>
+                <Button label={t("load_more")} variant="secondary" onPress={() => void activity.fetchNextPage()} />
               </View>
-              <Skeleton height={16} />
-              <Skeleton width={144} height={44} />
-            </PanelCard>
-            <ScreenLoadingSkeleton />
-          </View>
-        ) : (
-          <>
-            <PanelCard style={{ gap: space.md, padding: space.xl }}>
-              <View style={[styles.identityRow, { gap: space.md }]}>
-                <CommunityAvatar name={profile.displayName} avatarUrl={profile.avatarUrl} size={72} />
-                <View style={styles.identityMeta}>
-                  <AppText variant="sectionHeading" accessibilityRole="header">{profile.displayName}</AppText>
-                  <AppText variant="caption" tone="secondary">
-                    {[`@${profile.username}`, profile.examType,
-                      t("profile_member_since", { date: formatMemberSince(profile.createdAt, locale) })].filter(Boolean).join(" · ")}
-                  </AppText>
-                </View>
-              </View>
-
-              {profile.bio ? (
-                <AppText variant="body" tone="secondary">
-                  {profile.bio}
-                </AppText>
-              ) : null}
-
-              <View style={[styles.statsRow, { gap: space.md }]}>
-                <View style={styles.statBox}>
-                  <AppText variant="cardTitle" tabularNums>{profile.followerCount}</AppText>
-                  <AppText variant="caption" tone="muted">{t("followers_label")}</AppText>
-                </View>
-                <View style={styles.statBox}>
-                  <AppText variant="cardTitle" tabularNums>{profile.followingCount}</AppText>
-                  <AppText variant="caption" tone="muted">{t("following_label")}</AppText>
-                </View>
-                <View style={styles.statBox}>
-                  <AppText variant="cardTitle" tabularNums>{profile.activityCount}</AppText>
-                  <AppText variant="caption" tone="muted">{t("activity_label")}</AppText>
-                </View>
-              </View>
-
-              {!isSelf ? (
-                <Button style={{ alignSelf: "flex-start" }} label={profile.isFollowing ? t("following_state") : t("follow")}
-                  loading={followBusy} onPress={() => void handleFollowToggle()}
-                  variant={profile.isFollowing ? "secondary" : "primary"} />
-              ) : null}
-
-              <View style={styles.chipsWrap}>
-                {profile.streak > 0 ? (
-                  <Chip label={t("profile_streak", { count: profile.streak })} tone="success" />
-                ) : null}
-                {profile.level ? (
-                  <View
-                    style={[
-                      styles.levelPill,
-                      {
-                        backgroundColor: palette.playSelected,
-                        borderColor: palette.ctaPlayEdge,
-                        borderRadius: radii.pill,
-                      },
-                    ]}
-                  >
-                    <Image source={levelArt[profile.level.key]} style={styles.levelIcon} resizeMode="contain" />
-                    <AppText variant="caption" style={{ color: palette.playSelectedInk, fontWeight: "800" }}>
-                      {`${t("profile_level_label", { tier: profile.level.tier })}${profile.xp !== null ? ` · ${t("xp_label", { xp: profile.xp })}` : ""}`}
-                    </AppText>
-                  </View>
-                ) : null}
-                {profile.badges.map((badge) => (
-                  <Chip key={badge} label={t(badgeLabelKey(badge))} tone="coach" />
-                ))}
-              </View>
-            </PanelCard>
-
-            {profile.achievementsEnabled ? (
-              <SlidingTabs
-                variant="pill"
-                accessibilityLabel={t("profile_title")}
-                value={tab}
-                onChange={setTab}
-                items={[
-                  { id: "posts", label: t("profile_tab_posts") },
-                  { id: "achievements", label: t("profile_tab_achievements") },
-                ]}
-              />
-            ) : null}
-
-            {tab === "achievements" && profile.achievementsEnabled ? (
-              achievementsQuery.isLoading ? (
-                <ScreenLoadingSkeleton />
-              ) : !achievementsQuery.data || achievementsQuery.data.items.length === 0 ? (
-                <StateView title={t("profile_tab_achievements")} body={t("profile_achievements_empty")} />
-              ) : (
-                <View style={styles.list}>
-                  {achievementsQuery.data.items.map((item) => {
-                    const earned = item.status === "EARNED";
-                    return (
-                      <PanelCard key={item.id} style={[styles.achRow, !earned && { opacity: 0.6 }]}>
-                        <Image source={achievementArt[item.artKey]} style={styles.achArt} resizeMode="contain" />
-                        <View style={{ flex: 1, gap: 2 }}>
-                          <AppText variant="cardTitle">{item.title}</AppText>
-                          <AppText variant="caption" tone="secondary">
-                            {earned ? item.description : item.unlockHint}
-                          </AppText>
-                        </View>
-                      </PanelCard>
-                    );
-                  })}
-                </View>
-              )
-            ) : activityQuery.isLoading ? (
-              <ScreenLoadingSkeleton />
-            ) : activityItems.length === 0 ? (
-              <StateView title={t("profile_tab_posts")} body={t("profile_activity_empty")} />
-            ) : (
-              <View style={styles.list}>
-                {activityItems.map((entry) => {
-                  if (entry.type === "thread") {
-                    const zoneType = entry.thread.title ? "QA" : "CHAT";
-                    const post = threadViewToPostModel(entry.thread, {
-                      id: entry.thread.zoneId,
-                      title: entry.zone.title,
-                      slug: entry.zone.slug,
-                      type: zoneType,
-                    });
-                    return (
-                      <FeedPostCard
-                        key={entry.thread.id}
-                        post={post}
-                        excerptLines={4}
-                        onOpenThread={(p) =>
-                          router.push({
-                            pathname: "/(app)/community-thread",
-                            params: { id: p.id, kind: zoneType === "QA" ? "question" : "thread" },
-                          })
-                        }
-                        onOpenZone={(slug) =>
-                          router.replace({
-                            pathname: "/(app)/(tabs)/community",
-                            params: { tab: "forum", zoneSlug: slug },
-                          })
-                        }
-                      />
-                    );
-                  }
-                  return (
-                    <Pressable
-                      key={entry.comment.id}
-                      accessibilityRole="button"
-                      onPress={() =>
-                        router.push({
-                          pathname: "/(app)/community-thread",
-                          params: { id: entry.comment.threadId, kind: "thread" },
-                        })
-                      }
-                    >
-                      <PanelCard style={styles.commentCard}>
-                        <AppText variant="caption" tone="muted">{entry.zone.title}</AppText>
-                        <AppText numberOfLines={4} variant="body">{entry.comment.body}</AppText>
-                      </PanelCard>
-                    </Pressable>
-                  );
-                })}
-                {activityQuery.hasNextPage ? (
-                  <Button
-                    label={t("load_more")}
-                    loading={activityQuery.isFetchingNextPage}
-                    onPress={() => void activityQuery.fetchNextPage()}
-                    variant="secondary"
-                  />
-                ) : null}
-              </View>
-            )}
-          </>
-        )}
-      </ScrollView>
+            ) : undefined}
+        />
+      )}
     </View>
   );
 }
 
+/** Name, words, numbers and the follow button, all on the page itself: no card, no chips. */
+function ProfileHead({ profile }: { profile: PublicProfile }) {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { locale } = useLocale();
+  const t = useTranslations("community");
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+
+  async function toggleFollow() {
+    if (busy) return;
+    setBusy(true);
+    haptics.selection();
+    try {
+      await (profile.isFollowing ? unfollowUser : followUser)(profile.username);
+      await queryClient.invalidateQueries({ queryKey: ["community", "profile"] });
+      void queryClient.invalidateQueries({ queryKey: ["forum", "feed"] });
+    } catch (err) {
+      toast.show(err instanceof ApiClientError ? err.message : t("error_title"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const counts = [
+    [profile.followerCount, t("followers_label")],
+    [profile.followingCount, t("following_label")],
+    [profile.activityCount, t("activity_label")],
+  ] as const;
+  const facts = [
+    profile.level ? t("profile_level_label", { tier: profile.level.tier }) : null,
+    profile.xp !== null ? t("xp_label", { xp: profile.xp }) : null,
+    profile.streak > 0 ? t("profile_streak", { count: profile.streak }) : null,
+    ...profile.badges.map((badge) => t(`badge_${badge}`)),
+  ].filter(Boolean).join(" · ");
+
+  return (
+    <View style={styles.head}>
+      <View style={styles.identity}>
+        <CommunityAvatar name={profile.displayName} avatarUrl={profile.avatarUrl} size={72} />
+        <View style={styles.names}>
+          <AppText accessibilityRole="header" style={styles.name}>{profile.displayName}</AppText>
+          <AppText tone="secondary" style={styles.meta}>
+            {[`@${profile.username}`, profile.examType].filter(Boolean).join(" · ")}
+          </AppText>
+          <AppText tone="muted" style={styles.meta}>{t("profile_member_since", { date: formatMemberSince(profile.createdAt, locale) })}</AppText>
+        </View>
+      </View>
+
+      {profile.bio ? <AppText style={styles.bio}>{profile.bio}</AppText> : null}
+
+      <View style={styles.counts}>
+        {counts.map(([count, label]) => (
+          <AppText key={label} tabularNums tone="secondary" style={styles.count}>
+            <AppText tabularNums style={styles.number}>{String(count)}</AppText>{` ${label}`}
+          </AppText>
+        ))}
+      </View>
+
+      {facts ? (
+        <View style={styles.facts}>
+          {profile.level ? <Image source={levelArt[profile.level.key]} accessible={false} style={styles.levelArt} /> : null}
+          <AppText tabularNums style={styles.factText}>{facts}</AppText>
+        </View>
+      ) : null}
+
+      {user && profile.userId !== user.id ? (
+        <Button style={styles.follow} loading={busy} variant={profile.isFollowing ? "secondary" : "primary"}
+          label={profile.isFollowing ? t("following_state") : t("follow")} onPress={() => void toggleFollow()} />
+      ) : null}
+    </View>
+  );
+}
+
+function AchievementRow({ item }: { item: AchievementView }) {
+  const { palette } = useThemeTokens();
+  const earned = item.status === "EARNED";
+  return (
+    <View accessible style={[styles.achievement, { borderBottomColor: palette.border }]}>
+      <Image source={achievementArt[item.artKey]} accessible={false} resizeMode="contain" style={[styles.achievementArt, !earned && styles.locked]} />
+      <View style={styles.names}>
+        <AppText tone={earned ? undefined : "secondary"} style={styles.achievementTitle}>{item.title}</AppText>
+        <AppText tone={earned ? "secondary" : "muted"} style={styles.meta}>{earned ? item.description : item.unlockHint}</AppText>
+      </View>
+    </View>
+  );
+}
+
+function ProfileSkeleton() {
+  return (
+    <View accessibilityRole="progressbar">
+      <View style={styles.head}>
+        <View style={styles.identity}>
+          <Skeleton width={72} height={72} borderRadius={36} />
+          <View style={[styles.names, styles.skeleton]}>
+            <Skeleton width="62%" height={22} />
+            <Skeleton width="44%" height={14} />
+          </View>
+        </View>
+        <Skeleton width="72%" height={16} />
+      </View>
+      <PostRowSkeleton />
+    </View>
+  );
+}
+
+function isMissing(error: unknown): boolean {
+  return error instanceof ApiClientError && error.status === 404;
+}
+
+function formatMemberSince(iso: string, locale: "tr" | "en"): string {
+  return new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-US", {
+    timeZone: "Europe/Istanbul", month: "long", year: "numeric",
+  }).format(new Date(iso));
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topChrome: { borderBottomWidth: StyleSheet.hairlineWidth },
-  navBar: { height: 56, flexDirection: "row", alignItems: "center", paddingHorizontal: 8 },
-  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  navTitle: { flex: 1, fontSize: 17, fontWeight: "800", textAlign: "center" },
-  spacer: { width: 44 },
-  scroll: { flex: 1 },
-  cardGap: { gap: 12 },
-  identityRow: { flexDirection: "row", alignItems: "flex-start" },
-  identityMeta: { flex: 1, minWidth: 0, gap: 4 },
-  statsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  statBox: { flexDirection: "row", alignItems: "baseline", gap: 4 },
-  chipsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
-  levelPill: {
-    minHeight: 34,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  levelIcon: { width: 20, height: 20 },
-  list: { gap: 12 },
-  achRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  achArt: { width: 44, height: 44 },
-  commentCard: { gap: 4 },
+  head: { gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16 },
+  identity: { flexDirection: "row", alignItems: "center", gap: 14 },
+  names: { flex: 1, minWidth: 0, gap: 1 },
+  name: { fontSize: 21, lineHeight: 27, fontWeight: "800" },
+  meta: { fontSize: 13.5, lineHeight: 19, fontWeight: "600" },
+  bio: { fontSize: 15, lineHeight: 22, fontWeight: "500" },
+  counts: { flexDirection: "row", flexWrap: "wrap", columnGap: 18, rowGap: 2 },
+  count: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
+  number: { fontSize: 15, lineHeight: 20, fontWeight: "800" },
+  facts: { flexDirection: "row", alignItems: "center", gap: 8 },
+  levelArt: { width: 28, height: 28, borderRadius: 14 },
+  factText: { flex: 1, fontSize: 13.5, lineHeight: 19, fontWeight: "700" },
+  follow: { alignSelf: "flex-start", marginTop: 2 },
+  line: { height: StyleSheet.hairlineWidth },
+  achievement: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  achievementArt: { width: 44, height: 44 },
+  achievementTitle: { fontSize: 15, lineHeight: 20, fontWeight: "800" },
+  locked: { opacity: 0.4 },
+  skeleton: { gap: 8 },
 });

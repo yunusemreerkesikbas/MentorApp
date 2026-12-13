@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
-import { SectionList } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import { FlatList, StyleSheet, View } from "react-native";
 import { ApiClientError } from "@mentor/api-client";
-import type { ReportView, ZoneMemberView, ZoneView } from "@mentor/types";
+import type { ReportStatus, ReportView, ZoneMemberView, ZoneView } from "@mentor/types";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   listZoneMembers,
   listZoneReports,
@@ -14,44 +15,51 @@ import {
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
-import { PanelCard } from "../panel/primitives.js";
-import { AppText, Button, ConfirmDialog, Skeleton, SlidingTabs, StateView } from "../ui/index.js";
+import { AppText, Button, ConfirmDialog, SlidingTabs, StateView } from "../ui/index.js";
+import { CommunityEmpty } from "./community-empty.js";
 import { ForumMemberRow, ForumReportRow, type ModerationAction } from "./forum-moderation-rows.js";
+import { PostRowSkeleton } from "./post-row.js";
+import { useCommunityNav } from "./use-community-nav.js";
 
-type ModerationRow = ZoneMemberView | ReportView;
-type ModerationSection = { key: string; header: ReactNode; footer?: ReactNode };
+type Queue = "pending" | "reports" | "members" | "hidden";
+const EMPTY = { pending: "no_pending", reports: "no_reports", members: "no_active_members", hidden: "no_hidden_reports" } as const;
 
 function reportTarget(report: ReportView): string {
   return `${report.targetType}:${report.targetId}`;
 }
 
+/** One list at a time: what waits for an answer first (with how many), then the members and what was hidden. */
 export function ForumManagementView({ zone }: { zone: ZoneView }) {
   const t = useTranslations("community");
   const tCommon = useTranslations("common");
+  const insets = useSafeAreaInsets();
   const { space } = useThemeTokens();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [memberStatus, setMemberStatus] = useState<"PENDING" | "ACTIVE">("PENDING");
-  const [reportStatus, setReportStatus] = useState<"OPEN" | "RESOLVED">("OPEN");
-  const [busy, setBusy] = useState<ModerationAction | null>(null);
+  const { openMember } = useCommunityNav();
+  const [queue, setQueue] = useState<Queue>("pending");
+  const [refreshing, setRefreshing] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<ModerationAction | null>(null);
   const [restored, setRestored] = useState<ReadonlySet<string>>(() => new Set());
   const writeInFlight = useRef(false);
+  // The two waiting lists always load, so their tabs can say how much waits.
+  const pending = useQuery({
+    queryKey: ["forum", "moderation", zone.id, "members", "PENDING"],
+    queryFn: () => listZoneMembers(zone.id, "PENDING"),
+  });
   const members = useQuery({
-    queryKey: ["forum", "moderation", zone.id, "members", memberStatus],
-    queryFn: () => listZoneMembers(zone.id, memberStatus),
+    queryKey: ["forum", "moderation", zone.id, "members", "ACTIVE"],
+    queryFn: () => listZoneMembers(zone.id, "ACTIVE"),
+    enabled: queue === "members",
   });
-  const reports = useInfiniteQuery({
-    queryKey: ["forum", "moderation", zone.id, "reports", reportStatus],
-    queryFn: ({ pageParam }) => listZoneReports(zone.id, reportStatus, pageParam),
-    initialPageParam: 1,
-    getNextPageParam: ({ page, pageSize, total }) => page * pageSize < total ? page + 1 : undefined,
-  });
+  const reports = useZoneReports(zone.id, "OPEN", true);
+  const hidden = useZoneReports(zone.id, "RESOLVED", queue === "hidden");
 
   const runAction = useCallback(async (action: ModerationAction) => {
     if (writeInFlight.current) return;
     writeInFlight.current = true;
-    setBusy(action);
+    setBusy(true);
     try {
       if ("member" in action) {
         if (action.kind === "remove") await removeZoneMember(zone.id, action.member.userId);
@@ -75,7 +83,7 @@ export function ForumManagementView({ zone }: { zone: ZoneView }) {
       toast.show(error instanceof ApiClientError ? error.message : t("action_failed"));
     } finally {
       writeInFlight.current = false;
-      setBusy(null);
+      setBusy(false);
     }
   }, [queryClient, t, toast, zone.id]);
 
@@ -85,100 +93,61 @@ export function ForumManagementView({ zone }: { zone: ZoneView }) {
     else void runAction(action);
   }, [runAction]);
 
-  const renderRow = useCallback(({ item }: { item: ModerationRow }) =>
-    "userId" in item
-      ? <ForumMemberRow member={item} busy={busy} onAction={onAction} />
-      : <ForumReportRow report={item} busy={busy} onAction={onAction} />,
-  [busy, onAction]);
-
-  const memberRows = members.isError ? [] : members.data ?? [];
-  const reportsError = reports.isError && !reports.isFetchNextPageError;
-  const reportRows = reportsError ? [] : reports.data?.pages.flatMap(({ items }) =>
-    items.filter((report) => report.status !== "RESOLVED" || !restored.has(reportTarget(report))),
-  ) ?? [];
-  const confirmMember = confirm && "member" in confirm ? confirm.member : null;
-
-  function loadError(error: unknown, retry: () => void) {
-    return (
-      <StateView
-        tone="error"
-        title={t("error_title")}
-        body={error instanceof ApiClientError ? error.message : t("manage_load_error")}
-        actionLabel={t("retry")}
-        onAction={retry}
-      />
-    );
+  async function refresh() {
+    setRefreshing(true);
+    try {
+      await queryClient.invalidateQueries({ queryKey: ["forum", "moderation", zone.id] });
+    } finally {
+      setRefreshing(false);
+    }
   }
+
+  const reportList = queue === "reports" ? reports : queue === "hidden" ? hidden : null;
+  const list = reportList ?? (queue === "members" ? members : pending);
+  const rows: (ZoneMemberView | ReportView)[] = reportList
+    ? reportList.data?.pages.flatMap((page) => page.items).filter((report) => queue === "reports" || !restored.has(reportTarget(report))) ?? []
+    : (queue === "members" ? members.data : pending.data) ?? [];
+  const confirmMember = confirm && "member" in confirm ? confirm.member : null;
+  const withCount = (label: string, count = 0) => (count > 0 ? `${label} (${count})` : label);
 
   return (
     <>
-      <SectionList<ModerationRow, ModerationSection>
-        contentContainerStyle={{ padding: space.md, gap: space.sm }}
-        stickySectionHeadersEnabled={false}
-        ListHeaderComponent={<AppText variant="title" accessibilityRole="header">{zone.title}</AppText>}
-        sections={[
-          {
-            key: "members",
-            data: memberRows,
-            header: (
-              <PanelCard style={{ gap: space.sm }}>
-                <AppText variant="cardTitle" accessibilityRole="header">{t("active_tab")}</AppText>
-                <SlidingTabs
-                  variant="underline"
-                  accessibilityLabel={t("members_tab_label")}
-                  value={memberStatus}
-                  onChange={setMemberStatus}
-                  items={[
-                    { id: "PENDING", label: t("pending_tab") },
-                    { id: "ACTIVE", label: t("active_tab") },
-                  ]}
-                />
-                {members.isPending ? <Skeleton height={48} /> : members.isError
-                  ? loadError(members.error, () => void members.refetch())
-                  : memberRows.length === 0
-                    ? <AppText tone="secondary">{t(memberStatus === "PENDING" ? "no_pending" : "no_active_members")}</AppText>
-                    : null}
-              </PanelCard>
-            ),
-          },
-          {
-            key: "reports",
-            data: reportRows,
-            header: (
-              <PanelCard style={{ gap: space.sm }}>
-                <AppText variant="cardTitle" accessibilityRole="header">{t("queue_title")}</AppText>
-                <SlidingTabs
-                  variant="underline"
-                  accessibilityLabel={t("reports_tab_label")}
-                  value={reportStatus}
-                  onChange={setReportStatus}
-                  items={[
-                    { id: "OPEN", label: t("queue_open") },
-                    { id: "RESOLVED", label: t("queue_resolved") },
-                  ]}
-                />
-                {reports.isPending ? <Skeleton height={48} /> : reportsError
-                  ? loadError(reports.error, () => void reports.refetch())
-                  : reportRows.length === 0 && !reports.hasNextPage
-                    ? <AppText tone="secondary">{t(reportStatus === "OPEN" ? "no_reports" : "no_hidden_reports")}</AppText>
-                    : null}
-              </PanelCard>
-            ),
-            footer: !reportsError && reports.hasNextPage ? (
-              <Button
-                label={t(reports.isFetchNextPageError ? "retry" : "load_more")}
-                variant="secondary"
-                disabled={Boolean(busy)}
-                loading={reports.isFetchingNextPage}
-                onPress={() => void reports.fetchNextPage()}
-              />
-            ) : null,
-          },
-        ]}
-        keyExtractor={(item) => "userId" in item ? item.userId : item.id}
-        renderItem={renderRow}
-        renderSectionHeader={({ section }) => section.header}
-        renderSectionFooter={({ section }) => section.footer ?? null}
+      <AppText tone="secondary" numberOfLines={1} style={styles.room}>{zone.title}</AppText>
+      <SlidingTabs variant="underline" accessibilityLabel={t("manage_title")} value={queue} onChange={setQueue} inset={16}
+        items={[
+          { id: "pending", label: withCount(t("pending_tab"), pending.data?.length) },
+          { id: "reports", label: withCount(t("queue_title"), reports.data?.pages[0]?.total) },
+          { id: "members", label: t("active_tab") },
+          { id: "hidden", label: t("queue_resolved") },
+        ]} />
+      <FlatList
+        key={queue}
+        style={styles.list}
+        data={rows}
+        keyExtractor={(row) => ("userId" in row ? row.userId : row.id)}
+        contentContainerStyle={{ paddingBottom: insets.bottom + space.lg }}
+        refreshing={refreshing}
+        onRefresh={() => void refresh()}
+        onEndReachedThreshold={0.6}
+        onEndReached={() => {
+          if (reportList?.hasNextPage && !reportList.isFetching && !reportList.isError) void reportList.fetchNextPage();
+        }}
+        ListEmptyComponent={list.isPending || (reportList?.hasNextPage && !reportList.isError) ? <PostRowSkeleton /> : list.isError ? (
+          <View style={{ padding: space.lg }}>
+            <StateView tone="error" title={t("error_title")}
+              body={list.error instanceof ApiClientError ? list.error.message : t("manage_load_error")}
+              actionLabel={t("retry")} onAction={() => void list.refetch()} />
+          </View>
+        ) : <CommunityEmpty puhu={false} text={t(EMPTY[queue])} />}
+        renderItem={({ item }) => ("userId" in item
+          ? <ForumMemberRow member={item} busy={busy} onAction={onAction} onOpen={openMember} />
+          : <ForumReportRow report={item} busy={busy} onAction={onAction} />)}
+        ListFooterComponent={reportList?.isFetchingNextPage ? <PostRowSkeleton rows={1} />
+          : reportList?.hasNextPage && reportList.isError ? (
+            <View style={{ padding: space.lg }}>
+              <Button label={t("retry")} variant="secondary" onPress={() => void reportList.fetchNextPage()} />
+            </View>
+          ) : undefined}
       />
       <ConfirmDialog
         visible={confirm !== null}
@@ -198,3 +167,18 @@ export function ForumManagementView({ zone }: { zone: ZoneView }) {
     </>
   );
 }
+
+function useZoneReports(zoneId: string, status: ReportStatus, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: ["forum", "moderation", zoneId, "reports", status],
+    queryFn: ({ pageParam }) => listZoneReports(zoneId, status, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: ({ page, pageSize, total }) => (page * pageSize < total ? page + 1 : undefined),
+    enabled,
+  });
+}
+
+const styles = StyleSheet.create({
+  list: { flex: 1 },
+  room: { fontSize: 14.5, lineHeight: 20, fontWeight: "700", paddingHorizontal: 16, paddingTop: 12 },
+});

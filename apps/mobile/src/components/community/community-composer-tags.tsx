@@ -5,11 +5,11 @@ import { createForumTagSuggestionSchema } from "@mentor/validation";
 import { useQuery } from "@tanstack/react-query";
 import { communityTagChoices } from "../../lib/community-discovery.js";
 import { listForumTags, suggestForumTag } from "../../lib/forum-api.js";
-import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
-import { AppText, Button, Chip, Skeleton, TextField } from "../ui/index.js";
+import { AppText, Button, Skeleton, TextField } from "../ui/index.js";
 import { useCommunityCopy } from "./community-copy.js";
 import { useForumTrends } from "./community-trends.js";
+import { Pill } from "./pill.js";
 
 export function CommunityComposerTags({ selected, onToggle, allowSuggestion, disabled }: {
   selected: string[];
@@ -18,7 +18,6 @@ export function CommunityComposerTags({ selected, onToggle, allowSuggestion, dis
   disabled: boolean;
 }) {
   const t = useCommunityCopy();
-  const community = useTranslations("community");
   const { palette, radii, space, touchTargets } = useThemeTokens();
   const [query, setQuery] = useState("");
   const [sending, setSending] = useState(false);
@@ -50,7 +49,6 @@ export function CommunityComposerTags({ selected, onToggle, allowSuggestion, dis
 
   return (
     <View style={styles.section}>
-      <AppText variant="cardTitle">{allowSuggestion ? t("question_tags_label") : community("composer_tags_label")}</AppText>
       {allowSuggestion ? <AppText variant="caption" tone="secondary">{t("question_tags_hint")}</AppText> : null}
       <TextField label={t("question_tag_search")} value={query} onChangeText={(text) => {
         setQuery(text);
@@ -63,8 +61,7 @@ export function CommunityComposerTags({ selected, onToggle, allowSuggestion, dis
           {matches.map((tag) => {
             const active = selected.includes(tag.id);
             const canToggle = !disabled && (active || selected.length < 3);
-            return <Chip key={tag.id} label={`#${tag.slug}`} selected={active}
-              onPress={canToggle ? () => onToggle(tag.id) : undefined} style={!canToggle ? styles.disabled : undefined} />;
+            return <Pill key={tag.id} label={`#${tag.name}`} selected={active} disabled={!canToggle} onPress={() => onToggle(tag.id)} />;
           })}
         </View>
       ) : suggestionName ? (
@@ -91,8 +88,7 @@ export function CommunityComposerTags({ selected, onToggle, allowSuggestion, dis
 
 const styles = StyleSheet.create({
   section: { gap: 8 },
-  tags: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  disabled: { opacity: 0.5 },
+  tags: { flexDirection: "row", flexWrap: "wrap", columnGap: 8 },
   suggest: { justifyContent: "center", borderWidth: 1 },
   suggestLabel: { textAlign: "center" },
 });

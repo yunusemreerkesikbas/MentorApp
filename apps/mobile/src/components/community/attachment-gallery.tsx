@@ -13,7 +13,7 @@ import { openInApp } from "../settings/settings-cards.js";
 import { AppText, DraggableLightbox } from "../ui/index.js";
 
 /**
- * The web's `AttachmentGallery`: one image at its own ratio (4:3 crop in feed cards), several as a
+ * The web's `AttachmentGallery`: one image at its own ratio (a 150dp crop in list rows), several as a
  * swipe rail, files as chips that open in the in-app browser. A tap opens the uncropped viewer.
  */
 export function AttachmentGallery({ attachments, compactSingle = false }: { attachments: Attachment[]; compactSingle?: boolean }) {
@@ -24,7 +24,7 @@ export function AttachmentGallery({ attachments, compactSingle = false }: { atta
   const files = attachments.filter((a) => a.kind === "file");
   if (images.length === 0 && files.length === 0) return null;
 
-  const frame = { borderRadius: radii.card, borderColor: palette.border, backgroundColor: palette.surfaceAlt };
+  const frame = { borderColor: palette.border, backgroundColor: palette.surfaceAlt };
   const single = images[0] && images.length === 1 ? images[0] : null;
   // ponytail: a missing size falls back to 4:3, the server never measures images.
   const ratio = single?.width && single.height ? Math.max(0.6, single.width / single.height) : 4 / 3;
@@ -33,9 +33,9 @@ export function AttachmentGallery({ attachments, compactSingle = false }: { atta
     <View style={{ gap: 8 }}>
       {single ? (
         <Pressable accessibilityRole="imagebutton" accessibilityLabel={t("attach_view")} onPress={() => setActive(0)}
-          style={[styles.tile, frame, { aspectRatio: compactSingle ? 4 / 3 : ratio }]}>
+          style={[styles.tile, frame, compactSingle ? styles.compact : { aspectRatio: ratio }]}>
           <Image source={{ uri: attachmentUrl(single.url) }} style={StyleSheet.absoluteFill} accessible={false}
-            contentFit={compactSingle ? "cover" : "contain"} contentPosition="top" />
+            contentFit={compactSingle ? "cover" : "contain"} contentPosition={compactSingle ? "center" : "top"} />
         </Pressable>
       ) : images.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
@@ -92,7 +92,8 @@ function AttachmentViewer({ images, start, onClose }: { images: Attachment[]; st
 }
 
 const styles = StyleSheet.create({
-  tile: { width: "100%", overflow: "hidden", borderWidth: 1 },
+  tile: { width: "100%", overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderRadius: 14 },
+  compact: { height: 150 },
   railTile: { width: 260, aspectRatio: 16 / 9 },
   file: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1 },
   viewer: { flex: 1 },

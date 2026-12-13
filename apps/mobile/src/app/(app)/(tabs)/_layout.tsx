@@ -9,7 +9,7 @@ import { useThemeTokens } from "../../../providers/theme-provider.js";
 
 /**
  * The tab shell: the app's top bar, the screen, and the tab bar floating over the screen's bottom
- * edge. Tab screens pad their content with `tabBarClearance` so the last card clears the bar.
+ * edge. Topluluk brings its own single bar, so the app's bar steps aside there. Tab screens pad their content with `tabBarClearance` so the last card clears the bar.
  */
 export default function TabsShellLayout() {
   const { palette } = useThemeTokens();
@@ -29,7 +29,7 @@ export default function TabsShellLayout() {
 
   return (
     <View style={[styles.shell, { backgroundColor: palette.bg }]}>
-      <AppHeader />
+      {pathname === "/community" ? null : <AppHeader />}
       <View style={styles.viewport}>
         <Slot />
       </View>

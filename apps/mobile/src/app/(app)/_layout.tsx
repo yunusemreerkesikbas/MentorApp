@@ -75,6 +75,8 @@ export default function AuthenticatedAppLayout() {
           >
             {/* The paywall slides up over the screen that asked for it, like the web's sheet. */}
             <Stack.Screen name="premium" options={{ presentation: "modal" }} />
+            {/* The writing page closes by its own ✕, which asks before a draft is lost. */}
+            <Stack.Screen name="community-compose" options={{ animation: reduced ? "fade" : "slide_from_bottom", gestureEnabled: false }} />
           </Stack>
           <PremiumMomentsHost />
         </CelebrationProvider>

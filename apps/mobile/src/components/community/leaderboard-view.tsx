@@ -1,42 +1,30 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { ApiClientError } from "@mentor/api-client";
-import type { CommunityBadgeId, LeaderboardWindow } from "@mentor/types";
+import type { LeaderboardEntry, LeaderboardWindow } from "@mentor/types";
 import { useQuery } from "@tanstack/react-query";
-import {
-  fetchCommunityLeaderboard,
-  fetchCommunitySummary,
-} from "../../lib/community-api.js";
+import { fetchCommunityLeaderboard, fetchCommunitySummary } from "../../lib/community-api.js";
 import { formatLeagueResetParts } from "../../lib/community-view.js";
+import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
-import { PanelCard } from "../panel/primitives.js";
-import {
-  AppText,
-  Chip,
-  ScreenLoadingSkeleton,
-  SlidingTabs,
-  StateView,
-} from "../ui/index.js";
+import { AppText, Skeleton, SlidingTabs, StateView } from "../ui/index.js";
 import { CommunityAvatar } from "./community-avatar.js";
 import { useCommunityCopy } from "./community-copy.js";
-import { CommunityPuhuNote } from "./community-surface.js";
+import { CommunityEmpty } from "./community-empty.js";
 
-const titles = { today: "rank_title_today", weekly: "rank_page_title", all_time: "rank_title_alltime" } as const;
-const subtitles = { today: "rank_subtitle_today", weekly: "rank_subtitle_weekly", all_time: "rank_subtitle_alltime" } as const;
+const TITLES = { today: "rank_title_today", weekly: "rank_page_title", all_time: "rank_title_alltime" } as const;
+/** Gold, silver, bronze: medals look the same in both themes, with one dark ink on them. */
+const MEDALS: Record<number, string> = { 1: "#FFD15C", 2: "#D3DAE6", 3: "#EBB98F" };
+const MEDAL_INK = "#2A1F10";
 
-function badgeLabelKey(id: CommunityBadgeId) {
-  if (id === "marathon") return "badge_marathon" as const;
-  if (id === "night_owl") return "badge_night_owl" as const;
-  if (id === "motivator") return "badge_motivator" as const;
-  return "badge_newcomer" as const;
-}
-
+/** Topluluk → Lig: effort only, and only good news about a place (DESIGN.md §11, no shaming). */
 export function LeaderboardView() {
-  const { palette, radii, space } = useThemeTokens();
+  const { palette, space } = useThemeTokens();
+  const { user } = useAuth();
   const t = useTranslations("community");
   const copy = useCommunityCopy();
-  const tCommon = useTranslations("common");
+  const common = useTranslations("common");
   const [windowKey, setWindowKey] = useState<LeaderboardWindow>("weekly");
   const [now, setNow] = useState(() => new Date());
 
@@ -45,191 +33,118 @@ export function LeaderboardView() {
     return () => clearInterval(id);
   }, []);
 
-  const summaryQuery = useQuery({
-    queryKey: ["community", "summary"],
-    queryFn: fetchCommunitySummary,
-    staleTime: 60_000,
-  });
-  const summary = summaryQuery.data;
-  const weeklyBoard = summary?.economyEnabled ? summary.leaderboard : null;
-
-  const leaderboardQuery = useQuery({
+  const summary = useQuery({ queryKey: ["community", "summary"], queryFn: fetchCommunitySummary, staleTime: 60_000 });
+  const weekly = summary.data?.economyEnabled ? summary.data.leaderboard : null;
+  const board = useQuery({
     queryKey: ["community", "leaderboard", windowKey],
     queryFn: () => fetchCommunityLeaderboard(windowKey),
-    enabled: Boolean(weeklyBoard) && windowKey !== "weekly",
+    enabled: Boolean(weekly) && windowKey !== "weekly",
     retry: (count, error) => !(error instanceof ApiClientError && error.status === 404) && count < 2,
   });
+  const data = windowKey === "weekly" ? weekly : board.data;
+  const off = Boolean(summary.data && !weekly) || (board.error instanceof ApiClientError && board.error.status === 404);
+  const left = formatLeagueResetParts(windowKey, now);
+  const failed = windowKey === "weekly" ? summary : board;
 
-  const resetLabel = useMemo(() => {
-    const parts = formatLeagueResetParts(windowKey, now);
-    if (!parts) return null;
-    if (parts.days === 0 && parts.hours === 0 && parts.minutes === 0) {
-      return t("rank_reset_soon");
-    }
-    const time =
-      parts.days > 0
-        ? t("rank_reset_dh", { days: parts.days, hours: parts.hours })
-        : t("rank_reset_hm", { hours: parts.hours, minutes: parts.minutes });
-    return t("rank_reset", { time });
-  }, [now, t, windowKey]);
-
-  const data = windowKey === "weekly" ? weeklyBoard : leaderboardQuery.data;
-  const disabled = Boolean(summary && !weeklyBoard) ||
-    (windowKey !== "weekly" && leaderboardQuery.error instanceof ApiClientError && leaderboardQuery.error.status === 404);
-
-  if (!summary) {
-    return summaryQuery.isError ? (
-      <StateView tone="error" title={t("error_title")} body={tCommon("error_body")} actionLabel={t("retry")}
-        onAction={() => void summaryQuery.refetch()} />
-    ) : <ScreenLoadingSkeleton />;
-  }
-
-  if (disabled) {
-    return (
-      <View style={{ gap: space.md }}>
-        <AppText variant="title" accessibilityRole="header">{t("league_title")}</AppText>
-        <PanelCard><CommunityPuhuNote text={t("league_unavailable")} /></PanelCard>
-      </View>
-    );
-  }
+  if (off) return <CommunityEmpty puhu={false} text={t("league_unavailable")} />;
 
   return (
-    <View style={{ gap: space.lg }}>
-      <View style={{ gap: space.xs }}>
-        <View style={styles.heroHeader}>
-          <AppText variant="title" accessibilityRole="header" style={{ flexShrink: 1 }}>
-            {copy(titles[windowKey])}
-          </AppText>
-          {resetLabel ? <AppText variant="caption" tone="secondary">{resetLabel}</AppText> : null}
+    <>
+      <View style={styles.head}>
+        <View style={styles.titleRow}>
+          <AppText accessibilityRole="header" style={styles.title}>{copy(TITLES[windowKey])}</AppText>
+          {left ? (
+            <AppText tone="muted" tabularNums style={styles.left}>
+              {left.days > 0 ? copy("league_left_dh", { days: left.days, hours: left.hours })
+                : copy("league_left_hm", { hours: left.hours, minutes: left.minutes })}
+            </AppText>
+          ) : null}
         </View>
-        <AppText tone="secondary">{copy(subtitles[windowKey])}</AppText>
+        <SlidingTabs size="small" accessibilityLabel={t("league_title")} value={windowKey} onChange={setWindowKey}
+          items={[{ id: "today", label: t("window_today") }, { id: "weekly", label: t("window_weekly") }, { id: "all_time", label: t("window_all_time") }]} />
       </View>
 
-      <SlidingTabs
-        variant="pill"
-        compact
-        accessibilityLabel={t("league_title")}
-        value={windowKey}
-        onChange={setWindowKey}
-        items={[
-          { id: "today", label: t("window_today") },
-          { id: "weekly", label: t("window_weekly") },
-          { id: "all_time", label: t("window_all_time") },
-        ]}
-      />
-
-      {leaderboardQuery.isLoading ? (
-        <ScreenLoadingSkeleton />
-      ) : leaderboardQuery.isError ? (
-        <StateView
-          tone="error"
-          title={t("error_title")}
-          body={
-            leaderboardQuery.error instanceof ApiClientError
-              ? leaderboardQuery.error.message
-              : t("league_empty")
-          }
-          actionLabel={t("retry")}
-          onAction={() => void leaderboardQuery.refetch()}
-        />
-      ) : !data || data.items.length === 0 ? (
-        <PanelCard><CommunityPuhuNote text={t("league_empty")} /></PanelCard>
-      ) : (
-        <View style={styles.list}>
+      {data ? (
+        <>
           {data.me ? (
-            <PanelCard
-              style={[
-                styles.meCard,
-                { borderColor: palette.ctaPlayEdge, backgroundColor: palette.playSelected },
-              ]}
-            >
-              <View style={styles.meTop}>
-                <AppText style={{ color: palette.playSelectedInk, fontWeight: "800" }}>
-                  {t("rank_you_standing", { rank: data.me.rank })}
-                </AppText>
-                <AppText tabularNums style={{ color: palette.playSelectedInk, fontWeight: "800" }}>
-                  {t("xp_label", { xp: data.me.xp })}
-                </AppText>
+            <View accessible style={[styles.me, { backgroundColor: palette.playSelected }]}>
+              <AppText tabularNums style={[styles.rank, styles.meRank, { color: palette.playSelectedInk }]}>{String(data.me.rank)}</AppText>
+              <CommunityAvatar name={user?.displayName ?? t("unknown_author")} avatarUrl={user?.avatarUrl ?? null} size={36} />
+              <View style={styles.text}>
+                <AppText style={styles.name}>{copy("league_me")}</AppText>
+                <AppText style={[styles.note, { color: palette.playSelectedInk }]}>{t("rank_percentile")}</AppText>
               </View>
-              <AppText variant="caption" style={{ color: palette.playSelectedInk }}>
-                {t("rank_percentile")}
-              </AppText>
-            </PanelCard>
+              <AppText tabularNums style={styles.xp}>{t("xp_label", { xp: data.me.xp })}</AppText>
+            </View>
           ) : null}
-
-          <AppText variant="caption" tone="secondary" tabularNums>
-            {t("participants_count", { count: data.totalParticipants })}
-          </AppText>
-
-          {data.items.map((entry) => {
-            const movementChip =
-              entry.movement === "up"
-                ? { label: t("movement_up"), tone: "success" as const }
-                : entry.movement === "new"
-                  ? { label: t("movement_new"), tone: "coach" as const }
-                  : entry.movement === "down"
-                    ? { label: t("movement_down"), tone: "default" as const }
-                    : entry.movement === "same"
-                      ? { label: t("movement_same"), tone: "default" as const }
-                      : null;
-
-            return (
-              <View
-                key={entry.userId}
-                style={[
-                  styles.row,
-                  {
-                    backgroundColor: entry.isMe ? palette.playSelected : palette.surface,
-                    borderColor: entry.isMe ? palette.ctaPlayEdge : palette.border,
-                    borderRadius: radii.inner,
-                  },
-                ]}
-              >
-                <AppText tabularNums style={[styles.rankNum, entry.isMe && { color: palette.playSelectedInk }]}>
-                  {`#${entry.rank}`}
-                </AppText>
-                <CommunityAvatar name={entry.displayName} avatarUrl={entry.avatarUrl} size={34} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <AppText numberOfLines={1} style={{ fontWeight: entry.isMe ? "800" : "700" }}>
-                    {entry.displayName}
-                  </AppText>
-                </View>
-                {movementChip ? <Chip label={movementChip.label} tone={movementChip.tone} /> : null}
-                <AppText tabularNums style={{ fontWeight: "800" }}>
-                  {t("xp_label", { xp: entry.xp })}
-                </AppText>
-              </View>
-            );
-          })}
+          {data.items.length === 0 ? <CommunityEmpty text={t("league_empty")} /> : data.items.map((entry) => <LeagueRow key={entry.userId} entry={entry} />)}
+          <View style={styles.foot}>
+            {data.items.length > 0 ? (
+              <AppText tone="muted" tabularNums style={styles.footText}>{t("participants_count", { count: data.totalParticipants })}</AppText>
+            ) : null}
+            {summary.data && summary.data.badges.length > 0 ? (
+              <AppText tone="muted" style={styles.footText}>
+                {`${t("badges_title")}: ${summary.data.badges.map((badge) => t(`badge_${badge}`)).join(" · ")}`}
+              </AppText>
+            ) : null}
+          </View>
+        </>
+      ) : failed.isError ? (
+        <View style={{ padding: space.lg }}>
+          <StateView tone="error" title={t("error_title")}
+            body={failed.error instanceof ApiClientError ? failed.error.message : common("error_body")}
+            actionLabel={t("retry")} onAction={() => void failed.refetch()} />
+        </View>
+      ) : (
+        <View accessibilityRole="progressbar">
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <View key={row} style={[styles.row, { borderBottomColor: palette.border }]}>
+              <Skeleton width={28} height={28} borderRadius={14} />
+              <Skeleton width={36} height={36} borderRadius={18} />
+              <View style={styles.text}><Skeleton width="56%" height={15} /></View>
+            </View>
+          ))}
         </View>
       )}
-      {summary && summary.badges.length > 0 ? (
-        <PanelCard style={styles.badgesCard}>
-          <AppText variant="cardTitle" accessibilityRole="header">{t("badges_title")}</AppText>
-          <View style={styles.chipsWrap}>
-            {summary.badges.map((badge) => <Chip key={badge} label={t(badgeLabelKey(badge))} tone="coach" />)}
-          </View>
-        </PanelCard>
-      ) : null}
+    </>
+  );
+}
+
+function LeagueRow({ entry }: { entry: LeaderboardEntry }) {
+  const { palette } = useThemeTokens();
+  const t = useTranslations("community");
+  const medal = MEDALS[entry.rank];
+  const news = entry.movement === "up" ? t("movement_up") : entry.movement === "new" ? t("movement_new") : null;
+  return (
+    <View accessible style={[styles.row, { borderBottomColor: palette.border, backgroundColor: entry.isMe ? palette.playSelected : undefined }]}>
+      <View style={[styles.medal, medal ? { backgroundColor: medal } : null]}>
+        <AppText tabularNums style={[styles.rank, { color: medal ? MEDAL_INK : palette.secondary }]}>{String(entry.rank)}</AppText>
+      </View>
+      <CommunityAvatar name={entry.displayName} avatarUrl={entry.avatarUrl} size={36} />
+      <View style={styles.text}>
+        <AppText numberOfLines={1} style={styles.name}>{entry.displayName}</AppText>
+        {news ? <AppText style={[styles.news, { color: palette.success }]}>{news}</AppText> : null}
+      </View>
+      <AppText tabularNums style={styles.xp}>{t("xp_label", { xp: entry.xp })}</AppText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  heroHeader: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", justifyContent: "space-between", gap: 8 },
-  badgesCard: { gap: 8 },
-  chipsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  list: { gap: 8 },
-  meCard: { gap: 4 },
-  meTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  row: {
-    minHeight: 54,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  rankNum: { width: 32, fontWeight: "800", fontSize: 14 },
+  head: { gap: 12, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 14 },
+  titleRow: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", justifyContent: "space-between", columnGap: 8 },
+  title: { fontSize: 20, lineHeight: 27, fontWeight: "800" },
+  left: { fontSize: 13, lineHeight: 18, fontWeight: "700" },
+  me: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
+  meRank: { minWidth: 28, fontSize: 16, lineHeight: 22 },
+  row: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  medal: { minWidth: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  rank: { fontSize: 14.5, lineHeight: 20, fontWeight: "800", textAlign: "center" },
+  text: { flex: 1, minWidth: 0 },
+  name: { fontSize: 15, lineHeight: 20, fontWeight: "800" },
+  note: { fontSize: 13, lineHeight: 18, fontWeight: "700" },
+  news: { fontSize: 12.5, lineHeight: 17, fontWeight: "800" },
+  xp: { fontSize: 14.5, lineHeight: 20, fontWeight: "800" },
+  foot: { gap: 6, paddingHorizontal: 16, paddingVertical: 18 },
+  footText: { fontSize: 13, lineHeight: 18, fontWeight: "600" },
 });

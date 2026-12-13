@@ -55,10 +55,21 @@ export function useForumAttachments() {
 
 export type ForumAttachments = ReturnType<typeof useForumAttachments>;
 
+/** Galeri / Kamera. */
+export function AttachSheet({ picker, open, onClose }: { picker: ForumAttachments; open: boolean; onClose: () => void }) {
+  const t = useTranslations("community");
+  const tAnalysis = useTranslations("analysis");
+  return (
+    <ActionSheet title={open ? t("attach") : null} onClose={onClose} actions={[
+      { label: tAnalysis("entry_photo_gallery"), onPress: () => void picker.pick("gallery") },
+      { label: tAnalysis("entry_photo_camera"), onPress: () => void picker.pick("camera") },
+    ]} />
+  );
+}
+
 /** Paperclip → Galeri / Kamera. */
 export function AttachButton({ picker, disabled }: { picker: ForumAttachments; disabled?: boolean }) {
   const t = useTranslations("community");
-  const tAnalysis = useTranslations("analysis");
   const { palette } = useThemeTokens();
   const [open, setOpen] = useState(false);
   const full = picker.items.length >= FORUM_MAX_ATTACHMENTS;
@@ -74,16 +85,13 @@ export function AttachButton({ picker, disabled }: { picker: ForumAttachments; d
         style={[styles.attachBtn, { opacity: disabled ? 0.4 : 1 }]}>
         <PaperclipIcon size={22} color={palette.secondary} strokeWidth={1.75} />
       </Pressable>
-      <ActionSheet title={open ? t("attach") : null} onClose={() => setOpen(false)} actions={[
-        { label: tAnalysis("entry_photo_gallery"), onPress: () => void picker.pick("gallery") },
-        { label: tAnalysis("entry_photo_camera"), onPress: () => void picker.pick("camera") },
-      ]} />
+      <AttachSheet picker={picker} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
 
-/** Picked photos as small thumbnails with a remove ✕, plus the picker's error line. */
-export function AttachmentStrip({ picker, disabled }: { picker: ForumAttachments; disabled?: boolean }) {
+/** Picked photos as thumbnails with a remove ✕, plus the picker's error line. */
+export function AttachmentStrip({ picker, disabled, size = 64 }: { picker: ForumAttachments; disabled?: boolean; size?: number }) {
   const t = useTranslations("community");
   const { palette, radii } = useThemeTokens();
   if (picker.items.length === 0 && !picker.error) return null;
@@ -94,9 +102,9 @@ export function AttachmentStrip({ picker, disabled }: { picker: ForumAttachments
           {picker.items.map((photo, i) => (
             <View key={photo.uri + i}>
               <Image source={{ uri: photo.uri }} contentFit="cover" accessible={false}
-                style={[styles.thumb, { borderRadius: radii.inner, borderColor: palette.border }]} />
+                style={[styles.thumb, { width: size, height: size, borderRadius: radii.inner, borderColor: palette.border }]} />
               <Pressable accessibilityRole="button" accessibilityLabel={t("attach_remove")} disabled={disabled}
-                onPress={() => picker.remove(i)} hitSlop={8} style={styles.remove}>
+                onPress={() => picker.remove(i)} hitSlop={11} style={styles.remove}>
                 <CloseCircleIcon size={22} color={palette.main} />
               </Pressable>
             </View>
@@ -111,6 +119,6 @@ export function AttachmentStrip({ picker, disabled }: { picker: ForumAttachments
 const styles = StyleSheet.create({
   attachBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   strip: { gap: 10, paddingTop: 10, paddingRight: 10 },
-  thumb: { width: 64, height: 64, borderWidth: 1 },
+  thumb: { borderWidth: 1 },
   remove: { position: "absolute", top: -6, right: -6, backgroundColor: "transparent" },
 });

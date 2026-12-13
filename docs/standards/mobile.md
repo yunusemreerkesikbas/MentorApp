@@ -127,6 +127,32 @@
 
 ## Geliştirmeler (timeline)
 
+- **2026-12-12 — Topluluk redesign (`apps/mobile`).** Akış first, three tabs, one bar, flat rows. Spec and plan:
+  `docs/superpowers/{specs,plans}/2026-12-12-mobile-community-redesign*.md`; the visual rules are in `DESIGN.md` §11.
+  - **Screens:** `(tabs)/community.tsx` (Akış · Masalar · Lig), `community-rooms`, `community-room`, `community-compose`
+    (full screen, replaces the composer sheet), and the rebuilt `community-thread` and `community-comment`. Keşfet and the
+    Odalar tab are gone: rooms open from the feed's strip. A link can carry `tab` (`feed|tables|league`) or `tag`; both are
+    used once and then cleared.
+  - **Shared parts:** `PostRow`, `ReplyRow`, `ReplyBar`, `DetailBar`, `PuhuBand`, `Pill`, `useCommunityNav`,
+    `usePostActions`; `SlidingTabs variant="underline" fill` for equal columns; `NotificationBell` for bars other than
+    the app header.
+  - **Gotchas:** a list row must not paint `palette.bg` behind itself, or it covers the hairline of the row above at
+    fractional heights (Android). A label sized to its own text inside a row can come out a pixel short on Android and lose
+    its last word: give it `flex: 1`. A percent width on an absolute child ignores the parent's padding. `ActionSheet` runs
+    its action after it has closed on iOS, because iOS drops a modal opened while another one is closing.
+  - **Saved and search (same day):** `community-saved` lists posts with `PostRow` and replies with `ReplyRow onOpen`
+    (two lines, the whole row opens its page). The saved feed sends only a `zoneId`, so `zoneOfThread` finds the room in
+    the cached list. Only questions have a title: `community-thread` uses that to show a question as a question even when
+    the link did not say so (a saved answer, "Gönderiye git"). `community-search` remembers a search once a result is
+    opened or the keyboard's search key is pressed, and a popular tag opens the filtered feed.
+  - **Member page and room management (same day):** `community-member` uses `PostRow` and `ReplyRow onOpen place` (the
+    room beside "Yanıt"). Both rows take `onOpenMember` as optional: without it the avatar belongs to the row and
+    screen readers skip it. `useCommunityNav().openReply` is the one place that decides where a reply opens. Level art
+    has no transparent background, so it is always shown as a circle. In management the PENDING and OPEN lists always
+    load, because their tabs show the counts; `Pill strong` marks the main action of a row.
+  - **`SlidingTabs variant="underline"`:** the chosen tab scrolls into view; `inset` pads a strip that runs to the
+    screen's edges. The bar is scaled from 100dp, not 1dp: 1dp rounds to whole pixels and came out 14% too long.
+
 - **2026-12-06 — OTA updates and crash reporting in the first store binary.** `expo-updates` with the
   fingerprint runtime policy and `@sentry/react-native` (errors only, account id only), per the owner's launch
   decisions. Updates publish through `scripts/eas-update.mjs`; details under Store release.

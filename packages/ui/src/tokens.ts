@@ -145,6 +145,8 @@ export interface ThemePalette {
   readonly streakCore: string;
   readonly accent: string;
   readonly star: string;
+  /** A given heart in the community. Darker than `streak` so it passes 4.5:1 on white. */
+  readonly like: string;
   readonly streak: string;
   readonly streakSoft: string;
   readonly success: string;
@@ -181,6 +183,7 @@ export const lightThemeTokens: ThemePalette = {
   ctaPlayInk: "#0F2233",
   accent: "#F59E0B",
   star: "#FBBF24",
+  like: "#D6412B",
   streak: "#F3705A",
   streakSoft: "#FFE8E2",
   success: "#15803D",
@@ -232,6 +235,7 @@ export const darkThemeTokens: ThemePalette = {
   ctaPlayInk: "#0F2233",
   accent: "#F59E0B",
   star: "#FBBF24",
+  like: "#F3705A",
   streak: "#F3705A",
   streakSoft: "#3A2A28",
   success: "#4ADE80",

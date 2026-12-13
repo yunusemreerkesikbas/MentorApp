@@ -1,27 +1,21 @@
 import { useMemo, useState } from "react";
-import {
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiClientError } from "@mentor/api-client";
-import type { ForumCoachIntent, ZoneView } from "@mentor/types";
+import type { ZoneView } from "@mentor/types";
 import type { AttachmentInput } from "@mentor/validation";
-import { AltArrowLeftIcon } from "@solar-icons/react-native/linear/alt-arrow-left";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdBanner } from "../../components/ads/ad-banner.js";
-import { CommunityReplyCard } from "../../components/community/community-reply-card.js";
-import { CommunityTextLink } from "../../components/community/community-surface.js";
+import { useCommunityCopy } from "../../components/community/community-copy.js";
+import { DetailBar } from "../../components/community/detail-bar.js";
+import { PostDetail } from "../../components/community/post-detail.js";
+import { PostRowSkeleton } from "../../components/community/post-row.js";
+import { PuhuBand } from "../../components/community/puhu-band.js";
 import { ReplyBar } from "../../components/community/reply-bar.js";
-import { FeedPostCard } from "../../components/community/feed-post-card.js";
-import { PanelCard } from "../../components/panel/primitives.js";
-import { AppText, Button, ScreenLoadingSkeleton, StateView } from "../../components/ui/index.js";
+import { ReplyRow } from "../../components/community/reply-row.js";
+import { useCommunityNav } from "../../components/community/use-community-nav.js";
+import { useShowNewest } from "../../components/community/use-show-newest.js";
+import { AppText, StateView } from "../../components/ui/index.js";
 import { art } from "../../lib/art.js";
 import { threadViewToPostModel } from "../../lib/community-view.js";
 import {
@@ -35,43 +29,40 @@ import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 
-function bridgeLabelKey(intent: ForumCoachIntent) {
-  if (intent === "PLAN") return "coach_bridge_PLAN" as const;
-  if (intent === "NEXT_STEP") return "coach_bridge_NEXT_STEP" as const;
-  if (intent === "STUDY_METHOD") return "coach_bridge_STUDY_METHOD" as const;
-  return "coach_bridge_STRATEGY" as const;
-}
-
+/** A post or a question: the text at reading size, its replies below, the reply bar at the bottom. */
 export default function CommunityThreadScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { id, kind } = useLocalSearchParams<{ id?: string; kind?: string }>();
   const { user } = useAuth();
   const { palette, space } = useThemeTokens();
   const t = useTranslations("community");
+  const copy = useCommunityCopy();
+  const nav = useCommunityNav();
+  const newest = useShowNewest();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const threadId = typeof id === "string" ? id.trim() : "";
   // The thread the student started writing on; another thread (same screen, new params) advertises again.
   const [composingId, setComposingId] = useState<string | null>(null);
   const composing = composingId === threadId;
-  const isQuestion = kind === "question";
-
   const zonesQuery = useQuery({
     queryKey: ["forum", "zones"],
     queryFn: listForumZones,
   });
 
+  const threadQuery = useQuery({
+    queryKey: ["forum", "detail", threadId, "thread"],
+    queryFn: () => getThreadDetail(threadId),
+    enabled: Boolean(threadId) && kind !== "question",
+  });
+  // A saved or profile reply doesn't say what it answers. Only questions have a title.
+  const isQuestion = kind === "question" || Boolean(threadQuery.data?.thread.title);
+
   const questionQuery = useQuery({
     queryKey: ["forum", "detail", threadId, "question"],
     queryFn: () => getQuestion(threadId),
     enabled: Boolean(threadId) && isQuestion,
-  });
-
-  const threadQuery = useQuery({
-    queryKey: ["forum", "detail", threadId, "thread"],
-    queryFn: () => getThreadDetail(threadId),
-    enabled: Boolean(threadId) && !isQuestion,
   });
 
   const activeQuery = isQuestion ? questionQuery : threadQuery;
@@ -100,6 +91,7 @@ export default function CommunityThreadScreen() {
   async function handleReply(body: string, attachments: AttachmentInput[]) {
     if (isQuestion) await postQuestionAnswer({ threadId, body, attachments });
     else await postThreadComment({ threadId, body, attachments });
+    newest.sent();
     await queryClient.invalidateQueries({ queryKey: ["forum"] });
   }
 
@@ -110,188 +102,97 @@ export default function CommunityThreadScreen() {
   const answers = questionQuery.data?.answers ?? [];
   const comments = threadQuery.data?.comments ?? [];
 
-  return (
-    <KeyboardAvoidingView
-      style={[styles.screen, { backgroundColor: palette.bg }]}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-    >
-      <View
-        style={[
-          styles.topChrome,
-          {
-            paddingTop: insets.top,
-            backgroundColor: palette.surface,
-            borderBottomColor: palette.playLine,
-          },
-        ]}
-      >
-        <View style={styles.navBar}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("back_cta")}
-            onPress={() => router.back()}
-            style={styles.iconBtn}
-          >
-            <AltArrowLeftIcon size={22} color={palette.main} strokeWidth={1.75} />
-          </Pressable>
-          <AppText accessibilityRole="header" style={styles.navTitle} numberOfLines={1}>
-            {t(isQuestion ? "type_qa" : "post_detail_title")}
-          </AppText>
-          <View style={styles.spacer} />
-        </View>
-      </View>
+  const replyCount = isQuestion ? answers.length : comments.length;
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.lg, gap: space.lg }}
-        keyboardShouldPersistTaps="handled"
-      >
-        {!threadId ? (
+  return (
+    <View style={[styles.screen, { backgroundColor: palette.bg }]}>
+      <DetailBar title={copy(isQuestion ? "question_title" : "post_title")}
+        onMenu={postModel ? () => setMenuOpen(true) : undefined} />
+
+      {!threadId ? (
+        <View style={{ padding: space.lg }}>
           <StateView title={t("error_title")} body={t("profile_not_found")} />
-        ) : activeQuery.isLoading ? (
-          <ScreenLoadingSkeleton />
-        ) : activeQuery.isError || !postModel ? (
+        </View>
+      ) : activeQuery.isLoading ? (
+        <View style={styles.screen}><PostRowSkeleton /></View>
+      ) : activeQuery.isError || !postModel ? (
+        <View style={{ padding: space.lg }}>
           <StateView
             tone="error"
             title={t("error_title")}
-            body={
-              activeQuery.error instanceof ApiClientError
-                ? activeQuery.error.message
-                : t("soon_desc")
-            }
+            body={activeQuery.error instanceof ApiClientError ? activeQuery.error.message : t("soon_desc")}
             actionLabel={t("retry")}
             onAction={() => void activeQuery.refetch()}
           />
-        ) : (
-          <>
-            <View style={[styles.crumbs, { gap: space.xs }]}>
-              <CommunityTextLink label={t("title")} onPress={() => router.replace("/(app)/(tabs)/community")} />
-              <AppText variant="caption">{t(isQuestion ? "type_qa" : "post_detail_title")}</AppText>
-            </View>
-            <FeedPostCard
-              post={postModel}
-              excerptLines={0}
-              onOpenThread={() => undefined}
-              onOpenMember={(username) =>
-                router.push({ pathname: "/(app)/community-member", params: { username } })
-              }
-              onOpenZone={(slug) =>
-                slug
-                  ? router.replace({
-                      pathname: "/(app)/(tabs)/community",
-                      params: { tab: "forum", zoneSlug: slug },
-                    })
-                  : undefined
-              }
-              onSelectTag={(slug) =>
-                router.replace({
-                  pathname: "/(app)/(tabs)/community",
-                  params: { tab: "feed", tag: slug },
-                })
-              }
-              onDeleted={() => router.back()}
-            />
+        </View>
+      ) : (
+        <>
+          <ScrollView ref={newest.ref} style={styles.screen} contentContainerStyle={{ paddingBottom: space.xl }}
+            keyboardShouldPersistTaps="handled" onContentSizeChange={newest.onContentSizeChange}>
+            <PostDetail post={postModel} menuOpen={menuOpen} setMenuOpen={setMenuOpen}
+              onOpenMember={nav.openMember}
+              onOpenZone={nav.openRoom}
+              onSelectTag={nav.openTag}
+              onDeleted={() => router.back()} />
 
             {bridge ? (
-              <PanelCard style={styles.bridgeCard}>
-                <View style={styles.bridgeTop}>
-                  <Image source={art.puhuDefault} style={styles.bridgeMascot} resizeMode="contain" />
-                  <AppText variant="body" style={{ flex: 1 }}>
-                    {t("coach_bridge_hint")}
-                  </AppText>
-                </View>
-                <Button
-                  label={t(bridgeLabelKey(bridge.intent))}
-                  variant="secondary"
-                  onPress={() =>
-                    router.push({
-                      pathname: "/(app)/(tabs)/coach",
-                      params: {
-                        seed: bridge.threadTitle ?? thread?.body.slice(0, 140) ?? "",
-                      },
-                    })
-                  }
-                />
-              </PanelCard>
+              <PuhuBand image={art.puhuHappy} text={copy(`bridge_${bridge.intent}`)} action={copy(`bridge_${bridge.intent}_cta`)}
+                onPress={() => router.push({
+                  pathname: "/(app)/(tabs)/coach",
+                  params: { seed: bridge.threadTitle ?? thread?.body.slice(0, 140) ?? "" },
+                })} />
             ) : null}
 
-            <AppText variant="cardTitle" accessibilityRole="header">
-              {isQuestion ? t("answers_title") : t("comments_title")}
+            <AppText accessibilityRole="header" style={styles.heading}>
+              {replyCount > 0
+                ? copy(isQuestion ? "answers_count" : "comments_count", { count: replyCount })
+                : t(isQuestion ? "answers_title" : "comments_title")}
             </AppText>
-            <ReplyBar placeholder={isQuestion ? t("answer_placeholder") : t("comment_placeholder")}
-              submitLabel={t("post_comment_cta")} onSubmit={handleReply} onEditingStart={() => setComposingId(threadId)} />
-
-            {isQuestion ? (
-              answers.length === 0 ? (
-                <StateView title={t("answer_compose_title")} body={t("answers_empty")} />
-              ) : (
-                answers.map((answer) => (
-                  <CommunityReplyCard
-                    key={answer.id}
-                    reply={{
-                      kind: "answer",
-                      item: answer,
-                      canAccept: canAcceptBase && !answer.isAccepted && answer.authorId !== user?.id,
-                    }}
-                    threadId={threadId}
-                    onOpenMember={(username) =>
-                      router.push({ pathname: "/(app)/community-member", params: { username } })
-                    }
-                  />
-                ))
-              )
-            ) : comments.length === 0 ? (
-              <StateView title={t("comments_title")} body={t("comments_empty")} />
-            ) : (
-              comments.map((comment) => (
-                <CommunityReplyCard
-                  key={comment.id}
-                  reply={{ kind: "comment", item: comment }}
-                  threadId={threadId}
-                  onOpenReplies={() => router.push({ pathname: "/(app)/community-comment", params: { id: comment.id } })}
-                  onOpenMember={(username) =>
-                    router.push({ pathname: "/(app)/community-member", params: { username } })
-                  }
-                />
+            {replyCount === 0 ? (
+              <AppText tone="secondary" style={styles.empty}>{t(isQuestion ? "answers_empty" : "comments_empty")}</AppText>
+            ) : null}
+            {isQuestion
+              ? answers.map((answer) => (
+                <ReplyRow key={answer.id} threadId={threadId} onOpenMember={nav.openMember}
+                  reply={{ kind: "answer", item: answer, canAccept: canAcceptBase && !answer.isAccepted && answer.authorId !== user?.id }} />
               ))
-            )}
+              : comments.map((comment) => (
+                <ReplyRow key={comment.id} threadId={threadId} onOpenMember={nav.openMember} reply={{ kind: "comment", item: comment }}
+                  onOpenReplies={() => router.push({ pathname: "/(app)/community-comment", params: { id: comment.id } })} />
+              ))}
 
             {/* One banner at the end; once the student starts writing it stays gone for the visit. */}
-            <AdBanner
-              hidden={composing}
-              slot={isQuestion ? "question_end" : "announcement_end"}
-              context={
-                isQuestion
-                  ? {
-                      placement: "community.question.end",
-                      questionId: threadId,
-                      contentRevision: questionQuery.data?.pageContext?.adContentRevision ?? undefined,
-                    }
-                  : {
-                      placement: "community.announcement.end",
-                      threadId,
-                      contentRevision: threadQuery.data?.adContext?.contentRevision,
-                    }
-              }
-            />
-          </>
-        )}
-      </ScrollView>
-
-    </KeyboardAvoidingView>
+            <View style={styles.ad}>
+              <AdBanner
+                hidden={composing}
+                slot={isQuestion ? "question_end" : "announcement_end"}
+                context={
+                  isQuestion
+                    ? {
+                        placement: "community.question.end",
+                        questionId: threadId,
+                        contentRevision: questionQuery.data?.pageContext?.adContentRevision ?? undefined,
+                      }
+                    : {
+                        placement: "community.announcement.end",
+                        threadId,
+                        contentRevision: threadQuery.data?.adContext?.contentRevision,
+                      }
+                }
+              />
+            </View>
+          </ScrollView>
+          <ReplyBar key={threadId} placeholder={t(isQuestion ? "answer_placeholder" : "comment_placeholder")}
+            submitLabel={t("post_comment_cta")} onSubmit={handleReply} onEditingStart={() => setComposingId(threadId)} />
+        </>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topChrome: { borderBottomWidth: StyleSheet.hairlineWidth },
-  navBar: { height: 56, flexDirection: "row", alignItems: "center", paddingHorizontal: 8 },
-  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  navTitle: { flex: 1, fontSize: 17, fontWeight: "800", textAlign: "center" },
-  spacer: { width: 44 },
-  scroll: { flex: 1 },
-  crumbs: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
-  bridgeCard: { gap: 10 },
-  bridgeTop: { flexDirection: "row", alignItems: "center", gap: 10 },
-  bridgeMascot: { width: 40, height: 40 },
+  heading: { fontSize: 15.5, lineHeight: 21, fontWeight: "800", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
+  empty: { paddingHorizontal: 16 },
+  ad: { paddingTop: 16 },
 });

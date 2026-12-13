@@ -6,7 +6,10 @@ import {
   communityFeedQuery,
   communitySearchGroups,
   communityTagChoices,
+  DEFAULT_FEED_FILTER,
+  isDefaultFeed,
   normalizeCommunityRecentSearches,
+  waitingLabel,
 } from "./community-discovery.ts";
 
 test("matches web feed rankings and preserves the tag and unanswered filters", () => {
@@ -49,4 +52,17 @@ test("search groups follow web order, exclude duplicate QA threads and respect t
   ]);
   assert.deepEqual(communitySearchGroups(results, "questions"), [{ id: "questions", items: [question] }]);
   assert.deepEqual(communitySearchGroups(results, "people"), []);
+});
+
+test("any changed feed choice makes the filter active", () => {
+  assert.equal(isDefaultFeed(DEFAULT_FEED_FILTER), true);
+  assert.equal(isDefaultFeed({ ...DEFAULT_FEED_FILTER, rank: "recent" }), false);
+  assert.equal(isDefaultFeed({ ...DEFAULT_FEED_FILTER, content: "waiting" }), false);
+  assert.equal(isDefaultFeed({ ...DEFAULT_FEED_FILTER, tag: "planlama" }), false);
+});
+
+test("the waiting band counts up to nine and then says 9+", () => {
+  assert.equal(waitingLabel(1), 1);
+  assert.equal(waitingLabel(9), 9);
+  assert.equal(waitingLabel(10), "9+");
 });

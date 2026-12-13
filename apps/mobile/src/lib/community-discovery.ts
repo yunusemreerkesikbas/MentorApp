@@ -2,6 +2,7 @@ import type { ForumFeedScope, ForumFeedSort, ForumSearchView } from "@mentor/typ
 
 export type CommunityFeedRank = "featured" | "recent" | "top" | "following";
 export type CommunityFeedContent = "all" | "posts" | "questions" | "waiting";
+export type CommunityFeedFilter = { rank: CommunityFeedRank; content: CommunityFeedContent; tag: string | null };
 export type CommunitySearchGroup = "all" | keyof ForumSearchView;
 
 const feedRanking: Record<CommunityFeedRank, { scope: ForumFeedScope; sort: ForumFeedSort }> = {
@@ -10,6 +11,19 @@ const feedRanking: Record<CommunityFeedRank, { scope: ForumFeedScope; sort: Foru
   top: { scope: "relevant", sort: "top" },
   following: { scope: "following", sort: "recent" },
 };
+
+export const DEFAULT_FEED_FILTER: CommunityFeedFilter = { rank: "featured", content: "all", tag: null };
+
+export function isDefaultFeed({ rank, content, tag }: CommunityFeedFilter): boolean {
+  return rank === DEFAULT_FEED_FILTER.rank && content === DEFAULT_FEED_FILTER.content && tag === null;
+}
+
+/** How many waiting questions to ask for: the server gives no total, so a full page reads "9+". */
+export const WAITING_LIMIT = 10;
+
+export function waitingLabel(count: number): number | "9+" {
+  return count >= WAITING_LIMIT ? "9+" : count;
+}
 
 export function communityFeedQuery(rank: CommunityFeedRank, content: CommunityFeedContent, tag: string | null) {
   const contentType = content === "waiting" ? "questions" : content;

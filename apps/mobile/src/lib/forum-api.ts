@@ -10,7 +10,6 @@ import type {
   ForumFeed,
   ForumFeedScope,
   ForumFeedSort,
-  ForumHubView,
   ForumPollView,
   ForumSearchView,
   ForumTagSuggestionView,
@@ -32,10 +31,6 @@ import type { ForumPollInput } from "@mentor/validation";
 import type { ThreadSort } from "./forum-api-types.js";
 
 export type { ThreadSort };
-
-export async function getForumHub(): Promise<ForumHubView> {
-  return (await http<ForumHubView>("/v1/forum/hub")) as ForumHubView;
-}
 
 export async function getForumFeed(input: {
   scope: ForumFeedScope;

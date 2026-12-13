@@ -31,7 +31,7 @@ export function ForumPollCard({
   onUpdated: (next: ForumPollView) => void;
 }) {
   const { locale } = useLocale();
-  const { palette, radii } = useThemeTokens();
+  const { palette } = useThemeTokens();
   const t = useTranslations("community");
   const [votingOptionId, setVotingOptionId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -60,149 +60,56 @@ export function ForumPollCard({
   }
 
   return (
-    <View
-      style={[
-        styles.box,
-        {
-          backgroundColor: palette.surfaceAlt,
-          borderColor: palette.border,
-          borderRadius: radii.inner,
-        },
-      ]}
-    >
-      <AppText variant="micro" tone="muted">
-        {t("poll_title")}
-      </AppText>
-
-      <View style={styles.options}>
-        {sortedOptions.map((option) => {
-          const isSelected = poll.myOptionId === option.id;
-          const pct = Math.max(0, Math.min(100, option.percentage ?? 0));
-          return (
-            <Pressable
-              key={option.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected, disabled: !interactive }}
-              disabled={!interactive || votingOptionId !== null}
-              onPress={() => void handleVote(option.id)}
-              style={({ pressed }) => [
-                styles.optionRow,
-                {
-                  borderRadius: radii.inner,
-                  borderColor: isSelected ? palette.ctaPlayEdge : palette.border,
-                  backgroundColor: pressed ? palette.surfaceHover : palette.surface,
-                },
-              ]}
-            >
-              {poll.resultsVisible && pct > 0 ? (
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.fillBar,
-                    {
-                      width: `${pct}%`,
-                      backgroundColor: isSelected ? palette.playSelected : palette.playTrack,
-                    },
-                  ]}
-                />
-              ) : null}
-              <View style={styles.optionContent}>
-                <View style={styles.optionLeft}>
-                  {isSelected ? (
-                    <CheckCircleIcon size={18} color={palette.playSelectedInk} />
-                  ) : null}
-                  <AppText
-                    style={[
-                      styles.optionText,
-                      {
-                        color: isSelected ? palette.playSelectedInk : palette.main,
-                        fontWeight: isSelected ? "800" : "600",
-                      },
-                    ]}
-                  >
-                    {option.text}
-                  </AppText>
-                </View>
-                {poll.resultsVisible && option.percentage !== null ? (
-                  <AppText
-                    variant="caption"
-                    tabularNums
-                    style={{
-                      color: isSelected ? palette.playSelectedInk : palette.secondary,
-                      fontWeight: "700",
-                    }}
-                  >
-                    {`${Math.round(pct)}%`}
-                  </AppText>
-                ) : null}
+    <View style={styles.options}>
+      {sortedOptions.map((option) => {
+        const isSelected = poll.myOptionId === option.id;
+        const pct = Math.max(0, Math.min(100, option.percentage ?? 0));
+        const showResult = poll.resultsVisible && option.percentage !== null;
+        return (
+          <Pressable
+            key={option.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isSelected, disabled: !interactive }}
+            disabled={!interactive || votingOptionId !== null}
+            onPress={() => void handleVote(option.id)}
+            style={({ pressed }) => [
+              styles.option,
+              { backgroundColor: palette.surfaceAlt, opacity: pressed || votingOptionId === option.id ? 0.7 : 1 },
+            ]}
+          >
+            {showResult && pct > 0 ? (
+              // The full-size frame makes the percentage count the whole row, its padding included.
+              <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                <View style={[styles.fill, { width: `${pct}%`, backgroundColor: palette.playSelected }]} />
               </View>
-            </Pressable>
-          );
-        })}
-      </View>
+            ) : null}
+            <AppText style={[styles.optionText, { fontWeight: isSelected ? "800" : "700" }]}>{option.text}</AppText>
+            {isSelected ? <CheckCircleIcon size={17} color={palette.playSelectedInk} /> : null}
+            {showResult ? (
+              <AppText tabularNums style={styles.percent}>
+                {locale === "tr" ? `%${Math.round(pct)}` : `${Math.round(pct)}%`}
+              </AppText>
+            ) : null}
+          </Pressable>
+        );
+      })}
 
-      {errorText ? (
-        <AppText variant="caption" tone="danger">
-          {errorText}
-        </AppText>
-      ) : null}
+      {errorText ? <AppText variant="caption" tone="danger">{errorText}</AppText> : null}
 
-      <View style={styles.footer}>
-        <AppText variant="caption" tone="muted" tabularNums>
-          {t("poll_votes", { count: poll.totalVoteCount })}
-        </AppText>
-        <AppText variant="caption" tone="muted">
-          {isOpen
-            ? t("poll_ends_at", { date: formatPollEndDate(poll.endsAt, locale) })
-            : t("poll_closed")}
-        </AppText>
-      </View>
+      <AppText tone="muted" tabularNums style={styles.footer}>
+        {`${t("poll_votes", { count: poll.totalVoteCount })} · ${isOpen
+          ? t("poll_ends_at", { date: formatPollEndDate(poll.endsAt, locale) })
+          : t("poll_closed")}`}
+      </AppText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
-    borderWidth: 1,
-    padding: 12,
-    gap: 8,
-  },
-  options: {
-    gap: 8,
-  },
-  optionRow: {
-    minHeight: 44,
-    borderWidth: 1,
-    overflow: "hidden",
-    justifyContent: "center",
-  },
-  fillBar: {
-    ...StyleSheet.absoluteFill,
-    right: undefined,
-  },
-  optionContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  optionLeft: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  optionText: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 19,
-  },
-  footer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
+  options: { gap: 6 },
+  option: { minHeight: 44, borderRadius: 12, overflow: "hidden", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  fill: { flex: 1 },
+  optionText: { flex: 1, fontSize: 14, lineHeight: 19 },
+  percent: { fontSize: 13, lineHeight: 18, fontWeight: "800" },
+  footer: { fontSize: 12.5, lineHeight: 18, fontWeight: "600" },
 });

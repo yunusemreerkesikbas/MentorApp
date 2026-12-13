@@ -1,184 +1,101 @@
-import { useMemo } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useMemo, useState } from "react";
+import { FlatList, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiClientError } from "@mentor/api-client";
-import { BookmarkIcon as BookmarkSolidIcon } from "@solar-icons/react-native/bold/bookmark";
-import { AltArrowLeftIcon } from "@solar-icons/react-native/linear/alt-arrow-left";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCommunityCopy } from "../../components/community/community-copy.js";
-import { CommunityPuhuNote, CommunityTextLink } from "../../components/community/community-surface.js";
-import { PanelCard } from "../../components/panel/primitives.js";
-import {
-  AppText,
-  Button,
-  Chip,
-  ScreenLoadingSkeleton,
-  StateView,
-} from "../../components/ui/index.js";
-import { bookmarkPost, bookmarkThread, getBookmarks } from "../../lib/forum-api.js";
-import { haptics } from "../../lib/haptics.js";
+import { CommunityEmpty } from "../../components/community/community-empty.js";
+import { DetailBar } from "../../components/community/detail-bar.js";
+import { PostRow, PostRowSkeleton } from "../../components/community/post-row.js";
+import { ReplyRow } from "../../components/community/reply-row.js";
+import { useCommunityNav } from "../../components/community/use-community-nav.js";
+import { AppText, Button, StateView } from "../../components/ui/index.js";
+import { threadViewToPostModel, zoneOfThread } from "../../lib/community-view.js";
+import { getBookmarks, isForumDisabled, listForumZones } from "../../lib/forum-api.js";
+import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
-import { useToast } from "../../providers/toast-provider.js";
 
+/** Kaydedilenler: saved posts and replies in the feed's own rows, newest saved first. */
 export default function CommunitySavedScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { availability } = useAppAvailability();
   const { palette, space } = useThemeTokens();
   const t = useTranslations("community");
   const copy = useCommunityCopy();
-  const toast = useToast();
+  const nav = useCommunityNav();
+  const [refreshing, setRefreshing] = useState(false);
+  const enabled = Boolean(availability?.forum);
 
-  const savedQuery = useInfiniteQuery({
+  const saved = useInfiniteQuery({
     queryKey: ["forum", "bookmarks"],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => getBookmarks(pageParam),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled,
   });
+  const zones = useQuery({ queryKey: ["forum", "zones"], queryFn: listForumZones, enabled }).data;
 
-  const items = useMemo(
-    () => savedQuery.data?.pages.flatMap((page) => page.items) ?? [],
-    [savedQuery.data],
-  );
+  const rows = useMemo(() => (saved.data?.pages.flatMap((page) => page.items) ?? []).map((entry) => (entry.type === "thread"
+    ? { id: entry.thread.id, post: threadViewToPostModel(entry.thread, zoneOfThread(entry.thread, zones ?? [])) }
+    : { id: entry.comment.id, reply: { kind: "comment" as const, item: entry.comment } })), [saved.data, zones]);
 
-  async function handleRemove(type: "thread" | "comment", id: string) {
-    haptics.selection();
+  async function refresh() {
+    setRefreshing(true);
     try {
-      if (type === "thread") await bookmarkThread(id, false);
-      else await bookmarkPost(id, false);
-      await queryClient.invalidateQueries({ queryKey: ["forum"] });
-    } catch (err) {
-      toast.show(err instanceof ApiClientError ? err.message : t("error_title"));
+      await queryClient.invalidateQueries({ queryKey: ["forum", "bookmarks"] });
+    } finally {
+      setRefreshing(false);
     }
   }
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.bg }]}>
-      <View
-        style={[
-          styles.topChrome,
-          {
-            paddingTop: insets.top,
-            backgroundColor: palette.surface,
-            borderBottomColor: palette.playLine,
-          },
-        ]}
-      >
-        <View style={styles.navBar}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("back_cta")}
-            onPress={() => router.back()}
-            style={styles.iconBtn}
-          >
-            <AltArrowLeftIcon size={22} color={palette.main} strokeWidth={1.75} />
-          </Pressable>
-          <View style={styles.spacer} />
-        </View>
-      </View>
-
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={{
-          padding: space.xl,
-          paddingBottom: insets.bottom + 24,
-          gap: space.lg,
-        }}
-      >
-        <View style={{ gap: space.xs }}>
-          <AppText variant="title" accessibilityRole="header">{t("saved_title")}</AppText>
-          <AppText tone="secondary">{t("saved_subtitle")}</AppText>
-        </View>
-
-        {savedQuery.isLoading ? (
-          <ScreenLoadingSkeleton />
-        ) : savedQuery.isError ? (
-          <StateView
-            tone="error"
-            title={t("error_title")}
-            body={savedQuery.error instanceof ApiClientError ? savedQuery.error.message : t("saved_subtitle")}
-            actionLabel={t("retry")}
-            onAction={() => void savedQuery.refetch()}
-          />
-        ) : items.length === 0 ? (
-          <PanelCard style={{ gap: space.md, padding: space.xl }}>
-            <CommunityPuhuNote text={t("saved_empty")} />
-            <CommunityTextLink label={copy("saved_go_feed")}
-              onPress={() => router.replace({ pathname: "/(app)/(tabs)/community", params: { tab: "feed" } })} />
-          </PanelCard>
-        ) : (
-          <>
-            {items.map((entry) => {
-              const isThread = entry.type === "thread";
-              const targetId = isThread ? entry.thread.id : entry.comment.threadId;
-              const isQuestion = isThread && Boolean(entry.thread.title);
-              return (
-                <PanelCard key={isThread ? entry.thread.id : entry.comment.id} style={styles.card}>
-                  <View style={styles.cardTop}>
-                    <Chip label={isThread ? t("saved_thread_label") : t("saved_comment_label")} />
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={t("bookmark_remove")}
-                      onPress={() =>
-                        void handleRemove(entry.type, isThread ? entry.thread.id : entry.comment.id)
-                      }
-                      style={styles.iconBtn}
-                    >
-                      <BookmarkSolidIcon size={20} color={palette.playSelectedInk} />
-                    </Pressable>
-                  </View>
-
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() =>
-                      router.push({
-                        pathname: "/(app)/community-thread",
-                        params: {
-                          id: targetId,
-                          kind: isQuestion ? "question" : "thread",
-                        },
-                      })
-                    }
-                    style={styles.cardBody}
-                  >
-                    <AppText variant="caption" tone="muted">
-                      {isThread ? entry.thread.authorName : entry.comment.authorName}
-                    </AppText>
-                    {isThread && entry.thread.title ? (
-                      <AppText variant="cardTitle">{entry.thread.title}</AppText>
-                    ) : null}
-                    <AppText numberOfLines={4} variant="body" tone="secondary">
-                      {isThread ? entry.thread.body : entry.comment.body}
-                    </AppText>
-                  </Pressable>
-                </PanelCard>
-              );
-            })}
-            {savedQuery.hasNextPage ? (
-              <Button
-                label={t("load_more")}
-                loading={savedQuery.isFetchingNextPage}
-                onPress={() => void savedQuery.fetchNextPage()}
-                variant="secondary"
-              />
-            ) : null}
-          </>
-        )}
-      </ScrollView>
+      <DetailBar title={t("saved_title")} />
+      {!enabled || isForumDisabled(saved.error) ? (
+        <View style={{ padding: space.lg }}><StateView title={t("soon_title")} body={t("soon_desc")} /></View>
+      ) : (
+        <FlatList
+          style={styles.screen}
+          data={rows}
+          keyExtractor={(row) => row.id}
+          contentContainerStyle={{ paddingBottom: insets.bottom + space.lg }}
+          refreshing={refreshing}
+          onRefresh={() => void refresh()}
+          onEndReachedThreshold={0.6}
+          onEndReached={() => { if (saved.hasNextPage && !saved.isFetching && !saved.isError) void saved.fetchNextPage(); }}
+          ListHeaderComponent={rows.length > 0 ? (
+            <AppText tone="muted" style={[styles.note, { borderBottomColor: palette.border }]}>{t("saved_subtitle")}</AppText>
+          ) : undefined}
+          ListEmptyComponent={saved.isPending ? <PostRowSkeleton /> : saved.isError ? (
+            <View style={{ padding: space.lg }}>
+              <StateView tone="error" title={t("error_title")}
+                body={saved.error instanceof ApiClientError ? saved.error.message : t("soon_desc")}
+                actionLabel={t("retry")} onAction={() => void saved.refetch()} />
+            </View>
+          ) : (
+            <CommunityEmpty text={t("saved_empty")} action={copy("saved_go_feed")}
+              onAction={() => router.dismissTo({ pathname: "/(app)/(tabs)/community", params: { tab: "feed" } })} />
+          )}
+          renderItem={({ item }) => (item.post ? (
+            <PostRow post={item.post} onOpenThread={nav.openThread} onOpenMember={nav.openMember} />
+          ) : (
+            <ReplyRow reply={item.reply} threadId={item.reply.item.threadId} onOpenMember={nav.openMember}
+              onOpen={() => nav.openReply(item.reply.item)} />
+          ))}
+          ListFooterComponent={saved.isFetchingNextPage ? <PostRowSkeleton rows={1} /> : saved.hasNextPage && saved.isError ? (
+            <View style={{ padding: space.lg }}><Button label={t("load_more")} variant="secondary" onPress={() => void saved.fetchNextPage()} /></View>
+          ) : undefined}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topChrome: { borderBottomWidth: StyleSheet.hairlineWidth },
-  navBar: { height: 56, flexDirection: "row", alignItems: "center", paddingHorizontal: 8 },
-  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  spacer: { width: 44 },
-  scroll: { flex: 1 },
-  card: { gap: 8 },
-  cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  cardBody: { gap: 4, minHeight: 44 },
+  note: { fontSize: 13, lineHeight: 18, fontWeight: "600", paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
 });

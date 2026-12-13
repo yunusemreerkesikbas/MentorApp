@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   Pressable,
   ScrollView,
@@ -20,12 +20,17 @@ import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "./text.js";
 
 const PADDING = 4;
+const FILL_BAR = 44;
+// The bar is this wide and scaled from there: a 1dp bar rounds to whole pixels and comes out up to 14% too long.
+const BAR_BASE = 100;
 const SLIDE = { duration: 250, easing: Easing.bezier(0.22, 1, 0.36, 1) };
 
 /**
  * The web's `SlidingTabs` (`@mentor/ui`):
  * - `variant="pill"` (default): equal-width pill well with a white sliding pill.
- * - `variant="underline"`: horizontally scrollable tabs over a hairline with a 2dp bottom ink bar.
+ * - `variant="underline"`: horizontally scrollable tabs over a hairline with a 2dp bottom ink bar;
+ *   `fill` shares the width equally between them, with a short 3dp bar under the chosen one;
+ *   `inset` pads a strip that runs to the screen's edges, so its tabs slide off the screen, not off a margin.
  */
 export function SlidingTabs<T extends string>({
   items,
@@ -35,6 +40,8 @@ export function SlidingTabs<T extends string>({
   variant = "pill",
   compact = false,
   size = "regular",
+  fill = false,
+  inset = 0,
   style,
 }: {
   items: readonly { id: T; label: string }[];
@@ -44,6 +51,8 @@ export function SlidingTabs<T extends string>({
   variant?: "pill" | "underline";
   compact?: boolean;
   size?: "regular" | "small";
+  fill?: boolean;
+  inset?: number;
   style?: StyleProp<ViewStyle>;
 }) {
   if (variant === "underline") {
@@ -53,6 +62,8 @@ export function SlidingTabs<T extends string>({
         value={value}
         onChange={onChange}
         accessibilityLabel={accessibilityLabel}
+        fill={fill}
+        inset={inset}
         style={style}
       />
     );
@@ -139,6 +150,8 @@ function PillSlidingTabs<T extends string>({
             >
               <AppText
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
                 style={[
                   styles.label,
                   compact && styles.compactLabel,
@@ -160,12 +173,16 @@ function UnderlineSlidingTabs<T extends string>({
   value,
   onChange,
   accessibilityLabel,
+  fill,
+  inset,
   style,
 }: {
   items: readonly { id: T; label: string }[];
   value: T;
   onChange: (id: T) => void;
   accessibilityLabel: string;
+  fill: boolean;
+  inset: number;
   style?: StyleProp<ViewStyle>;
 }) {
   const { palette } = useThemeTokens();
@@ -174,6 +191,7 @@ function UnderlineSlidingTabs<T extends string>({
   const barX = useSharedValue(0);
   const barW = useSharedValue(0);
   const placedRef = useRef(false);
+  const stripRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const activeRect = measurements[value];
 
@@ -181,17 +199,68 @@ function UnderlineSlidingTabs<T extends string>({
     if (!activeRect || activeRect.width <= 0) return;
     const snap = reduceMotion || !placedRef.current;
     placedRef.current = true;
-    barX.value = snap ? activeRect.x : withTiming(activeRect.x, SLIDE);
-    barW.value = snap ? activeRect.width : withTiming(activeRect.width, SLIDE);
-  }, [activeRect, reduceMotion, barX, barW]);
+    const width = fill ? FILL_BAR : activeRect.width;
+    const x = activeRect.x + (activeRect.width - width) / 2;
+    // A chosen tab near the edge comes into view, with a piece of the one before it.
+    stripRef.current?.scrollTo({ x: Math.max(0, activeRect.x - 64), animated: !snap });
+    barX.value = snap ? x : withTiming(x, SLIDE);
+    barW.value = snap ? width : withTiming(width, SLIDE);
+  }, [activeRect, fill, reduceMotion, barX, barW]);
 
   const indicatorStyle = useAnimatedStyle(() => ({
     opacity: barW.value > 0 ? 1 : 0,
     transform: [
-      { translateX: barX.value + (barW.value - 1) / 2 },
-      { scaleX: Math.max(barW.value, 1) },
+      { translateX: barX.value + (barW.value - BAR_BASE) / 2 },
+      { scaleX: barW.value / BAR_BASE },
     ],
   }));
+
+  const tabs = (
+    <>
+      {items.map((item, idx) => {
+        const selected = item.id === value;
+        return (
+          <Pressable
+            key={item.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            onLayout={(event) => {
+              const { x, width } = event.nativeEvent.layout;
+              setMeasurements((prev) => {
+                const cur = prev[item.id];
+                if (cur && cur.x === x && cur.width === width) return prev;
+                return { ...prev, [item.id]: { x, width } };
+              });
+            }}
+            onPress={() => {
+              if (selected) return;
+              haptics.selection();
+              onChange(item.id);
+            }}
+            style={[
+              styles.underlineTab,
+              fill ? styles.fillTab : idx < items.length - 1 && styles.underlineTabGap,
+            ]}
+          >
+            <AppText
+              numberOfLines={1}
+              style={[
+                styles.underlineLabel,
+                fill && styles.label,
+                { color: selected ? palette.main : palette.secondary },
+              ]}
+            >
+              {item.label}
+            </AppText>
+          </Pressable>
+        );
+      })}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.underlineIndicator, fill && styles.fillIndicator, { backgroundColor: palette.main }, indicatorStyle]}
+      />
+    </>
+  );
 
   return (
     <View
@@ -199,53 +268,11 @@ function UnderlineSlidingTabs<T extends string>({
       accessibilityLabel={accessibilityLabel}
       style={[styles.underlineOuter, { borderBottomColor: palette.playLine }, style]}
     >
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.underlineScroll}
-      >
-        {items.map((item, idx) => {
-          const selected = item.id === value;
-          return (
-            <Pressable
-              key={item.id}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              onLayout={(event) => {
-                const { x, width } = event.nativeEvent.layout;
-                setMeasurements((prev) => {
-                  const cur = prev[item.id];
-                  if (cur && cur.x === x && cur.width === width) return prev;
-                  return { ...prev, [item.id]: { x, width } };
-                });
-              }}
-              onPress={() => {
-                if (selected) return;
-                haptics.selection();
-                onChange(item.id);
-              }}
-              style={[
-                styles.underlineTab,
-                idx < items.length - 1 && styles.underlineTabGap,
-              ]}
-            >
-              <AppText
-                numberOfLines={1}
-                style={[
-                  styles.underlineLabel,
-                  { color: selected ? palette.main : palette.secondary },
-                ]}
-              >
-                {item.label}
-              </AppText>
-            </Pressable>
-          );
-        })}
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.underlineIndicator, { backgroundColor: palette.main }, indicatorStyle]}
-        />
-      </ScrollView>
+      {fill ? <View style={styles.underlineScroll}>{tabs}</View> : (
+        <ScrollView ref={stripRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.underlineScroll, { paddingHorizontal: inset }]}>
+          {tabs}
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -301,6 +328,8 @@ const styles = StyleSheet.create({
   underlineTabGap: {
     marginRight: 20,
   },
+  fillTab: { flex: 1, alignItems: "center" },
+  fillIndicator: { height: 3 },
   underlineLabel: {
     fontSize: 14,
     lineHeight: 19,
@@ -310,7 +339,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     bottom: 0,
-    width: 1,
+    width: BAR_BASE,
     height: 2,
   },
 });

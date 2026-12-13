@@ -65,6 +65,25 @@ export function deriveQuestionStatus(question: {
     : { kind: "waiting" };
 }
 
+/** "1 Aralık 2026" → "1 Aralık" while it is still 2026: a row's date sits beside a name. */
+export function dropCurrentYear(label: string, now: Date = new Date()): string {
+  return label.replace(new RegExp(`,? ${now.getFullYear()}$`), "");
+}
+
+/** The one number beside a row's heart: every emoji together. */
+export function reactionTotal(counts: Record<string, number>): number {
+  return Object.values(counts).reduce((sum, count) => sum + count, 0);
+}
+
+export type PostTalk = { kind: "comments" | "answers" | "solved"; count: number } | { kind: "help" };
+
+/** What a row's talk action says: an unanswered question asks for help, the rest show their count. */
+export function postTalk(post: Pick<CommunityPostModel, "zone" | "commentCount" | "acceptedPostId">): PostTalk {
+  if (post.zone.type !== "QA") return { kind: "comments", count: post.commentCount };
+  const status = deriveQuestionStatus(post);
+  return status.kind === "waiting" ? { kind: "help" } : { kind: status.kind, count: status.answers };
+}
+
 export function groupZonesByMembership(zones: readonly ZoneView[]): {
   mine: ZoneView[];
   others: ZoneView[];
@@ -73,6 +92,24 @@ export function groupZonesByMembership(zones: readonly ZoneView[]): {
     mine: zones.filter((zone) => zone.myStatus === "ACTIVE"),
     others: zones.filter((zone) => zone.myStatus !== "ACTIVE"),
   };
+}
+
+/** What the bar under a room says, and what its menu and write button offer. */
+export function roomAccess(zone: Pick<ZoneView, "myStatus" | "joinPolicy" | "type" | "myRole">): {
+  bar: "none" | "join" | "request" | "pending";
+  canPost: boolean;
+  canLeave: boolean;
+} {
+  if (zone.myStatus === "ACTIVE") {
+    return { bar: "none", canPost: zone.type !== "ANNOUNCEMENT", canLeave: zone.myRole !== "OWNER" };
+  }
+  const bar = zone.myStatus === "PENDING" ? "pending" : zone.joinPolicy === "REQUEST" ? "request" : "join";
+  return { bar, canPost: false, canLeave: false };
+}
+
+/** Closing the writing screen asks first when this is true. */
+export function hasDraft(draft: { title: string; body: string; photoCount: number; pollOptions: readonly string[] }): boolean {
+  return draft.photoCount > 0 || [draft.title, draft.body, ...draft.pollOptions].some((text) => text.trim() !== "");
 }
 
 export interface CommunityPostModel {
@@ -102,6 +139,12 @@ export interface CommunityPostModel {
   canDelete: boolean;
   capabilities?: ForumCapabilities;
   createdAt: string;
+}
+
+/** A saved post carries only its room's id. Without the room in the list, a title still means a question. */
+export function zoneOfThread(thread: Pick<ThreadView, "zoneId" | "title">, zones: readonly ZoneView[]): CommunityPostModel["zone"] {
+  return zones.find((zone) => zone.id === thread.zoneId)
+    ?? { id: thread.zoneId, title: "", slug: "", type: thread.title ? "QA" : "CHAT" };
 }
 
 export function feedItemToPostModel(item: ForumFeedItem): CommunityPostModel {
