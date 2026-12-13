@@ -25,3 +25,6 @@ ad8e7ce5b553d687afeca04c9d8d9acfe2a2a6f9:apps/admin/Documentation/js/main.js:gcp
 
 # Reviewed historical finding for the mobile referral SecureStore item name.
 f90ec09d1e2f0f3e3b644b642bcf4ef26d4ad964:apps/mobile/src/lib/pending-referral.ts:generic-api-key:6
+
+# Reviewed finding: community poll duration translation keys (poll_duration_*).
+22a673476e3a4376a9bcb8c99ddc7e54dfef62bc:apps/mobile/src/app/(app)/community-compose.tsx:generic-api-key:41
