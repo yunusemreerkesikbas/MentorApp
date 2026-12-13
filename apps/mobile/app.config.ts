@@ -173,6 +173,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         foregroundImage: "./assets/adaptive-icon.png",
         backgroundColor: BRAND_BLUE,
       },
+      // Drawing over other apps serves only React Native's dev menu; store builds must not ask for it.
+      ...(isProd && !storeDevClient ? { blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW"] } : {}),
       ...(googleServicesFile ? { googleServicesFile } : {}),
       ...(isProd
         ? {
@@ -214,8 +216,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       }],
       "expo-web-browser",
       "expo-apple-authentication",
-      // Playback only (session room sounds): no microphone prompt, no RECORD_AUDIO.
-      ["expo-audio", { microphonePermission: false, recordAudioAndroid: false }],
+      // Session room sounds play only with the app open: no microphone, and no background playback, which
+      // needs a foreground service declaration on Google Play and a real background feature on the App Store.
+      ["expo-audio", { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false }],
       ["expo-image-picker", {
         photosPermission: "Defterine veya hedef panona ekleyeceğin fotoğrafı seç.",
         cameraPermission: "Defterine veya hedef panona eklemek için fotoğraf çek.",
