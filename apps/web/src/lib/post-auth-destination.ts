@@ -1,4 +1,4 @@
-import { studyRoomInviteCodeSchema } from "@mentor/validation";
+import { normalizeStudyRoomCode } from "@mentor/core";
 import { routing, type Locale } from "@/i18n/routing";
 
 export {
@@ -14,11 +14,12 @@ export function readAuthNextParam(): string | null {
   return next === null ? null : internalPathFromUrl(next);
 }
 
+/** No `@mentor/validation` here: this module loads on every public page, and zod would come with it. */
 export function readRoomInviteAuthCode(): string | null {
   const [path, search] = readAuthNextParam()?.split("?") ?? [];
   if (path !== "/join-room") return null;
-  const parsed = studyRoomInviteCodeSchema.safeParse(new URLSearchParams(search).get("kod"));
-  return parsed.success ? parsed.data : null;
+  const code = normalizeStudyRoomCode(new URLSearchParams(search).get("kod") ?? "");
+  return /^MASA-[0-9A-F]{6}$/.test(code) ? code : null;
 }
 
 /**
