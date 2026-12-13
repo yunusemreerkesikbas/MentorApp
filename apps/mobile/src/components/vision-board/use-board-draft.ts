@@ -8,6 +8,7 @@ import { visionBoardDocSchema } from "@mentor/validation";
 import type { VisionBoardDoc, VisionBoardItem, VisionDto } from "@mentor/types";
 import { openBoard } from "../../lib/vision-board-view.js";
 import { saveBoard } from "../../lib/vision-board-api.js";
+import { markBoardHung } from "./hung-board.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 
 const AUTOSAVE_MS = 2000;
@@ -48,6 +49,7 @@ export function useBoardDraft(vision: VisionDto, uploading: boolean, sharing: bo
     try {
       const response = await saveBoard(snapshot);
       client.setQueryData(["coaching", "vision"], response);
+      if (snapshot.status === "PUBLISHED") markBoardHung();
       if (mounted.current) setSaved(snapshot);
     } catch (failure) {
       if (mounted.current) setError(failure instanceof ApiClientError ? failure.body.message : t("failure"));

@@ -188,7 +188,7 @@ export function RoomInviteSheet({ room, onClose }: { room: StudyRoomDetailDto; o
         <View style={{ gap: 14 }}>
           <AppText tone="secondary">{t("invite_hint")}</AppText>
           <View style={[styles.codeBox, { backgroundColor: palette.surfaceAlt, borderRadius: radii.inner }]}>
-            <AppText selectable style={styles.code}>{code}</AppText>
+            <AppText variant="title" selectable tabularNums style={styles.code}>{code}</AppText>
           </View>
           <Pressable accessibilityRole="button" onPress={() => setConfirming(true)} hitSlop={8} style={{ alignSelf: "center" }}>
             <AppText style={{ color: palette.secondary, fontWeight: "800" }}>{t("invite_rotate")}</AppText>
@@ -207,5 +207,5 @@ const styles = StyleSheet.create({
   stepper: { flexDirection: "row", alignItems: "center", gap: 12 },
   step: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   codeBox: { paddingVertical: 18, alignItems: "center" },
-  code: { fontWeight: "900", fontSize: 24, letterSpacing: 2, fontVariant: ["tabular-nums"] },
+  code: { fontWeight: "900", letterSpacing: 2, textAlign: "center" },
 });

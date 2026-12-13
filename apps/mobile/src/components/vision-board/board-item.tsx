@@ -1,5 +1,5 @@
 import { Image, type ImageSource } from "expo-image";
-import { Platform, StyleSheet, Text, View, type TextStyle, type ViewStyle } from "react-native";
+import { PixelRatio, Platform, StyleSheet, Text, View, type TextStyle, type ViewStyle } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { STICKER_ART } from "@mentor/core/board-stickers";
 import { lightThemeTokens } from "@mentor/ui/tokens";
@@ -52,25 +52,35 @@ export function boardFont(item: Pick<VisionBoardTextItem, "font" | "bold" | "ita
   }
 }
 
-function TextArt({ item, scale }: { item: VisionBoardTextItem; scale: number }) {
+type TextHeight = (height: number) => void;
+/** Far enough past both ends that no note is ever cut to its box while it is measured. */
+const FREE = 5_000;
+
+function TextArt({ item, scale, onHeight }: { item: VisionBoardTextItem; scale: number; onHeight?: TextHeight }) {
   const bg = item.background;
-  const padding = (bg?.padding ?? 0) * scale;
+  // Whole pixels: Android measures words in the exact width but breaks them in the rounded one, and the last line is then cut off.
+  const padding = PixelRatio.roundToNearestPixel((bg?.padding ?? 0) * scale);
+  const width = PixelRatio.roundToNearestPixel(item.width * scale);
+  // It also measures a line a touch shorter than it breaks it. Words without a plate take the whole width; on a plate that
+  // hugs them every line ends in a space, which is that touch (an unbreakable one before a new line: others are not counted).
+  const words = bg ? `${item.text.replace(/\n/g, "\u00a0\n")} ` : item.text;
   return (
+    // A row, so the plate gives way by `flexShrink`: held back by `maxWidth` its words are measured as one long line.
     <View style={{
-      flex: 1, justifyContent: "center",
-      alignItems: item.align === "left" ? "flex-start" : item.align === "right" ? "flex-end" : "center",
+      width, ...(onHeight ? { position: "absolute", left: 0, top: -FREE, bottom: -FREE } : { flex: 1 }), flexDirection: "row", alignItems: "center",
+      justifyContent: item.align === "left" ? "flex-start" : item.align === "right" ? "flex-end" : "center",
     }}>
-      <View style={{ maxWidth: "100%", maxHeight: "100%", paddingHorizontal: padding,
-        paddingVertical: padding * 0.6 }}>
+      <View onLayout={onHeight && (event => onHeight(event.nativeEvent.layout.height / scale))}
+        style={{ flexShrink: 1, flexGrow: bg ? 0 : 1, maxHeight: "100%", paddingHorizontal: padding, paddingVertical: padding * 0.6 }}>
         {bg && <View style={[StyleSheet.absoluteFill, {
           backgroundColor: bg.color, opacity: bg.opacity, borderRadius: bg.radius * scale,
         }]} />}
-        <Text allowFontScaling={false} adjustsFontSizeToFit style={{
+        <Text allowFontScaling={false} adjustsFontSizeToFit={!onHeight} style={{
           ...boardFont(item), fontStyle: item.italic ? "italic" : "normal",
           fontSize: item.size * scale, color: item.color, textAlign: item.align,
           lineHeight: item.size * item.lineHeight * scale, letterSpacing: item.letterSpacing * scale,
-          includeFontPadding: false, maxHeight: Math.max(1, item.height * scale - padding * 1.2),
-        }}>{item.text}</Text>
+          includeFontPadding: false, maxHeight: onHeight ? undefined : Math.max(1, item.height * scale - padding * 1.2),
+        }}>{words}</Text>
       </View>
     </View>
   );
@@ -89,13 +99,18 @@ function photoFrame(frame: VisionBoardImageItem["frame"], scale: number): ViewSt
   }
 }
 
-export function BoardItemArt({ item, scale, source, onAssetStatus }: {
+export function BoardItemArt({ item, scale, source, onAssetStatus, onTextHeight }: {
   item: VisionBoardItem;
   scale: number;
   source?: ImageSource | number;
   onAssetStatus?: (status: BoardAssetStatus) => void;
+  /**
+   * For a notebook's note: its letters keep their size and the plate hugs them, running past the box
+   * when they must, as on the web. Called with the height they take, in canvas units.
+   */
+  onTextHeight?: TextHeight;
 }) {
-  if (item.kind === "text") return <TextArt item={item} scale={scale} />;
+  if (item.kind === "text") return <TextArt item={item} scale={scale} onHeight={onTextHeight} />;
   const art = item.kind === "sticker" ? STICKER_ART[item.asset] : null;
   if (art?.kind === "path") {
     return <Svg width="100%" height="100%" viewBox="0 0 100 100">

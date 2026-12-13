@@ -100,7 +100,9 @@
   and copy. Diverge only where the platform demands it (bottom tab bar, bottom sheets instead of popovers,
   keyboard handling, 44dp touch targets).
 - [x] **Art comes straight from `apps/web/public`** through `apps/mobile/src/lib/art.ts`; do not copy images
-  into the mobile app. Icons are Solar via `@solar-icons/react-native` (same import paths as the web).
+  into the mobile app. The one exception is art the web draws in the browser (SVG turbulence, blur, a variable
+  font axis), which React Native cannot draw: a script bakes it into `apps/mobile/assets/`, see the notebook
+  entry below. Icons are Solar via `@solar-icons/react-native` (same import paths as the web).
 - [x] **Premium is sold only on `/premium`, through App Store / Google Play** (`src/lib/store-purchases.ts`,
   RevenueCat). The buy button shows only while the backend opens the student store channel
   (`PlanDto.storePurchaseEnabled`) and the build carries a RevenueCat key; PREMIUM badges, trial cards and
@@ -126,6 +128,24 @@
 - **Android device QA** uses [Maestro CLI and its MCP server](https://docs.maestro.dev/get-started/maestro-mcp). Start the Android emulator and confirm that `adb devices -l` lists it before using `maestro mcp`. On Windows, use the Android SDK `platform-tools` path when ADB is missing from PATH.
 
 ## Geliştirmeler (timeline)
+
+- **2026-12-13 — Notebooks redesign (`apps/mobile`).** The desk, the book, the page editor, the mistake list and the
+  review deck follow the web. Spec and plan: `docs/superpowers/{specs,plans}/2026-12-12-mobile-notebooks-redesign*.md`;
+  what it does for a student is in [coaching.md](../features/coaching.md).
+  - **Baked textures.** Wood, room, sun and cover materials in `assets/notebooks/` come from the web's own recipes. After
+    changing `desk-backdrop.tsx`, `notebook-surface.tsx` or `notebook-desk.css` on the web, run
+    `node scripts/bake-notebook-textures.mjs` from `apps/mobile`; after changing the printed face, run
+    `python scripts/bake-notebook-font.py`. Never edit the outputs by hand.
+  - **Scene frame.** `book-scene.tsx` owns the full-screen layout: `BookRoom` (backdrop and status bar), `BookFrame` (bar,
+    body, footer) and `BookSlot`, which measures the space that is left so the page always fits it. New notebook screens
+    go inside it and do not read window sizes.
+  - **Page saver.** `lib/notebook-saver.ts` outlives the page on screen, keeps the newest copy until the server has taken
+    exactly that one, and sends one page at a time. `use-page-saver.ts` flushes it on background and before leaving.
+    Put every page write through it.
+  - **Requests with a deadline.** `fetch` never gives up by itself on a phone. Wrap a write that blocks the screen in
+    `withDeadline` (`lib/with-deadline.ts`), and only one that bears being sent again.
+  - **Gotchas:** The last mounted `StatusBar` wins, also one on a screen still mounted underneath, so each scene sets its own.
+    `adb shell input` bypasses TalkBack; drive it through the emulator console (`event mouse`) to test focus order.
 
 - **2026-12-12 — Topluluk redesign (`apps/mobile`).** Akış first, three tabs, one bar, flat rows. Spec and plan:
   `docs/superpowers/{specs,plans}/2026-12-12-mobile-community-redesign*.md`; the visual rules are in `DESIGN.md` §11.

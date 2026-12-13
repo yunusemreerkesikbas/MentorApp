@@ -284,7 +284,7 @@ describe("identity (e2e)", () => {
     expect(wrongPass.body.message).toBe(unknown.body.message);
   });
 
-  it("refresh rotates the token; the old cookie is then rejected (reuse → 401)", async () => {
+  it("refresh rotates the token; the old cookie is rejected once its successor was used (reuse → 401)", async () => {
     const first = await request(app.getHttpServer())
       .post("/v1/auth/refresh")
       .set("Cookie", refreshCookie);
@@ -292,16 +292,22 @@ describe("identity (e2e)", () => {
     const newCookie = (first.headers["set-cookie"]?.[0] ?? "").split(";")[0]!;
     expect(newCookie).not.toBe(refreshCookie);
 
+    const second = await request(app.getHttpServer())
+      .post("/v1/auth/refresh")
+      .set("Cookie", newCookie);
+    expect(second.status).toBe(200);
+    const latestCookie = (second.headers["set-cookie"]?.[0] ?? "").split(";")[0]!;
+
     // Replay the OLD cookie → reuse detection kicks in.
     const replay = await request(app.getHttpServer())
       .post("/v1/auth/refresh")
       .set("Cookie", refreshCookie);
     expect(replay.status).toBe(401);
 
-    // Family revoked → even the NEW cookie is now dead.
+    // Family revoked → even the LATEST cookie is now dead.
     const afterTheft = await request(app.getHttpServer())
       .post("/v1/auth/refresh")
-      .set("Cookie", newCookie);
+      .set("Cookie", latestCookie);
     expect(afterTheft.status).toBe(401);
   });
 
@@ -325,7 +331,7 @@ describe("identity (e2e)", () => {
     expect(again.status).toBe(204);
   });
 
-  it("parallel refresh treats the loser as replay and leaves no valid descendant", async () => {
+  it("parallel refreshes both succeed, but using both answers is replay and ends the session", async () => {
     const login = await request(app.getHttpServer()).post("/v1/auth/login").send({ email, password });
     expect(login.status).toBe(200);
     const cookie = (login.headers["set-cookie"]?.[0] ?? "").split(";")[0]!;
@@ -333,9 +339,12 @@ describe("identity (e2e)", () => {
       request(app.getHttpServer()).post("/v1/auth/refresh").set("Cookie", cookie),
       request(app.getHttpServer()).post("/v1/auth/refresh").set("Cookie", cookie),
     ]);
-    expect([a.status, b.status].sort()).toEqual([200, 401]);
-    const winner = a.status === 200 ? a : b;
+    expect([a.status, b.status].sort()).toEqual([200, 200]);
+    const [cookieA, cookieB] = [a, b].map((answer) => (answer.headers["set-cookie"]?.[0] ?? "").split(";")[0]!);
+    const winner = await request(app.getHttpServer()).post("/v1/auth/refresh").set("Cookie", cookieA!);
+    expect(winner.status).toBe(200);
     const successor = (winner.headers["set-cookie"]?.[0] ?? "").split(";")[0]!;
+    expect((await request(app.getHttpServer()).post("/v1/auth/refresh").set("Cookie", cookieB!)).status).toBe(401);
     expect((await request(app.getHttpServer()).get("/v1/users/me")
       .set("Authorization", `Bearer ${winner.body.accessToken}`)).status).toBe(401);
     expect((await request(app.getHttpServer()).post("/v1/auth/refresh").set("Cookie", successor)).status).toBe(401);

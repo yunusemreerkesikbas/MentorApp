@@ -36,7 +36,7 @@ import type {
   VisionBoardTextItem,
 } from "@mentor/types";
 import { NOTEBOOK_PAGE_CANVAS, type NotebookPageItem } from "@mentor/types";
-import type { NotebookCoverDoc } from "@mentor/types";
+import type { NotebookCoverDoc, VisionSticker } from "@mentor/types";
 import { NOTEBOOK_MAX_PAGES } from "@mentor/validation";
 import { usePremiumPaywall } from "@/lib/premium-paywall";
 
@@ -57,7 +57,6 @@ import { NotebookClosedCover, NotebookCoverRoom } from "./notebook-closed-cover"
 import { useNotebookContents } from "./use-notebook-contents";
 import { NotebookInkLayer } from "@/components/notebook/notebook-ink-layer";
 import { useInkDraw } from "@/components/notebook/use-ink-draw";
-import {} from "@/lib/notebook-ink";
 import { NotebookInkToolbar } from "./notebook-ink-toolbar";
 import { useNotebookInkSettings } from "./use-notebook-ink-settings";
 import {
@@ -113,7 +112,8 @@ import {
   createNoteItem,
   createStickerItem,
   entrySlot,
-} from "@/lib/notebook-layout";
+} from "@mentor/core/notebook-layout";
+import { pageLimit, type NotebookPageLimit } from "@mentor/core/notebook-page-reducer";
 import type { NotebookDrop } from "@/lib/notebook-drop";
 import { useItemGesture } from "@/components/stage/use-item-gesture";
 import { SelectionOverlay } from "@/components/stage/selection-overlay";
@@ -125,7 +125,7 @@ import { useNotebookPage } from "./use-notebook-page";
 import { NotebookContentSkeleton } from "./notebook-content-skeleton";
 import { NotebookReviewPanel } from "./notebook-review-panel";
 import { useMentorToast } from "@/lib/mentor-toast";
-import { reviewFeedback } from "@/lib/notebook-review-deck";
+import { reviewFeedback } from "@mentor/core/notebook-review-deck";
 import { NotebookEntryEditDialog } from "./notebook-entry-edit-dialog";
 import { NotebookRemoveChoiceDialog } from "./notebook-remove-choice-dialog";
 import { useNotebookPageTransfer } from "./use-notebook-page-transfer";
@@ -140,6 +140,14 @@ const PANEL_TITLE_KEYS = {
   text: "sidebar_note",
   draw: "sidebar_draw",
 } as const satisfies Record<NotebookPanelCategory, string>;
+
+/** Why something did not fit, in the student's words: both ink caps are the same "no room to draw". */
+const PAGE_FULL_KEYS = {
+  entries: "page_full_entries",
+  items: "page_full_items",
+  strokes: "page_full_ink",
+  points: "page_full_ink",
+} as const satisfies Record<NotebookPageLimit, string>;
 
 interface ExamContext {
   id: string;
@@ -239,6 +247,21 @@ export function NotebookShell({ notebookId }: { notebookId?: string }) {
 
   const leftPage = useNotebookPage(EMPTY_PAGE);
   const rightPage = useNotebookPage(EMPTY_PAGE);
+  const leftDoc = leftPage.state.doc;
+  const rightDoc = rightPage.state.doc;
+  const showInfo = toast.info;
+  /**
+   * Asked before every add, whichever way it comes in. The reducer refuses what the server would,
+   * so without this the card, the sticker or the line would simply not appear.
+   */
+  const hasRoom = useCallback(
+    (side: Side, add: Parameters<typeof pageLimit>[1]) => {
+      const limit = pageLimit(side === "left" ? leftDoc : rightDoc, add);
+      if (limit) showInfo({ title: t(PAGE_FULL_KEYS[limit]) });
+      return !limit;
+    },
+    [leftDoc, rightDoc, showInfo, t],
+  );
   const leftGesture = useItemGesture<NotebookPageItem>({
     patch: leftPage.patch,
     checkpoint: leftPage.checkpoint,
@@ -265,7 +288,9 @@ export function NotebookShell({ notebookId }: { notebookId?: string }) {
     color: ink.color,
     size: ink.size,
     opacity: ink.opacity,
-    onStroke: leftPage.addStroke,
+    onStroke: (stroke) => {
+      if (hasRoom("left", { stroke })) leftPage.addStroke(stroke);
+    },
     onErase: leftPage.eraseStrokes,
     getStrokes: () => leftPage.state.doc.ink,
   });
@@ -274,7 +299,9 @@ export function NotebookShell({ notebookId }: { notebookId?: string }) {
     color: ink.color,
     size: ink.size,
     opacity: ink.opacity,
-    onStroke: rightPage.addStroke,
+    onStroke: (stroke) => {
+      if (hasRoom("right", { stroke })) rightPage.addStroke(stroke);
+    },
     onErase: rightPage.eraseStrokes,
     getStrokes: () => rightPage.state.doc.ink,
   });
@@ -848,14 +875,24 @@ export function NotebookShell({ notebookId }: { notebookId?: string }) {
    * into is deleted on blur (`handleTextEditDone`) rather than ever being saved blank.
    */
   const handleAddNote = useCallback(() => {
-    const item = createNoteItem("", focused.state.doc.items);
+    const item = createNoteItem(crypto.randomUUID(), "", focused.state.doc.items);
+    if (!hasRoom(focusedSide, { item })) return;
     focused.dispatch({ type: "add", item });
     setEditingText({ id: item.id, side: focusedSide });
     // Mirrors the vision board opening its "Metin" category the moment a text item exists — the
     // font/size/plate/spacing controls show up right alongside the in-place typing box.
     setActivePanel("text");
     setDetailCollapsed(false);
-  }, [focused, focusedSide]);
+  }, [focused, focusedSide, hasRoom]);
+
+  /** A sticker from the panel, onto the focused page. */
+  const handleAddSticker = useCallback(
+    (asset: VisionSticker) => {
+      const item = createStickerItem(crypto.randomUUID(), asset, focused.state.doc.items);
+      if (hasRoom(focusedSide, { item })) focused.dispatch({ type: "add", item });
+    },
+    [focused, focusedSide, hasRoom],
+  );
 
   /**
    * Selecting an item on either page — same shape as the vision board's own `handleSelect`. A text
@@ -962,7 +999,8 @@ export function NotebookShell({ notebookId }: { notebookId?: string }) {
    *
    * The entry row already exists at this point — placing it only records where its card sits, and
    * the autosave effect persists that. Without a spot, the card takes the first free one on the page
-   * (`entrySlot`); a page is never "full", the student decides what goes where.
+   * (`entrySlot`). Past twelve cards the page takes no more: the card stays in the index, saved and
+   * waiting for a page with room, and the student is told so.
    */
   /** The placement itself, without deciding what the side panel should do afterwards. */
   const placeEntryOnPage = useCallback(
@@ -974,17 +1012,16 @@ export function NotebookShell({ notebookId }: { notebookId?: string }) {
       const side = at?.side ?? (isMobile ? mobileSide : focusedSide);
       const page = side === "left" ? leftPage : rightPage;
       const slot = entrySlot(page.state.doc.items, aspect);
-      page.dispatch({
-        type: "add",
-        item: {
-          ...slot,
-          ...(at ? centredAt(at.point, slot) : null),
-          id: crypto.randomUUID(),
-          kind: "entry",
-          entryId: entry.id,
-          opacity: 1,
-        },
-      });
+      const item: NotebookPageItem = {
+        ...slot,
+        ...(at ? centredAt(at.point, slot) : null),
+        id: crypto.randomUUID(),
+        kind: "entry",
+        entryId: entry.id,
+        opacity: 1,
+      };
+      if (!hasRoom(side, { item })) return;
+      page.dispatch({ type: "add", item });
       const setMeta = side === "left" ? setLeftMeta : setRightMeta;
       setMeta((current) =>
         current
@@ -992,7 +1029,7 @@ export function NotebookShell({ notebookId }: { notebookId?: string }) {
           : current,
       );
     },
-    [isMobile, mobileSide, focusedSide, leftPage, rightPage],
+    [isMobile, mobileSide, focusedSide, leftPage, rightPage, hasRoom],
   );
 
   const handleCreated = useCallback(
@@ -1192,11 +1229,9 @@ export function NotebookShell({ notebookId }: { notebookId?: string }) {
       setFocusedSide(side);
       const page = side === "left" ? leftPage : rightPage;
       if (drop.kind === "sticker") {
-        const item = createStickerItem(drop.asset, page.state.doc.items);
-        page.dispatch({
-          type: "add",
-          item: { ...item, ...centredAt(point, item) },
-        });
+        const sticker = createStickerItem(crypto.randomUUID(), drop.asset, page.state.doc.items);
+        const item = { ...sticker, ...centredAt(point, sticker) };
+        if (hasRoom(side, { item })) page.dispatch({ type: "add", item });
         return;
       }
       if (drop.kind === "entry") {
@@ -1245,7 +1280,7 @@ export function NotebookShell({ notebookId }: { notebookId?: string }) {
       setActivePanel("add");
       setDetailCollapsed(false);
     },
-    [leftPage, rightPage, placeEntryOnPage, placedEntryIds, overview, openPaywall, t],
+    [leftPage, rightPage, placeEntryOnPage, placedEntryIds, overview, openPaywall, hasRoom, t],
   );
 
   const transfer = useNotebookPageTransfer({
@@ -1262,6 +1297,7 @@ export function NotebookShell({ notebookId }: { notebookId?: string }) {
     rightMeta,
     setLeftMeta,
     setRightMeta,
+    hasRoom: (side, item) => hasRoom(side, { item }),
     onTransferred: (itemId) =>
       setEditingText((current) => (current?.id === itemId ? null : current)),
     onDrop: (side, drop, point) => void handlePageDrop(side, drop, point),
@@ -1867,15 +1903,7 @@ export function NotebookShell({ notebookId }: { notebookId?: string }) {
                           limits={overview?.limits}
                           onCreated={handleCreated}
                           droppedPhoto={droppedPhoto}
-                          onAddSticker={(asset) =>
-                            focused.dispatch({
-                              type: "add",
-                              item: createStickerItem(
-                                asset,
-                                focused.state.doc.items,
-                              ),
-                            })
-                          }
+                          onAddSticker={handleAddSticker}
                           onSetPaper={(paper) =>
                             focused.dispatch({ type: "setPaper", paper })
                           }

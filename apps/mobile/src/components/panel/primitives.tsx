@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import {
   Platform,
   Pressable,
@@ -188,6 +188,7 @@ export interface SheetAction {
   onPress: () => void;
   /** "danger" draws the label in the danger colour (e.g. "Sil"). */
   tone?: "danger";
+  Icon?: ComponentType<{ size: number; color: string }>;
 }
 
 /**
@@ -243,17 +244,20 @@ export function ActionSheet({
   title,
   actions,
   onClose,
+  onDismiss,
 }: {
   title: string | null;
   actions: SheetAction[];
   onClose: () => void;
+  /** iOS only: the sheet has finished closing, so the next modal may open (`createDismissQueue`). */
+  onDismiss?: () => void;
 }) {
   const { palette } = useThemeTokens();
   const [dismiss] = useState(() => createDismissQueue(Platform.OS));
 
   return (
     <BottomSheet visible={title !== null} onClose={onClose} closeLabel={title ?? ""}
-      onDismiss={dismiss.flush}>
+      onDismiss={() => { dismiss.flush(); onDismiss?.(); }}>
       <AppText numberOfLines={2} style={styles.sheetTitle}>
         {title}
       </AppText>
@@ -271,6 +275,7 @@ export function ActionSheet({
             { backgroundColor: pressed ? palette.surfaceHover : palette.surfaceAlt },
           ]}
         >
+          {action.Icon ? <action.Icon size={22} color={action.tone === "danger" ? palette.danger : palette.main} /> : null}
           <AppText
             tone={action.tone === "danger" ? "danger" : "main"}
             style={styles.sheetActionLabel}

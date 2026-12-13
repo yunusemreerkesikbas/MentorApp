@@ -4,6 +4,7 @@ import { ConfigService } from "@nestjs/config";
 import * as argon2 from "argon2";
 import { OAuth2Client } from "google-auth-library";
 import { UserRole } from "@mentor/types";
+import { googleOAuthReturnToSchema } from "@mentor/validation";
 import type { AuthResult } from "./auth.service";
 import { toAuthUser } from "./auth.service";
 import { ConfigRegistryService } from "../../../common/config/config-registry.service";
@@ -314,7 +315,7 @@ export class GoogleAuthService {
 }
 
 function sanitizeReturnTo(value: string): string {
-  return /^\/(?!\/)[a-z0-9/_-]*(?:\?section=phone)?$/i.test(value) ? value : "/dashboard";
+  return googleOAuthReturnToSchema.safeParse(value).success ? value : "/dashboard";
 }
 
 function displayNameFromGoogle(name: string | undefined, email: string): string {

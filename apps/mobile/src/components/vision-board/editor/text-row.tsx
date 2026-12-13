@@ -1,8 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Keyboard, TextInput, View } from "react-native";
-import type { BoardAction } from "@mentor/core/board-reducer";
 import type { VisionBoardTextItem } from "@mentor/types";
-import { finishTextEdit } from "../../../lib/board-editor.js";
+import { finishTextEdit, type TextEditAction } from "../../../lib/board-editor.js";
 import { fontFamilyFor } from "../../../lib/fonts.js";
 import { useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
@@ -16,7 +15,7 @@ export type TextSession = { id: string; original: string; value: string; fresh: 
  * The session state lives in the screen, because autosave has to wait while it is open.
  */
 export function useTextEdit(session: TextSession | null, setSession: (next: TextSession | null) => void,
-  dispatch: (action: BoardAction) => void) {
+  dispatch: (action: TextEditAction) => void) {
   const closed = useRef<TextSession | null>(null);
 
   function open(item: VisionBoardTextItem, fresh = false) {
@@ -62,7 +61,9 @@ export function useTextEdit(session: TextSession | null, setSession: (next: Text
 }
 
 /** The input bar that rides on the keyboard while a text is edited; the board stays in view above it. */
-export function TextRow({ value, selectAll, onChange, onDone }: {
+export function TextRow({ label, value, selectAll, onChange, onDone }: {
+  /** What is being written, when it is not a text of the collage. */
+  label?: string;
   value: string;
   /** The Metin tab's placeholder words: typing replaces them. */
   selectAll: boolean;
@@ -76,7 +77,7 @@ export function TextRow({ value, selectAll, onChange, onDone }: {
     backgroundColor: palette.surface, borderTopWidth: 1, borderTopColor: palette.border,
   }}>
     <TextInput autoFocus value={value} onChangeText={onChange} selectTextOnFocus={selectAll} maxLength={280} multiline
-      accessibilityLabel={t("textField")} placeholder={t("textField")} placeholderTextColor={palette.muted}
+      accessibilityLabel={label ?? t("textField")} placeholder={label ?? t("textField")} placeholderTextColor={palette.muted}
       style={{
         flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: space.md, paddingVertical: space.sm,
         fontSize: 16, fontFamily: fontFamilyFor("400"), color: palette.main, backgroundColor: palette.bg,

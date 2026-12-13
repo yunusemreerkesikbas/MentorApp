@@ -1,69 +1,82 @@
-import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useEffect, useState, type ComponentType } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Pattern, Rect, Stop } from "react-native-svg";
+import { StatusBar } from "expo-status-bar";
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Pattern, Polygon, Rect, Stop } from "react-native-svg";
+import { lightThemeTokens } from "@mentor/ui/tokens";
 import { deskPuhuArt } from "../../lib/art.js";
-import { hashSeed } from "../../lib/notebooks-view.js";
+import { notebookArt } from "../../lib/notebook-art.js";
+import { WOOD_TILE, woodTiles } from "../../lib/notebooks-view.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
-import { AppText, Button } from "../ui/index.js";
-
-/** A notebook page is paper in both themes (web `notebook-paper`). */
-const PAPER = { paper: "#fbf6ea", paperInk: "#1f2433", paperInkSoft: "#6a5f4f", paperRule: "rgba(110,90,60,0.22)" } as const;
+import { AppText, Button, type AppTextProps } from "../ui/index.js";
+import { BOOK_EDGE, BOOK_RATIO, bookShadow } from "./notebook-book.js";
 
 /** Web `notebook-desk.css` room colours, day and night. The desk is a scene, not app chrome. */
 const ROOM = {
-  light: { wallTop: "#e9e3f1", wallMid: "#f2ece4", wallBottom: "#efe5d8", dots: "rgba(150,110,60,0.09)", wallShade: "rgba(90,60,30,0.22)",
-    wood: "#b88757", woodEdge: "#d4a77a", shadeTop: 0.32, shadeBottom: 0.16, ink: "#1d1a16", inkSoft: "#5d5348", frame: "#8a6a4f",
-    skyTop: "#8fcaf7", skyBottom: "#eaf6ff", hillFar: "#8dbf8a", hillNear: "#a9d1a0", chip: "rgba(255,255,255,0.72)", chipInk: "#2a2118", shadow: 0.28, ...PAPER },
-  dark: { wallTop: "#121731", wallMid: "#1b2040", wallBottom: "#211d34", dots: "rgba(255,214,150,0.11)", wallShade: "rgba(0,0,0,0.42)",
-    wood: "#4a2e1c", woodEdge: "#6b4630", shadeTop: 0.5, shadeBottom: 0.32, ink: "#f6ecdd", inkSoft: "#cdbba3", frame: "#2a1d15",
-    skyTop: "#0a1030", skyBottom: "#2e3b6c", hillFar: "#0b1028", hillNear: "#121a3a", chip: "rgba(251,245,233,0.92)", chipInk: "#2a2118", shadow: 0.5, ...PAPER },
+  light: { wallTop: "#e9e3f1", wallMid: "#f2ece4", wallBottom: "#efe5d8", dots: "rgba(150,110,60,0.09)", wallShade: "90,60,30", wallShadeMax: 0.22,
+    wood: "#b88757", woodEdge: "#d4a77a", woodShade: "linear-gradient(180deg, rgba(0,0,0,0.32) 0px, rgba(0,0,0,0.05) 140px, rgba(0,0,0,0) 45%, rgba(0,0,0,0.16) 100%)",
+    vignette: "radial-gradient(120% 95% at 47% 40%, rgba(60,40,20,0) 55%, rgba(60,40,20,0.16) 100%)", ink: "#1d1a16", inkSoft: "#5d5348", frame: "#8a6a4f",
+    skyTop: "#8fcaf7", skyBottom: "#eaf6ff", hillFar: "#8dbf8a", hillNear: "#a9d1a0", chip: "rgba(255,250,240,0.94)", chipInk: "#2a2118", shadow: "26,14,5", shadowStrength: 0.5 },
+  dark: { wallTop: "#121731", wallMid: "#1b2040", wallBottom: "#211d34", dots: "rgba(255,214,150,0.11)", wallShade: "0,0,0", wallShadeMax: 0.42,
+    wood: "#4a2e1c", woodEdge: "#6b4630", woodShade: "linear-gradient(180deg, rgba(0,0,0,0.5) 0px, rgba(0,0,0,0.08) 160px, rgba(0,0,0,0) 50%, rgba(0,0,0,0.32) 100%)",
+    vignette: "radial-gradient(120% 95% at 47% 42%, rgba(4,3,10,0.16) 40%, rgba(4,3,10,0.66) 100%)", ink: "#f6ecdd", inkSoft: "#cdbba3", frame: "#2a1d15",
+    skyTop: "#0a1030", skyBottom: "#2e3b6c", hillFar: "#0b1028", hillNear: "#121a3a", chip: "rgba(251,245,233,0.92)", chipInk: "#2a2118", shadow: "0,0,0", shadowStrength: 0.62 },
 } as const;
 export type DeskRoom = (typeof ROOM)["light"] | (typeof ROOM)["dark"];
 export function useDeskRoom(): DeskRoom {
   return ROOM[useThemeTokens().mode === "dark" ? "dark" : "light"];
 }
 
-/** Web phone layout: the wall band where the title hangs; the notebooks start lower. */
-export const WALL_H = 214;
-export const GRID_TOP = 286;
+/** The soft shadow of a paper chip or button lying on the scene. */
+export const DESK_LIFT = "0px 4px 10px rgba(0,0,0,0.18)";
 
-/** The room: dotted wall, window with sky and hills (stars and moon at night), sill, wooden desk. */
-export function DeskBackdrop({ width, height, room, dark }: { width: number; height: number; room: DeskRoom; dark: boolean }) {
+/** Web phone layout: the wall band where the title hangs. The desk begins at its foot. */
+export const WALL_H = 214;
+
+/**
+ * The room: dotted wall, window with sky and hills (stars and moon at night), sill, wooden desk.
+ * `wall` is the wall's height; the desk screen adds the status bar to it.
+ */
+export function DeskBackdrop({ width, height, room, dark, wall = WALL_H }: {
+  width: number; height: number; room: DeskRoom; dark: boolean; wall?: number;
+}) {
   const windowW = Math.max(110, Math.min(200, width * 0.29));
   const windowX = width * 0.67;
-  const windowH = WALL_H - 34;
-  const grain = Array.from({ length: 26 }, (_, index) => {
-    const seed = hashSeed(`grain-${index}`);
-    return { y: WALL_H + 10 + (seed % Math.max(1, height - WALL_H)), w: 0.6 + (seed % 3) * 0.4, o: 0.05 + (seed % 5) * 0.02 };
-  });
+  const windowH = wall - 34;
+  // `sun.webp` is drawn for a 113 dp window whose light starts at (78, 20) of the picture.
+  const sun = windowW / 113;
   return (
-    <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: "absolute", left: 0, top: 0, width, height }}>
-      <Svg width={width} height={height} style={{ position: "absolute" }}>
+    <View pointerEvents="none" importantForAccessibility="no-hide-descendants"
+      style={{ position: "absolute", left: 0, top: 0, width, height, overflow: "hidden" }}>
+      {/* Its own: a notebook page still open under the desk keeps the bar light for its dark wood. */}
+      <StatusBar style={dark ? "light" : "dark"} />
+      <Svg width={width} height={wall} style={{ position: "absolute" }}>
         <Defs>
           <LinearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={room.wallTop} /><Stop offset="0.7" stopColor={room.wallMid} /><Stop offset="1" stopColor={room.wallBottom} />
           </LinearGradient>
           <Pattern id="dots" width={28} height={28} patternUnits="userSpaceOnUse"><Circle cx={14} cy={14} r={1.4} fill={room.dots} /></Pattern>
           <LinearGradient id="wallShade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={room.wallShade} stopOpacity={0} /><Stop offset="1" stopColor={room.wallShade} />
-          </LinearGradient>
-          <LinearGradient id="woodShade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#000" stopOpacity={room.shadeTop} /><Stop offset="0.25" stopColor="#000" stopOpacity={0.05} />
-            <Stop offset="0.5" stopColor="#000" stopOpacity={0} /><Stop offset="1" stopColor="#000" stopOpacity={room.shadeBottom} />
+            <Stop offset="0" stopColor={`rgb(${room.wallShade})`} stopOpacity={0} />
+            <Stop offset="1" stopColor={`rgb(${room.wallShade})`} stopOpacity={room.wallShadeMax} />
           </LinearGradient>
         </Defs>
-        <Rect x={0} y={0} width={width} height={WALL_H + 24} fill="url(#wall)" />
-        <Rect x={0} y={0} width={width} height={WALL_H + 24} fill="url(#dots)" />
-        <Rect x={0} y={WALL_H - 64} width={width} height={64} fill="url(#wallShade)" />
-        <Rect x={0} y={WALL_H} width={width} height={height - WALL_H} fill={room.wood} />
-        {grain.map((line, index) => <Rect key={index} x={0} y={line.y} width={width} height={line.w} fill="#2a160a" opacity={line.o} />)}
-        <Rect x={0} y={WALL_H} width={width} height={height - WALL_H} fill="url(#woodShade)" />
-        <Rect x={0} y={WALL_H} width={width} height={7} fill={room.woodEdge} />
+        <Rect x={0} y={0} width={width} height={wall} fill="url(#wall)" />
+        <Rect x={0} y={0} width={width} height={wall} fill="url(#dots)" />
+        <Rect x={0} y={wall - 64} width={width} height={64} fill="url(#wallShade)" />
       </Svg>
+      <View style={{ position: "absolute", left: 0, top: wall, width, height: height - wall, overflow: "hidden", backgroundColor: room.wood }}>
+        {woodTiles(width, height - wall).map(tile =>
+          <Image key={`${tile.x}-${tile.y}`} source={dark ? notebookArt.wood.night : notebookArt.wood.day} contentFit="fill"
+            style={{ position: "absolute", left: tile.x, top: tile.y, ...WOOD_TILE }} />)}
+        <View style={{ height: 7, backgroundColor: room.woodEdge, boxShadow: "0px 2px 6px rgba(0,0,0,0.25)" }} />
+        <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: room.woodShade }]} />
+      </View>
+      {dark ? null : <Image source={notebookArt.sun} contentFit="fill"
+        style={{ position: "absolute", left: windowX - windowW * 0.18 - 78 * sun, top: wall + 14 - 20 * sun, width: 260 * sun, height: 190 * sun }} />}
       <View style={{ position: "absolute", left: windowX, top: -14, width: windowW, height: windowH, borderWidth: 12, borderTopWidth: 14,
-        borderColor: room.frame, borderRadius: 4, overflow: "hidden", elevation: 6, backgroundColor: room.skyTop }}>
-        <Svg width="100%" height="100%">
+        borderColor: room.frame, borderRadius: 4, overflow: "hidden", boxShadow: "0px 10px 30px rgba(0,0,0,0.3)", backgroundColor: room.skyTop }}>
+        <Svg width={windowW - 24} height={windowH - 26}>
           <Defs><LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={room.skyTop} /><Stop offset="1" stopColor={room.skyBottom} />
           </LinearGradient></Defs>
@@ -80,12 +93,25 @@ export function DeskBackdrop({ width, height, room, dark }: { width: number; hei
           </>}
           <Ellipse cx="22%" cy="97%" rx="38%" ry="35%" fill={room.hillFar} />
           <Ellipse cx="79%" cy="100%" rx="41%" ry="32%" fill={room.hillNear} />
+          {dark ? [[16, 72], [20, 75], [31, 69], [60, 78], [69, 75], [80, 80]].map(([x, y]) =>
+            <Rect key={`${x}-${y}`} x={`${x}%`} y={`${y}%`} width={4} height={5} rx={1} fill="#ffd27a" />) : null}
         </Svg>
         <View style={{ position: "absolute", top: 0, bottom: 0, left: "50%", marginLeft: -4, width: 8, backgroundColor: room.frame }} />
         <View style={{ position: "absolute", left: 0, right: 0, top: "44%", height: 8, backgroundColor: room.frame }} />
       </View>
-      <View style={{ position: "absolute", top: WALL_H - 52, left: windowX - 12, width: windowW + 24, height: 15, borderRadius: 3,
-        backgroundColor: room.frame, elevation: 4 }} />
+      <View style={{ position: "absolute", top: wall - 52, left: windowX - 12, width: windowW + 24, height: 15, borderRadius: 3,
+        backgroundColor: room.frame, boxShadow: "0px 6px 12px rgba(0,0,0,0.3)" }} />
+    </View>
+  );
+}
+
+/** Web `DeskLight`: the darker corners of the room and, at night, the lamp's warm pool. Lies over the notebooks and takes no touch. */
+export function DeskLight({ room, dark }: { room: DeskRoom; dark: boolean }) {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {dark ? <View style={{ position: "absolute", left: "-15%", top: "30%", width: "123%", height: "50%", mixBlendMode: "screen",
+        experimental_backgroundImage: "radial-gradient(closest-side, rgba(255,172,84,0.24), rgba(255,146,64,0.09) 55%, rgba(255,140,60,0) 100%)" }} /> : null}
+      <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: room.vignette }]} />
     </View>
   );
 }
@@ -140,28 +166,40 @@ export function DeskPuhu({ waving, still }: { waving: boolean; still: boolean })
 }
 
 /** Web `DeskPackage`: a new notebook in kraft paper tied with twine, the page's one "Yeni defter" control. */
-export function DeskPackageArt({ width, label }: { width: number; label: string }) {
+export function DeskPackageArt({ width, label, room }: { width: number; label: string; room: DeskRoom }) {
   const u = width / 100;
-  const height = width * (1527 / 1080);
-  const th = 3.4 * u;
+  const height = width * BOOK_RATIO;
+  const side = 3.4 * u * BOOK_EDGE.side;
+  const foot = 3.4 * u * BOOK_EDGE.foot;
+  const face = { position: "absolute" as const, width, height, borderRadius: 1.9 * u };
   return (
-    <View style={{ width: width + th, height: height + th }} importantForAccessibility="no-hide-descendants">
-      <View style={{ position: "absolute", left: th, top: th, width, height, borderRadius: 1.9 * u, backgroundColor: "#6e5232" }} />
-      <View style={{ position: "absolute", left: 5 * u, top: height, width: 93.5 * u, height: th, backgroundColor: "#9f7547" }} />
-      <View style={{ position: "absolute", left: width, top: 2.3 * u, width: th, height: 136.8 * u, backgroundColor: "#9f7547" }} />
-      <View style={{ position: "absolute", left: 0, top: 0, width, height, borderRadius: 1.9 * u, overflow: "hidden", backgroundColor: "#b88a58",
-        borderWidth: Math.max(1, 0.4 * u), borderColor: "rgba(0,0,0,0.16)" }}>
-        <View style={{ position: "absolute", left: 57.7 * u, top: 0, width: 4.2 * u, height: "100%", backgroundColor: "#e8d8b2" }} />
-        <View style={{ position: "absolute", left: 0, top: 80.8 * u, width: "100%", height: 4.2 * u, backgroundColor: "#e8d8b2" }} />
-        <Svg width={22.7 * u} height={17.3 * u} style={{ position: "absolute", left: 48.5 * u, top: 74.2 * u }}>
-          <Ellipse cx={5.8 * u} cy={8.65 * u} rx={5.8 * u * 0.62} ry={3.7 * u * 0.62} fill="#efe0bd" />
-          <Ellipse cx={16.9 * u} cy={8.65 * u} rx={5.8 * u * 0.62} ry={3.7 * u * 0.62} fill="#efe0bd" />
+    <View style={{ width: width + side, height: height + foot }} importantForAccessibility="no-hide-descendants">
+      <View style={[face, { left: side, top: foot, backgroundColor: "#6e5232", boxShadow: bookShadow(u, room) }]} />
+      <View style={{ position: "absolute", left: 5 * u, top: height, width: 93.5 * u, height: foot, backgroundColor: "#9f7547" }} />
+      <View style={[face, { left: 0, top: 0, overflow: "hidden", backgroundColor: "#b88a58", borderWidth: Math.max(1, 0.4 * u), borderColor: "rgba(0,0,0,0.16)" }]}>
+        <Image source={notebookArt.cover.kraft} contentFit="fill" style={StyleSheet.absoluteFill} />
+        <Svg width={width} height={height} viewBox={`0 0 100 ${100 * BOOK_RATIO}`} style={{ position: "absolute", left: 0, top: 0 }}>
+          <Defs>
+            <Pattern id="twineDown" width={10} height={1.7} patternUnits="userSpaceOnUse" patternTransform="rotate(-10)">
+              <Rect width={10} height={1.7} fill="#f3e6c6" /><Rect y={1.2} width={10} height={0.5} fill="#d6c196" />
+            </Pattern>
+            <Pattern id="twineAcross" width={10} height={1.7} patternUnits="userSpaceOnUse" patternTransform="rotate(80)">
+              <Rect width={10} height={1.7} fill="#f3e6c6" /><Rect y={1.2} width={10} height={0.5} fill="#d6c196" />
+            </Pattern>
+          </Defs>
+          <Rect x={57.7} y={0} width={4.2} height={100 * BOOK_RATIO} fill="url(#twineDown)" />
+          <Rect x={0} y={80.8} width={100} height={4.2} fill="url(#twineAcross)" />
+          <Ellipse cx={54.3} cy={82.85} rx={3.6} ry={2.3} fill="#efe0bd" />
+          <Ellipse cx={65.4} cy={82.85} rx={3.6} ry={2.3} fill="#efe0bd" />
         </Svg>
-        <View style={{ position: "absolute", left: 11.5 * u, top: 28.8 * u, width: 58 * u, height: 22.7 * u, paddingLeft: 9.6 * u,
-          paddingRight: 3.5 * u, justifyContent: "center", backgroundColor: "#fbf6ea", borderTopLeftRadius: 11 * u, borderBottomLeftRadius: 11 * u,
+        <View style={{ position: "absolute", left: 11.5 * u, top: 28.8 * u, width: 47 * u, height: 22.7 * u, justifyContent: "center",
           transform: [{ rotate: "-8deg" }] }}>
-          {/* Wider than the web tag, which clips its label: Android under-measures Caveat and a cut "Yeni de…" reads as a bug. */}
-          <Text allowFontScaling={false} style={{ fontFamily: "Caveat_700Bold", fontSize: 8.8 * u, color: "#2a2118" }}>{label}</Text>
+          <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
+            <Polygon points="18,0 100,0 100,100 18,100 0,50" fill="#fbf6ea" />
+          </Svg>
+          {/* Wider than its tag: Android under-measures Caveat and a cut "Yeni de…" reads as a bug. */}
+          <Text allowFontScaling={false} numberOfLines={1} style={{ width: 60 * u, marginLeft: 9.6 * u, fontFamily: "Caveat_700Bold",
+            fontSize: (label.length > 11 ? 7.2 : 8.8) * u, color: "#2a2118" }}>{label}</Text>
         </View>
       </View>
     </View>
@@ -175,21 +213,37 @@ export function DeskNotice({ room, message, action, onAction, disabled }: {
   const { space } = useThemeTokens();
   return (
     <View accessibilityRole="alert" style={{ alignSelf: "center", maxWidth: 320, gap: space.sm, padding: space.md, borderRadius: 6,
-      backgroundColor: room.chip, transform: [{ rotate: "-0.6deg" }], elevation: 6 }}>
+      backgroundColor: room.chip, transform: [{ rotate: "-0.6deg" }], boxShadow: DESK_LIFT }}>
       <AppText style={{ color: room.chipInk }}>{message}</AppText>
       <Button label={action} variant="secondary" disabled={disabled} onPress={onAction} />
     </View>
   );
 }
 
-/** Web `desk-more`: the chip that brings the next page of notebooks onto the desk. */
-export function DeskChip({ room, label, onPress, loading }: { room: DeskRoom; label: string; onPress: () => void; loading?: boolean }) {
+/**
+ * The words of a chip that is only as wide as its words. Android can measure such a text a pixel short
+ * and drop its last word; the closing space is that pixel, taken back from the chip's side.
+ */
+export function SnugText({ children, style, ...rest }: AppTextProps & { children: string }) {
+  return <AppText {...rest} style={[{ flexShrink: 1, marginRight: -3, fontSize: 14, lineHeight: 20 }, style]}>{children + " "}</AppText>;
+}
+
+/**
+ * A paper chip lying on the scene: the next page of notebooks on the desk (web `desk-more`), and what
+ * an open notebook offers under its contents. `due` is the blue one that calls to today's reviews.
+ */
+export function DeskChip({ room, label, onPress, loading, disabled, due, Icon }: {
+  room: DeskRoom; label: string; onPress: () => void; loading?: boolean; disabled?: boolean; due?: boolean;
+  Icon?: ComponentType<{ size: number; color: string }>;
+}) {
   const { space, touchTargets } = useThemeTokens();
+  const off = loading || disabled;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ busy: loading }} disabled={loading} onPress={onPress}
-      style={{ alignSelf: "center", minHeight: touchTargets.min, justifyContent: "center", paddingHorizontal: space.lg, borderRadius: 999,
-        backgroundColor: room.chip, opacity: loading ? 0.6 : 1, elevation: 6 }}>
-      <AppText variant="cardTitle" style={{ color: room.chipInk }}>{label}</AppText>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ busy: loading, disabled: off }} disabled={off} onPress={onPress}
+      style={{ alignSelf: "center", minHeight: touchTargets.min, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: space.md, paddingVertical: space.xs,
+        borderRadius: 999, backgroundColor: due ? lightThemeTokens.progressTrack : room.chip, opacity: off ? 0.6 : 1, boxShadow: DESK_LIFT }}>
+      {Icon ? <Icon size={18} color={due ? "#1d5f93" : room.chipInk} /> : null}
+      <SnugText style={{ fontWeight: "800", color: room.chipInk }}>{label}</SnugText>
     </Pressable>
   );
 }

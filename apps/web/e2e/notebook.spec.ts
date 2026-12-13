@@ -873,7 +873,7 @@ test("fotoğraflı kart sadece görseli gösterir; tıklayınca tam ekran önizl
  * Drawing, end to end.
  *
  * The stroke geometry, the simplification and the eraser hit-test all have unit tests
- * (`src/lib/notebook-ink.spec.ts`), and the undo/redo/erase actions have reducer tests. None of
+ * (`packages/core/src/notebook-pen.spec.ts`), and the undo/redo/erase actions have reducer tests. None of
  * them can answer the questions this covers: does a real drag on a real page produce ink, does the
  * ink reach the server, and does the eraser find what the pen left.
  */
@@ -1631,6 +1631,48 @@ test("kalabalık sayfa da kart alır: 'sayfa doldu' yok, kart sayfanın içinde 
   const last = [...api.savedPages].reverse().find((p) => p.index === 0)!;
   const added = (last.doc as { items: Array<{ y: number; height: number }> }).items.at(-1)!;
   expect(added.y + added.height).toBeLessThanOrEqual(1527);
+});
+
+test("on iki kart dolunca on üçüncü sayfaya konmaz, nedeni yazılır", async ({ page }) => {
+  // The server refuses a page with a 13th card, and then nothing on that page saves again.
+  const entries = Array.from({ length: 13 }, (_, i) =>
+    makeEntry({ id: `cccccccc-2222-4222-8222-1111111111${10 + i}`, topicName: `Konu ${i}` }),
+  );
+  const full: NotebookPageDto = {
+    pageIndex: 0,
+    doc: {
+      version: 1,
+      paper: "ruled",
+      ink: [],
+      items: entries.slice(0, 12).map((entry, i) => ({
+        id: `dddddddd-2222-4222-8222-1111111111${10 + i}`,
+        kind: "entry" as const,
+        entryId: entry.id,
+        x: 170,
+        y: 60 + i * 110,
+        width: 800,
+        height: 100,
+        rotation: 0,
+        opacity: 1,
+        z: i + 1,
+      })),
+    },
+    entries: entries.slice(0, 12),
+  };
+  const api = await mockNotebookApi(page, { pages: { 0: full }, indexEntries: entries });
+  await page.goto("/yanlis-defteri");
+  await openToFirstSpread(page);
+  await ensureNotebookToolsOpen(page);
+  await page.getByRole("button", { name: "Ara", exact: true }).click();
+  await page.getByRole("button", { name: "Sayfaya yerleştir" }).click();
+
+  await expect(page.getByText("Bu sayfaya 12 kart sığıyor", { exact: false })).toBeVisible();
+  // The card was not lost: the index still offers to place it, on a page with room.
+  await expect(page.getByRole("button", { name: "Sayfaya yerleştir" })).toBeVisible();
+  // Past the autosave delay: the refused card never reached the page or the server.
+  await page.waitForTimeout(1_500);
+  expect(savedEntryCount(api.savedPages, 0)).toBe(-1);
+  expect(api.pageErrors).toEqual([]);
 });
 
 test("sticker ve dizin kartı sürüklenip istenen sayfaya bırakılır", async ({

@@ -26,7 +26,7 @@ type FailureReason = "no_code" | StudyRoomJoinFailure;
 /**
  * Redeems an invite link. Four paths, and the last one is the reason this page exists:
  * signed-in and onboarded → join and land at the table; signed in mid-onboarding → park the
- * invite and finish onboarding first; anonymous → park the invite and go sign up, arriving at
+ * invite and finish onboarding first; anonymous → park the invite and sign in, arriving at
  * the table afterwards. Failures explain themselves rather than dumping the user on a 404.
  *
  * The page is the table's front door: a card with Puhu while the seat is taken, a cut to black
@@ -72,7 +72,7 @@ export function RoomJoinShell() {
 
     if (status === "anonymous") {
       rememberPendingInvite(invitePath);
-      router.replace({ pathname: "/signup", query: { next: invitePath } });
+      router.replace({ pathname: "/login", query: { next: invitePath } });
       return;
     }
     if (!user || !hasCompletedOnboarding(user)) {

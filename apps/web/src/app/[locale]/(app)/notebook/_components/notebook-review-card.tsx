@@ -26,7 +26,7 @@ import { NOTEBOOK_NOTE_MAX_LENGTH } from "@mentor/validation";
 import { Link } from "@/i18n/navigation";
 import { FormError } from "@/components/form";
 import { NotebookCompactButton } from "@/components/notebook/notebook-compact-button";
-import { SWIPE_THRESHOLD_PX, swipeVerdict } from "@/lib/notebook-review-deck";
+import { SWIPE_THRESHOLD_PX, swipeVerdict } from "@mentor/core/notebook-review-deck";
 
 /**
  * One card in the review deck: question on the front, context on the back, answered by swiping it

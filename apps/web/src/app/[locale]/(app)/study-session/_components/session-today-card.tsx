@@ -114,6 +114,7 @@ export function SessionTodayCard({
     .map((s) => ({ id: s.id, minutes: Math.max(1, roundFocusMinutes(s.actualFocusSeconds)) }))
     .reverse();
   const abandoned = sessions.filter((s) => s.status === "ABANDONED").length;
+  const hasShortSession = sessions.some((s) => s.status === "COMPLETED" && s.countsAsFocusSession === false);
   // The session just finished, if it is in today's list: the bar grows from before it to now.
   const freshMinutes = completed.find((s) => s.id === freshSessionId)?.minutes ?? null;
   const stripLabel =
@@ -220,7 +221,11 @@ export function SessionTodayCard({
                   : t("today_empty_goal")}
               </p>
             ) : (
-              <p>{t("today_done", { count: completed.length })}</p>
+              <p>{completed.length === 0 && hasShortSession
+                ? t("today_short_session")
+                : completed.length === 0 && focused > 0
+                  ? t("today_focus_recorded")
+                  : t("today_done", { count: completed.length })}</p>
             )}
             {abandoned > 0 ? <p>{t("today_abandoned", { count: abandoned })}</p> : null}
           </div>

@@ -6,37 +6,37 @@ import {
   type CoachPersonalizationSignal as CoachPersonalizationSignalType,
 } from "@mentor/types";
 import { groundingFact } from "./grounding-fact";
+import { isPartialRecordedMoodLead, stripRecordedMoodLead } from "./coach-mood-policy";
 import type { PromptLocale } from "./prompt-locale";
 
-const MARKER_PREFIX = "<<PERSONALIZATION:";
 const MARKER_RE = /^\s*<<PERSONALIZATION:(RECENT_SESSIONS|TODAY_PLAN|MOOD|NONE)>>\s*/;
+const MARKERS = ["RECENT_SESSIONS", "TODAY_PLAN", "MOOD", "NONE"].map(
+  (signal) => `<<PERSONALIZATION:${signal}>>`,
+);
+type VisibleSignal = Exclude<CoachPersonalizationSignalType, "MOOD">;
 
 function isAvailable(
-  signal: CoachPersonalizationSignalType,
+  signal: VisibleSignal,
   personalization: CoachPersonalizationDto,
 ): boolean {
   if (signal === CoachPersonalizationSignal.RECENT_SESSIONS) {
     return personalization.recentSessions !== null;
   }
-  if (signal === CoachPersonalizationSignal.TODAY_PLAN) {
-    return personalization.todayPlan !== null;
-  }
-  return personalization.moodLevel !== null;
+  return personalization.todayPlan !== null;
 }
 
 function fallbackSignal(
   personalization: CoachPersonalizationDto,
-): CoachPersonalizationSignalType | null {
+): VisibleSignal | null {
   if (personalization.recentSessions) {
     return CoachPersonalizationSignal.RECENT_SESSIONS;
   }
   if (personalization.todayPlan) return CoachPersonalizationSignal.TODAY_PLAN;
-  if (personalization.moodLevel !== null) return CoachPersonalizationSignal.MOOD;
   return null;
 }
 
 function evidenceSentence(
-  signal: CoachPersonalizationSignalType,
+  signal: VisibleSignal,
   personalization: CoachPersonalizationDto,
   locale: PromptLocale,
 ): string | null {
@@ -47,17 +47,10 @@ function evidenceSentence(
       recentSessions: personalization.recentSessions,
     });
   }
-  if (signal === CoachPersonalizationSignal.TODAY_PLAN) {
-    return groundingFact({
-      signal: "TODAY_PLAN",
-      locale,
-      todayPlan: personalization.todayPlan,
-    });
-  }
   return groundingFact({
-    signal: "MOOD",
+    signal: "TODAY_PLAN",
     locale,
-    moodLevel: personalization.moodLevel,
+    todayPlan: personalization.todayPlan,
   });
 }
 
@@ -85,30 +78,30 @@ export function applyCoachPersonalizationMarker(
 ): { text: string; personalization: CoachPersonalizationDto } {
   const match = MARKER_RE.exec(text);
   const requested = match?.[1] ?? null;
-  const clean = match ? text.slice(match[0].length).trimStart() : text.trimStart();
+  const clean = stripRecordedMoodLead(match ? text.slice(match[0].length) : text);
   if (focusLine) {
     return {
       text: clean ? `${focusLine} ${clean}` : focusLine,
       personalization: withFocusEvidence(personalization, focusLine),
     };
   }
-  let signal: CoachPersonalizationSignalType | null = null;
+  let signal: VisibleSignal | null = null;
 
-  if (requested && requested !== "NONE") {
-    const candidate = requested as CoachPersonalizationSignalType;
-    if (isAvailable(candidate, personalization)) signal = candidate;
+  if (requested === "RECENT_SESSIONS" || requested === "TODAY_PLAN") {
+    if (isAvailable(requested, personalization)) signal = requested;
   } else if (
     !match &&
+    !personalization.strategyVersion &&
     personalization.mode === CoachPersonalizationMode.GROUNDED
   ) {
-    // Provider non-compliance must not turn a grounded reply back into an unverifiable generic claim.
+    // Older prompts required a rendered marker. V2 uses selected evidence in the prose.
     signal = fallbackSignal(personalization);
   }
 
   const sentence = signal
     ? evidenceSentence(signal, personalization, locale)
     : null;
-  const visible = sentence ? `${sentence} ${clean}` : clean;
+  const visible = sentence && clean ? `${sentence} ${clean}` : sentence ?? clean;
   return {
     text: visible,
     personalization: {
@@ -144,9 +137,10 @@ export function createPersonalizationMarkerFilter(
       if (resolved) return delta;
       pending += delta;
 
-      if (MARKER_RE.test(pending)) return resolve();
-      const trimmed = pending.trimStart();
-      if (MARKER_PREFIX.startsWith(trimmed)) return "";
+      const marker = MARKER_RE.exec(pending);
+      if (!marker && MARKERS.some((candidate) => candidate.startsWith(pending.trimStart()))) return "";
+      const lead = stripRecordedMoodLead(marker ? pending.slice(marker[0].length) : pending);
+      if (isPartialRecordedMoodLead(lead)) return "";
       return resolve();
     },
     flush(): string {

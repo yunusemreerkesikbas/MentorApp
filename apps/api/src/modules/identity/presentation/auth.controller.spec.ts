@@ -132,9 +132,9 @@ describe("separate web and admin refresh cookies", () => {
 });
 
 describe("Google callback error redirects", () => {
-  async function failWith(mode: "signup" | "login", locale: "tr" | "en") {
+  async function failWith(mode: "signup" | "login", locale: "tr" | "en", returnTo = "/dashboard") {
     const googleAuth = {
-      verifyState: vi.fn(() => ({ mode, locale, returnTo: "/dashboard" })),
+      verifyState: vi.fn(() => ({ mode, locale, returnTo })),
       callback: vi.fn(async () => {
         throw new DomainError(ErrorCode.AUTH_PILOT_INVITATION_REQUIRED, 403);
       }),
@@ -173,5 +173,11 @@ describe("Google callback error redirects", () => {
     expect(tr.pathname).toBe("/giris");
     expect(tr.searchParams.has("davet")).toBe(false);
     expect((await failWith("login", "en")).pathname).toBe("/en/login");
+  });
+
+  it("preserves validated study room invitations when Google sign-in fails", async () => {
+    const invite = "/masaya-katil?kod=MASA-A1B2C3";
+    expect((await failWith("login", "tr", invite)).searchParams.get("next")).toBe(invite);
+    expect((await failWith("login", "tr", `${invite}&next=//elsewhere.test`)).searchParams.has("next")).toBe(false);
   });
 });

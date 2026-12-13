@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { VisionBoardItem, VisionDto } from "@mentor/types";
+import type { NotebookPageItem, VisionBoardItem, VisionDto } from "@mentor/types";
 import { createStickerItem, createTextItem } from "@mentor/core/board-document";
 import { boardReducer, initialBoardState } from "@mentor/core/board-reducer";
 import {
   boardIsEmpty,
+  cornerScale,
   editorBackStep,
   finishTextEdit,
+  hitCorner,
   hitItem,
   normalizeRotation,
   scaleLimits,
@@ -70,6 +72,21 @@ describe("transformItem", () => {
     assert.equal(next.x, sticker.x + 30);
     assert.equal(next.y, sticker.y - 20);
     assert.equal(next.rotation, -160);
+  });
+});
+
+describe("a notebook page's items", () => {
+  const card: NotebookPageItem = { id: uid(7), kind: "entry", entryId: uid(8), x: 170, y: 100, width: 800, height: 300, rotation: 0, opacity: 1, z: 3 };
+
+  it("finds the card on top of a sticker", () => {
+    const sticker = { ...createStickerItem(uid(1), "STAR", []), x: 170, y: 100 };
+    assert.equal(hitItem([card, sticker], { x: 180, y: 110 }), card.id);
+  });
+
+  it("scales a card with its ratio and keeps what it points at", () => {
+    const next = transformItem(card, { dx: 0, dy: 0, scale: 0.5, rotation: 0 });
+    assert.equal(next.width / next.height, card.width / card.height);
+    assert.equal(next.kind === "entry" && next.entryId, uid(8));
   });
 });
 
@@ -141,5 +158,32 @@ describe("opening the editor", () => {
     const state = initialBoardState(openBoard(vision));
     assert.equal(state.past.length, 0);
     assert.equal(boardReducer(state, { type: "undo" }), state);
+  });
+});
+
+describe("a selected item's corners", () => {
+  const item = { id: "a", kind: "entry", x: 100, y: 100, width: 200, height: 100, rotation: 0, z: 1 };
+
+  it("answers to a finger near a corner, inside or just outside the box", () => {
+    assert.equal(hitCorner(item, { x: 105, y: 95 }, 40), true);
+    assert.equal(hitCorner(item, { x: 320, y: 215 }, 40), true);
+    assert.equal(hitCorner(item, { x: 200, y: 150 }, 40), false);
+  });
+
+  it("follows the item when it is turned", () => {
+    const turned = { ...item, rotation: 90 };
+    assert.equal(hitCorner(turned, { x: 250, y: 50 }, 20), true);
+    assert.equal(hitCorner(turned, { x: 100, y: 100 }, 20), false);
+  });
+
+  it("leaves the middle of a small item to dragging", () => {
+    const small = { ...item, width: 40, height: 40 };
+    assert.equal(hitCorner(small, { x: 120, y: 120 }, 60), false);
+    assert.equal(hitCorner(small, { x: 104, y: 104 }, 60), true);
+  });
+
+  it("pulling a corner away from the middle grows the item, going round it changes nothing", () => {
+    assert.equal(cornerScale(item, { x: 300, y: 200 }, { x: 400, y: 250 }), 2);
+    assert.equal(cornerScale(item, { x: 300, y: 150 }, { x: 200, y: 250 }), 1);
   });
 });

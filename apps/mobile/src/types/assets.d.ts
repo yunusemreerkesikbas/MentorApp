@@ -26,3 +26,9 @@ declare module "*.svg" {
   const assetId: number;
   export default assetId;
 }
+
+/** A bundled font file: `useFonts` loads the asset id. */
+declare module "*.ttf" {
+  const assetId: number;
+  export default assetId;
+}

@@ -47,6 +47,9 @@ const room = {
   ],
 };
 
+const INVITE_CODE = "MASA-A1B2C3";
+const INVITE_NEXT = `/join-room?kod=${INVITE_CODE}`;
+
 type Join = { status: number; code?: string };
 
 function json(route: Route, body: unknown, status = 200) {
@@ -62,8 +65,10 @@ function json(route: Route, body: unknown, status = 200) {
 }
 
 /** `joins` answers the join attempts in order; the last one repeats. */
-async function mockApi(page: Page, joins: Join[] = [{ status: 200 }]) {
+async function mockApi(page: Page, joins: Join[] = [{ status: 200 }], signedIn = true) {
   let attempt = 0;
+  let authenticated = signedIn;
+  const submittedCodes: string[] = [];
   await page.addInitScript(() =>
     window.localStorage.setItem("mentor.analytics-consent.v1", "rejected"),
   );
@@ -73,10 +78,17 @@ async function mockApi(page: Page, joins: Join[] = [{ status: 200 }]) {
     const method = request.method();
     if (method === "OPTIONS") return json(route, null, 204);
     if (method === "POST" && path === "/v1/auth/refresh") {
+      if (!authenticated) return json(route, { code: "AUTH_INVALID_REFRESH" }, 401);
+      return json(route, { accessToken: "test-token", expiresIn: 3600, user });
+    }
+    if (method === "POST" && path === "/v1/auth/login") {
+      authenticated = true;
       return json(route, { accessToken: "test-token", expiresIn: 3600, user });
     }
     if (method === "GET" && path === "/v1/users/me") return json(route, user);
+    if (method === "GET" && path === "/v1/auth/google/status") return json(route, { enabled: true });
     if (method === "POST" && path === "/v1/study-rooms/join") {
+      submittedCodes.push(request.postDataJSON().code);
       const answer = joins[Math.min(attempt, joins.length - 1)]!;
       attempt += 1;
       return answer.status === 200
@@ -100,6 +112,7 @@ async function mockApi(page: Page, joins: Join[] = [{ status: 200 }]) {
     }
     return json(route, null, 204);
   });
+  return submittedCodes;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -112,6 +125,40 @@ test("davet bağlantısı masaya götürür ve karşılama adresi temizlenir", a
 
   await expect(page.getByRole("heading", { name: "Sabah Kuşları" })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/seans/masa/${ROOM_ID}$`));
+});
+
+test("oturumu kapalı öğrenci giriş yapıp davet edildiği masaya gider", async ({ page }) => {
+  const submittedCodes = await mockApi(page, undefined, false);
+  const paths: string[] = [];
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) paths.push(new URL(frame.url()).pathname);
+  });
+  await page.goto(`/masaya-katil?kod=${INVITE_CODE}`);
+
+  await expect(page.getByRole("heading", { name: "Giriş yap" })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("next")).toBe(INVITE_NEXT);
+  expect(paths).not.toContain("/kayit");
+  expect(submittedCodes).toEqual([]);
+  await page.getByLabel("E-posta", { exact: true }).fill(user.email);
+  await page.locator('input[name="password"]').fill("Test-password");
+  await page.getByRole("button", { name: "Giriş yap", exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: room.name })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/seans/masa/${ROOM_ID}$`));
+  expect(submittedCodes).toEqual([INVITE_CODE]);
+});
+
+test("Google girişi masanın yerelleştirilmiş davet bağlantısını taşır", async ({ page }) => {
+  await mockApi(page, undefined, false);
+  await page.route("**/v1/auth/google/start?**", (route) => route.fulfill({ status: 204 }));
+  await page.goto(`/en/join-room?code=${INVITE_CODE}`);
+
+  await expect(page).toHaveURL(/\/en\/login\?next=/);
+  const [request] = await Promise.all([
+    page.waitForRequest("**/v1/auth/google/start?**"),
+    page.getByRole("button", { name: /Google/ }).click(),
+  ]);
+  expect(new URL(request.url()).searchParams.get("returnTo")).toBe(`/en/join-room?kod=${INVITE_CODE}`);
 });
 
 test("geçersiz kod nedenini söyler ve kodu elle girmeye götürür", async ({ page }) => {

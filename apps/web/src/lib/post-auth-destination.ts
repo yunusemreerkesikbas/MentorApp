@@ -1,3 +1,4 @@
+import { studyRoomInviteCodeSchema } from "@mentor/validation";
 import { routing, type Locale } from "@/i18n/routing";
 
 export {
@@ -11,6 +12,13 @@ export function readAuthNextParam(): string | null {
   if (typeof window === "undefined") return null;
   const next = new URLSearchParams(window.location.search).get("next");
   return next === null ? null : internalPathFromUrl(next);
+}
+
+export function readRoomInviteAuthCode(): string | null {
+  const [path, search] = readAuthNextParam()?.split("?") ?? [];
+  if (path !== "/join-room") return null;
+  const parsed = studyRoomInviteCodeSchema.safeParse(new URLSearchParams(search).get("kod"));
+  return parsed.success ? parsed.data : null;
 }
 
 /**

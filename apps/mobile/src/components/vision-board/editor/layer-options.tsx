@@ -21,7 +21,7 @@ type Patch = (patch: Partial<VisionBoardItem>) => void;
 type IconType = ComponentType<{ size?: number; color?: string }>;
 
 /** A choice with the 2 dp play-blue ring when it is the item's current value. */
-function Option({ label, selected, onPress, style, children }: {
+export function Option({ label, selected, onPress, style, children }: {
   label: string; selected: boolean; onPress: () => void; style?: object; children: ReactNode;
 }) {
   const { palette, radii } = useThemeTokens();
@@ -66,20 +66,25 @@ export function FontPanel({ item, onPatch }: { item: VisionBoardTextItem; onPatc
   </>;
 }
 
-export function ColorPanel({ item, onPatch }: { item: VisionBoardTextItem; onPatch: Patch }) {
+/** Named colour dots; the current one wears the ring. */
+export function Swatches({ colors, value, onPick }: { colors: readonly string[]; value: string | undefined; onPick: (color: string) => void }) {
   const t = useTranslations("visionBoard");
   const { palette, radii, space, touchTargets } = useThemeTokens();
   return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-    {TEXT_COLORS.map(color => {
-      const selected = item.color === color;
+    {colors.map(color => {
+      const selected = value === color;
       return <Pressable key={color} accessibilityRole="button" accessibilityState={{ selected }}
-        accessibilityLabel={t(`color_name_${COLOR_NAMES[color]}` as Key)} onPress={() => onPatch({ color })}
+        accessibilityLabel={t(`color_name_${COLOR_NAMES[color]}` as Key)} onPress={() => onPick(color)}
         style={{ width: touchTargets.comfortable, height: touchTargets.comfortable, padding: 3, borderRadius: radii.pill,
           borderWidth: 2, borderColor: selected ? palette.ctaPlayBg : "transparent" }}>
         <View style={{ flex: 1, borderRadius: radii.pill, backgroundColor: color, borderWidth: 1, borderColor: palette.border }} />
       </Pressable>;
     })}
   </View>;
+}
+
+export function ColorPanel({ item, onPatch }: { item: VisionBoardTextItem; onPatch: Patch }) {
+  return <Swatches colors={TEXT_COLORS} value={item.color} onPick={color => onPatch({ color })} />;
 }
 
 /** The photo itself in each frame, so the choice is a picture, not a word. */

@@ -4,12 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { NotebookInkStroke } from "@mentor/types";
 import { NOTEBOOK_PAGE_CANVAS } from "@mentor/types";
-import {
-  ERASER_RADIUS,
-  finalizeStroke,
-  hitStroke,
-  type InkToolId,
-} from "@/lib/notebook-ink";
+import { ERASER_RADIUS, hitStroke } from "@mentor/core";
+import { finalizeStroke, type InkToolId } from "@mentor/core/notebook-pen";
 
 /**
  * Pointer plumbing for the ink layer: samples in design space, one stroke out.

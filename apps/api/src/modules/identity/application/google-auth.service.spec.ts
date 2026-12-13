@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { googleOAuthStartQuerySchema } from "@mentor/validation";
 import { ErrorCode } from "../../../common/errors/error-code";
 import { AuthProvider, UserStatus } from "../domain/identity.constants";
 import {
@@ -293,22 +294,41 @@ describe("Google OAuth invited signup", () => {
 });
 
 describe("Google OAuth redirect", () => {
-  it("keeps users without usernames in onboarding", () => {
-    const service = new GoogleAuthService(
-      { get: () => "http://localhost:3000" } as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-    );
+  const service = new GoogleAuthService(
+    { get: () => "http://localhost:3000" } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
 
+  it("keeps users without usernames in onboarding", () => {
     expect(
       service.redirectUrl(STATE, {
         examType: "KPSS",
         username: null,
       } as never),
     ).toBe("http://localhost:3000/baslangic");
+  });
+
+  it.each([
+    "/masaya-katil?kod=MASA-A1B2C3",
+    "/en/join-room?kod=MASA-A1B2C3",
+  ])("accepts a localized invitation through OAuth entry and return: %s", (returnTo) => {
+    expect(googleOAuthStartQuerySchema.parse({ returnTo }).returnTo).toBe(returnTo);
+    expect(service.redirectUrl({ ...STATE, returnTo }, { examType: "KPSS", username: "student" } as never))
+      .toBe(`http://localhost:3000${returnTo}`);
+  });
+
+  it.each([
+    "//example.test/masaya-katil?kod=MASA-A1B2C3",
+    "/masaya-katil?kod=MASA-A1B2C3&next=//example.test",
+  ])("rejects an unsafe OAuth invitation destination: %s", (returnTo) => {
+    expect(googleOAuthStartQuerySchema.safeParse({ returnTo }).success).toBe(false);
+    expect(service.redirectUrl({ ...STATE, returnTo }, { examType: "KPSS", username: "student" } as never))
+      .toBe("http://localhost:3000/dashboard");
   });
 });

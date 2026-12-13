@@ -59,14 +59,20 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+export const studyRoomInviteReturnPathSchema = z
+  .string()
+  .regex(/^\/(?:masaya-katil|en\/join-room)\?kod=MASA-[0-9A-F]{6}$/);
+
+export const googleOAuthReturnToSchema = z.union([
+  z.string().regex(/^\/(?!\/)[a-z0-9/_-]*(?:\?section=phone)?$/i),
+  studyRoomInviteReturnPathSchema,
+]);
+
 export const googleOAuthStartQuerySchema = z
   .object({
     mode: z.enum(["login", "signup"]).default("login"),
     locale: z.enum(["tr", "en"]).default("tr"),
-    returnTo: z
-      .string()
-      .regex(/^\/(?!\/)[a-z0-9/_-]*(?:\?section=phone)?$/i)
-      .default("/panel"),
+    returnTo: googleOAuthReturnToSchema.default("/panel"),
     kvkkAccepted: z.enum(["true"]).optional(),
     termsAccepted: z.enum(["true"]).optional(),
     ageEligibilityConfirmed: z.enum(["true"]).optional(),

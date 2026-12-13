@@ -20,7 +20,7 @@ import {
   INK_SIZE_MIN,
   INK_TOOL_ORDER,
   type InkToolId,
-} from "@/lib/notebook-ink";
+} from "@mentor/core/notebook-pen";
 import { boardChromeTransition } from "../../vision-board/board/_components/board-chrome-motion";
 import { NOTEBOOK_TRAY_RADIUS_CLASS } from "./notebook-shell-layout";
 

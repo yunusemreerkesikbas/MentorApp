@@ -6,7 +6,7 @@ import { getPathname } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { apiBaseUrl } from "@/lib/api-base";
 import { fetchGoogleAuthEnabled } from "@/lib/google-auth";
-import { readAuthNextParam } from "@/lib/post-auth-destination";
+import { readAuthNextParam, readRoomInviteAuthCode } from "@/lib/post-auth-destination";
 import { useAuthSheetExit } from "./auth-shell";
 
 interface GoogleAuthButtonProps {
@@ -68,14 +68,17 @@ export function GoogleAuthButton({ mode, onBeforeStart }: GoogleAuthButtonProps)
   function handleClick() {
     if (onBeforeStart && !onBeforeStart()) return;
     const next = mode === "login" ? readAuthNextParam() : null;
+    const roomInviteCode = readRoomInviteAuthCode();
     const params = new URLSearchParams({
       mode,
       locale,
       returnTo: getPathname({
         locale: locale as Locale,
-        href: next === "/settings?section=phone"
-          ? { pathname: "/settings", query: { section: "phone" } }
-          : next === "/profile" ? "/profile" : "/dashboard",
+        href: roomInviteCode
+          ? { pathname: "/join-room", query: { kod: roomInviteCode } }
+          : next === "/settings?section=phone"
+            ? { pathname: "/settings", query: { section: "phone" } }
+            : next === "/profile" ? "/profile" : "/dashboard",
       }),
     });
     if (mode === "signup") {

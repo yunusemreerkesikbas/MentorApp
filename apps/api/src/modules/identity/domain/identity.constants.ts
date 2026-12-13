@@ -1,3 +1,5 @@
+import { ADMIN_PANEL_ROLES, UserRole } from "@mentor/types";
+
 /** Identity domain constants (tunables come from env config; these are invariants). */
 
 export const EmailTokenType = {
@@ -17,6 +19,17 @@ export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus];
 
 /** Password reset TTL is intentionally not admin-tunable. */
 export const RESET_PASSWORD_TTL_MS = 60 * 60 * 1000; // 1h
+
+/**
+ * How long a rotated refresh token still works when its answer was lost. It stops working at once
+ * when a successor is used, so this only bounds how long an abandoned token can be tried.
+ */
+export const LOST_REFRESH_RECOVERY_MS = 24 * 60 * 60 * 1000; // 24h
+
+/** Admin panel and STAFF accounts get no recovery: any second use of a token ends the session. */
+export function canRecoverLostRefresh(roles: readonly string[]): boolean {
+  return !roles.some((role) => role === UserRole.STAFF || ADMIN_PANEL_ROLES.some((admin) => admin === role));
+}
 
 /** Name of the httpOnly refresh cookie. */
 export const REFRESH_COOKIE = "mentor_web_refresh";

@@ -6,7 +6,7 @@ import {
   INK_DEFAULT_TOOL,
   INK_TOOLS,
   type InkToolId,
-} from "@/lib/notebook-ink";
+} from "@mentor/core/notebook-pen";
 
 /**
  * The pen the student is holding: which tool, what colour, how wide, how opaque.

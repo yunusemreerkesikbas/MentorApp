@@ -1,7 +1,13 @@
-import { VISION_BOARD_CANVAS, type VisionBoardDoc, type VisionBoardItem } from "@mentor/types";
-import type { BoardAction } from "@mentor/core/board-reducer";
+import { VISION_BOARD_CANVAS, type VisionBoardDoc } from "@mentor/types";
 
-/** The collage editor's pure maths: hit testing, gesture results, text-edit endings, wallpaper. */
+/** The collage editor's pure maths, shared with a notebook's pages: hit testing, gesture results, text-edit endings. */
+
+/** A thing lying on a canvas, whichever document keeps it: a collage's item or a notebook page's. */
+export type StageItem = {
+  id: string; kind: string; x: number; y: number; width: number; height: number; rotation: number; z: number;
+  /** Letter size, on a text. */
+  size?: number;
+};
 
 export type Point = { x: number; y: number };
 /** A finished gesture in canvas units and degrees: move, pinch factor, twist. */
@@ -22,7 +28,7 @@ export function normalizeRotation(deg: number): number {
 }
 
 /** The topmost item under a point (canvas units), turned boxes included; ties go to the later one. */
-export function hitItem(items: readonly VisionBoardItem[], point: Point): string | null {
+export function hitItem(items: readonly StageItem[], point: Point): string | null {
   const order = items.map((item, index) => ({ item, index }))
     .sort((a, b) => b.item.z - a.item.z || b.index - a.index);
   for (const { item } of order) {
@@ -36,47 +42,72 @@ export function hitItem(items: readonly VisionBoardItem[], point: Point): string
   return null;
 }
 
-/**
- * Where a gesture leaves an item: scaled around its centre, moved, turned. The pinch factor is
- * clamped so the result always passes `visionBoardDocSchema` and autosave never gets refused.
- */
+const centre = (item: StageItem): Point => ({ x: item.x + item.width / 2, y: item.y + item.height / 2 });
+
+/** Whether a finger takes one of the item's corners: within reach of it, and nearer to it than to the middle. */
+export function hitCorner(item: StageItem, point: Point, reach: number): boolean {
+  const rad = (item.rotation * Math.PI) / 180;
+  const { x, y } = centre(item);
+  const middle = Math.hypot(point.x - x, point.y - y);
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([sx, sy]) => {
+    const dx = (sx! * item.width) / 2;
+    const dy = (sy! * item.height) / 2;
+    const gap = Math.hypot(point.x - (x + dx * Math.cos(rad) - dy * Math.sin(rad)), point.y - (y + dx * Math.sin(rad) + dy * Math.cos(rad)));
+    return gap <= reach && gap < middle;
+  });
+}
+
+/** How much dragging a corner grows the item: by the finger's distance from its centre. Two fingers turn it. */
+export function cornerScale(item: StageItem, from: Point, to: Point): number {
+  const { x, y } = centre(item);
+  return Math.hypot(to.x - x, to.y - y) / Math.max(1, Math.hypot(from.x - x, from.y - y));
+}
+
 /** The pinch factors an item can take before the schema would refuse it; the live gesture stops here too. */
-export function scaleLimits(item: VisionBoardItem): { low: number; high: number } {
-  const text = item.kind === "text" ? item : null;
+export function scaleLimits(item: StageItem): { low: number; high: number } {
   return {
-    low: Math.max(SIZE.min / item.width, SIZE.min / item.height, text ? TEXT_SIZE.min / text.size : 0),
+    low: Math.max(SIZE.min / item.width, SIZE.min / item.height, item.size ? TEXT_SIZE.min / item.size : 0),
     high: Math.min(SIZE.max / item.width, SIZE.max / item.height,
-      text ? TEXT_SIZE.max / text.size : Number.POSITIVE_INFINITY),
+      item.size ? TEXT_SIZE.max / item.size : Number.POSITIVE_INFINITY),
   };
 }
 
-export function transformItem(item: VisionBoardItem, delta: GestureDelta): VisionBoardItem {
+/**
+ * Where a gesture leaves an item: scaled around its centre, moved, turned. The pinch factor is
+ * clamped so the result always passes the document's schema and autosave never gets refused.
+ */
+export function transformItem<T extends StageItem>(item: T, delta: GestureDelta): T {
   const { low, high } = scaleLimits(item);
   const factor = clamp(delta.scale, low, high);
   const width = clamp(Math.round(item.width * factor), SIZE.min, SIZE.max);
   const height = clamp(Math.round(item.height * factor), SIZE.min, SIZE.max);
   const centreX = item.x + item.width / 2 + delta.dx;
   const centreY = item.y + item.height / 2 + delta.dy;
-  const next = {
+  return {
     ...item,
     width,
     height,
     x: clamp(Math.round(centreX - width / 2), -COORD, COORD),
     y: clamp(Math.round(centreY - height / 2), -COORD, COORD),
     rotation: normalizeRotation(item.rotation + delta.rotation),
+    ...(item.size ? { size: clamp(Math.round(item.size * factor), TEXT_SIZE.min, TEXT_SIZE.max) } : null),
   };
-  if (next.kind === "text") {
-    next.size = clamp(Math.round(next.size * factor), TEXT_SIZE.min, TEXT_SIZE.max);
-  }
-  return next;
 }
+
+/** What an open text edit may do to its document; the collage's and the notebook's reducers both take these. */
+export type TextEditAction =
+  | { type: "select"; id: string | null }
+  | { type: "checkpoint" }
+  | { type: "patch"; id: string; patch: { text: string; source?: undefined }; transient: true }
+  | { type: "remove"; id: string }
+  | { type: "undo" };
 
 /**
  * The action that closes a text edit. The board was patched live while typing, so only the
  * ending is decided here: an emptied text goes (the schema needs a character), the original
  * stays as it was, new words lose the goal marker so a later goal change leaves them alone.
  */
-export function finishTextEdit(id: string, current: string, original: string): BoardAction | null {
+export function finishTextEdit(id: string, current: string, original: string): TextEditAction | null {
   const text = current.trim();
   if (!text) return { type: "remove", id };
   if (text === original) {

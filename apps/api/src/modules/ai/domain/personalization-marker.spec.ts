@@ -85,6 +85,31 @@ describe("coach personalization marker", () => {
     expect(filter.flush()).toBe("");
   });
 
+  it("keeps a mood-only record from becoming a fixed opening", () => {
+    const moodOnly = { ...grounded, recentSessions: null, moodLevel: 1 };
+    for (const prefix of ["", "<<PERSONALIZATION:MOOD>>\n"]) {
+      expect(applyCoachPersonalizationMarker(`${prefix}Selam.`, moodOnly, "tr"))
+        .toMatchObject({ text: "Selam.", personalization: { usedSignals: [] } });
+    }
+  });
+
+  it("removes repeated mood openings from both the final reply and split deltas", () => {
+    const personalization = { ...grounded, recentSessions: null, moodLevel: 1 };
+    const chunks = [
+      "<<PERSONALIZATION:MO",
+      "OD>>\nBugünkü ruh",
+      " halin düşük. Bugünkü ruh halin düşük.",
+      " Selam, ",
+      "buradayım.",
+    ];
+    const filter = createPersonalizationMarkerFilter(personalization, "tr");
+    const streamed = chunks.map((chunk) => filter.push(chunk)).join("") + filter.flush();
+
+    expect(streamed).toBe("Selam, buradayım.");
+    expect(applyCoachPersonalizationMarker(chunks.join(""), personalization, "tr").text)
+      .toBe(streamed);
+  });
+
   it("lets the mock focus replace the session counter", () => {
     const result = applyCoachPersonalizationMarker(
       "<<PERSONALIZATION:RECENT_SESSIONS>>\nBugün tek blok dene.",

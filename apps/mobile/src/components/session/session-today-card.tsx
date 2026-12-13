@@ -52,6 +52,11 @@ export function SessionTodayCard({ focusGoal }: { focusGoal: FocusGoalDto | null
   const goal = focusGoal.goalMinutes ?? null;
   const focused = focusGoal.focusMinutesToday ?? 0;
   const completed = sessions.filter((s) => s.status === "COMPLETED" && s.countsAsFocusSession !== false).length;
+  const hasShortSession = sessions.some((s) => s.status === "COMPLETED" && s.countsAsFocusSession === false);
+  const sessionSummary = completed > 0 ? t("today_done", { count: completed })
+    : hasShortSession ? t("today_short_session")
+    : focused > 0 ? t("today_focus_recorded")
+    : t("today_done_none");
   const abandoned = sessions.filter((s) => s.status === "ABANDONED").length;
   const reached = goal != null && focused >= goal;
 
@@ -136,7 +141,7 @@ export function SessionTodayCard({ focusGoal }: { focusGoal: FocusGoalDto | null
               <AppText style={quiet}>
                 {goal != null
                   ? focused > 0 ? t("today_remaining", { minutes: goal - focused }) : t("today_empty_goal")
-                  : completed === 0 ? t("today_done_none") : t("today_done", { count: completed })}
+                  : sessionSummary}
               </AppText>
             )}
             {abandoned > 0 ? <AppText style={quiet}>{t("today_abandoned", { count: abandoned })}</AppText> : null}

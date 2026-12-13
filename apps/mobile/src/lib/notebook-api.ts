@@ -3,6 +3,7 @@ import type { CreateNotebookInput, NotebookEntryDto, NotebookContentsDto, Notebo
 import { NOTEBOOK_IMAGE_MAX_BYTES, NOTEBOOK_IMAGE_MIMES, type AttachmentInput } from "@mentor/validation";
 import { getApiBaseUrl } from "./env.js";
 import { devicePhotoSize, pickDevicePhoto, putDevicePhoto } from "./device-photo.js";
+import { withDeadline } from "./with-deadline.js";
 
 const desk = "/v1/coaching/notebooks";
 const mistake = "/v1/coaching/notebook";
@@ -22,7 +23,9 @@ export const updateBook = (id: string, input: UpdateNotebookInput) => http<Noteb
 export const deleteBook = (id: string) => http<void>(bookPath(id), { method: "DELETE" });
 export const getContents = (id?: string) => http<NotebookContentsDto>(bookPath(id) + "/contents");
 export const getPage = (page: number, id?: string) => http<NotebookPageDto>(bookPath(id) + "/pages/" + page);
-export const putPage = (page: number, doc: NotebookPageDoc, id?: string) => http<NotebookPageDto>(bookPath(id) + "/pages/" + page, { method: "PUT", body: JSON.stringify({ doc }) });
+/** Pages are saved one after another: a save that never ends would hold back every later one. */
+export const putPage = (page: number, doc: NotebookPageDoc, id?: string) =>
+  withDeadline(signal => http<NotebookPageDto>(bookPath(id) + "/pages/" + page, { method: "PUT", body: JSON.stringify({ doc }), signal }));
 const notebookImageUri = (url: string) => new URL(url, getApiBaseUrl()).toString();
 
 export const uploadPagePhoto = (source: "camera" | "gallery") => uploadNotebookPhoto(source, "page");

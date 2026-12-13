@@ -69,4 +69,43 @@ describe("secure token store adapter", () => {
     assert.equal(await read, null);
     assert.equal(getCachedRefreshToken(), null);
   });
+
+  function storeWithFailingReads(failures: number) {
+    let reads = 0;
+    return createSecureTokenStore({
+      getItemAsync: async () => {
+        if (++reads <= failures) throw new Error("keystore busy");
+        return "rt-stored";
+      },
+      setItemAsync: async () => {},
+      deleteItemAsync: async () => {},
+    });
+  }
+
+  it("reports a failed read instead of claiming there is no token, then reads it on retry", async () => {
+    const store = storeWithFailingReads(2);
+    await assert.rejects(store.getRefreshToken(), /keystore busy/);
+    await assert.rejects(store.getRefreshToken(), /keystore busy/);
+    assert.equal(await store.getRefreshToken(), "rt-stored");
+  });
+
+  it("gives up after three failed reads so an unreadable token cannot block sign-in", async () => {
+    const store = storeWithFailingReads(Infinity);
+    await assert.rejects(store.getRefreshToken());
+    await assert.rejects(store.getRefreshToken());
+    assert.equal(await store.getRefreshToken(), null);
+  });
+
+  it("ignores a failed read that finishes after a new sign-in", async () => {
+    let failRead!: (error: Error) => void;
+    const store = createSecureTokenStore({
+      getItemAsync: () => new Promise((_resolve, reject) => { failRead = reject; }),
+      setItemAsync: async () => {},
+      deleteItemAsync: async () => {},
+    });
+    const read = store.getRefreshToken();
+    await store.setRefreshToken("new-account");
+    failRead(new Error("keystore busy"));
+    assert.equal(await read, "new-account");
+  });
 });

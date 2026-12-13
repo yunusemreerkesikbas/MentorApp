@@ -5,6 +5,7 @@ import { Throttle } from "@nestjs/throttler";
 import { I18nService } from "nestjs-i18n";
 import type { Request, Response } from "express";
 import type { AuthSession } from "@mentor/types";
+import { studyRoomInviteReturnPathSchema } from "@mentor/validation";
 import { Public } from "../../../common/auth/public.decorator";
 import { DomainError } from "../../../common/errors/domain-error";
 import { ErrorCode } from "../../../common/errors/error-code";
@@ -192,6 +193,9 @@ export class AuthController {
             : locale === "tr" ? "/giris" : "/en/login";
       const appUrl = this.config.get("APP_URL", { infer: true }).replace(/\/$/, "");
       const params = new URLSearchParams(signup ? { davet: "1" } : {});
+      if (state && state.mode !== "link" && studyRoomInviteReturnPathSchema.safeParse(state.returnTo).success) {
+        params.set("next", state.returnTo);
+      }
       params.set("googleError", this.i18n.translate(`errors.${err.code}`, { lang: locale }));
       params.set("googleErrorCode", err.code);
       res.redirect(`${appUrl}${path}?${params.toString()}`);

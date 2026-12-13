@@ -11,6 +11,7 @@ import {
   type CoachPersonalizationDto,
   CoachActionStatus,
   CoachActionType,
+  CoachEvidenceType,
   CoachPersonalizationMode,
   CoachTurnMode,
   CoachIntent,
@@ -54,6 +55,7 @@ import {
 } from "../domain/suggested-task";
 import { classifyOfficialIntent } from "../domain/official-intent";
 import { groundingFact } from "../domain/grounding-fact";
+import { stripRecordedMoodLead } from "../domain/coach-mood-policy";
 import {
   applyCoachPersonalizationMarker,
   createPersonalizationMarkerFilter,
@@ -348,7 +350,9 @@ export class ChatService {
           ? CoachPersonalizationMode.GROUNDED
           : CoachPersonalizationMode.NEEDS_INPUT,
       examType: context.snapshot.examType,
-      moodLevel: context.snapshot.moodLevel,
+      moodLevel: context.turn.usedEvidence.some((item) => item.type === CoachEvidenceType.MOOD)
+        ? context.snapshot.moodLevel
+        : null,
       recentSessions: null,
       todayPlan: null,
       usedSignals: [],
@@ -749,13 +753,11 @@ export class ChatService {
           )
           .then((rows) =>
             boundChatHistory(
-              rows.map((m) => ({
-                role:
-                  m.role === "USER"
-                    ? ("user" as const)
-                    : ("assistant" as const),
-                content: m.content,
-              })),
+              rows.flatMap<LlmHistoryMessage>((m) => {
+                if (m.role === "USER") return [{ role: "user", content: m.content }];
+                const content = stripRecordedMoodLead(m.content);
+                return content ? [{ role: "assistant", content }] : [];
+              }),
               historyMax,
               historyMaxCharacters,
             ),

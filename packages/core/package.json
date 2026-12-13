@@ -16,6 +16,10 @@
       "types": "./dist/board-*.d.ts",
       "default": "./dist/board-*.js"
     },
+    "./notebook-*": {
+      "types": "./dist/notebook-*.d.ts",
+      "default": "./dist/notebook-*.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
@@ -31,7 +35,8 @@
   },
   "dependencies": {
     "@mentor/types": "workspace:*",
-    "@mentor/validation": "workspace:*"
+    "@mentor/validation": "workspace:*",
+    "perfect-freehand": "^1.2.3"
   },
   "devDependencies": {
     "@mentor/config": "workspace:*",

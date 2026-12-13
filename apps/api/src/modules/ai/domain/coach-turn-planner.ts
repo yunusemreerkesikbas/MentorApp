@@ -11,6 +11,7 @@ import {
   type CoachUsedEvidenceDto,
 } from "@mentor/types";
 import { hasSeriousDistressSignal } from "./serious-distress";
+import { isCoachIdentityQuestion, isOwnMoodTopic } from "./coach-mood-policy";
 
 export const COACH_STRATEGY_VERSION = "mentor-v2.1";
 
@@ -92,11 +93,7 @@ const INTENT_EVIDENCE: Record<CoachIntent, readonly CoachEvidenceType[]> = {
     CoachEvidenceType.RECENT_RHYTHM,
     CoachEvidenceType.ACTION_OUTCOME,
   ],
-  [CoachIntent.GENERAL]: [
-    CoachEvidenceType.MOOD,
-    CoachEvidenceType.RECENT_RHYTHM,
-    CoachEvidenceType.TODAY_PLAN,
-  ],
+  [CoachIntent.GENERAL]: [CoachEvidenceType.MOOD],
 };
 
 const includesAny = (message: string, phrases: readonly string[]) =>
@@ -231,9 +228,12 @@ export class CoachTurnPlanner {
       );
     }
 
+    const moodRelevant = isOwnMoodTopic(input.message);
     const shouldCalibrate =
       input.intent === undefined &&
       input.profile.calibrationStatus === "NOT_STARTED" &&
+      !moodRelevant &&
+      !isCoachIdentityQuestion(input.message) &&
       (intent === CoachIntent.CHECK_IN || intent === CoachIntent.GENERAL);
     if (shouldCalibrate) {
       return this.result(
@@ -250,10 +250,12 @@ export class CoachTurnPlanner {
       );
     }
 
-    const tone = this.selectTone(input, intent);
+    const tone = this.selectTone(input, intent, moodRelevant);
     const usedEvidence = this.selectEvidence(
       input.availableEvidence,
-      INTENT_EVIDENCE[intent],
+      intent === CoachIntent.CHECK_IN && !moodRelevant
+        ? []
+        : INTENT_EVIDENCE[intent].filter((type) => type !== CoachEvidenceType.MOOD || moodRelevant),
     );
     const allowedAction = this.selectAction(
       intent,
@@ -282,8 +284,9 @@ export class CoachTurnPlanner {
   private selectTone(
     input: CoachTurnPlanInput,
     intent: CoachIntent,
+    moodRelevant: boolean,
   ): CoachTone {
-    if (input.moodLevel !== null && input.moodLevel <= 2)
+    if (moodRelevant && input.moodLevel !== null && input.moodLevel <= 2)
       return CoachTone.GENTLE;
     if (intent === CoachIntent.ANXIETY) return CoachTone.GENTLE;
     if (intent === CoachIntent.PROGRESS) return CoachTone.CELEBRATORY;

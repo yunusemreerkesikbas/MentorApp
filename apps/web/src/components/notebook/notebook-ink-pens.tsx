@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { InkToolId } from "@/lib/notebook-ink";
+import type { InkToolId } from "@mentor/core/notebook-pen";
 
 /**
  * The pens themselves, drawn rather than iconified — a second pass after the first draft read as

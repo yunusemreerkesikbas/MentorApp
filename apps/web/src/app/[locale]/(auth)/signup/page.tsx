@@ -12,7 +12,7 @@ import { useAppAvailability } from "@/lib/app-availability";
 import { trackProductEvent } from "@/lib/analytics";
 import { readSeoLpSource } from "@/lib/lp-attribution";
 import { fetchCoachSignupOpen } from "@/lib/coach-signup";
-import { postAuthDestination, readAuthNextParam } from "@/lib/post-auth-destination";
+import { postAuthDestination, readAuthNextParam, readRoomInviteAuthCode } from "@/lib/post-auth-destination";
 import { isInviteLink, isWaitlistOn } from "@/lib/signup-waitlist";
 import { useAnalyticsConsent } from "@/lib/analytics-consent";
 import {
@@ -81,6 +81,7 @@ export default function SignupPage() {
   const isCoach = useCoachIntent();
   const waitlist = isWaitlistOn(availability);
   const invite = useInviteLink();
+  const roomInviteCode = useSyncExternalStore(NEVER_CHANGES, readRoomInviteAuthCode, () => null);
   const { accept, reject } = useAnalyticsConsent();
   const router = useRouter();
   const showWaitlist = waitlist && invite !== null && (availability?.studentSignup === false || !invite);
@@ -291,7 +292,9 @@ export default function SignupPage() {
       />
       <p className="text-center text-sm" style={{ color: "var(--color-secondary)" }}>
         {translate("login_prompt")}{" "}
-        <AuthNavLink href="/login">{translate("login_link")}</AuthNavLink>
+        <AuthNavLink href={roomInviteCode ? { pathname: "/login", query: { next: `/join-room?kod=${roomInviteCode}` } } : "/login"}>
+          {translate("login_link")}
+        </AuthNavLink>
       </p>
       {/* Quiet, and below the fold of the form on purpose. Registration is open to anyone who wants
           it, but a loud second button would invite every new student to wonder if they should be a

@@ -86,8 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
       if (sessionVersionRef.current === startedAtVersion) applySession(session);
     } catch (error) {
-      // A lost rotation response is ambiguous: retrying the old cookie could
-      // revoke the entire session family. Let the user sign in again instead.
+      // This tab signs out on any failure. After a lost answer the cookie usually still works
+      // (the API accepts it until its successor is used), so a reload restores the session.
       if (!(error instanceof SessionSupersededError) && sessionVersionRef.current === startedAtVersion) clearSession();
     }
   }, [applySession, clearSession]);

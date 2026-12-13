@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
-import { Pen2Icon } from "@solar-icons/react-native/linear/pen-2";
-import { TrashBinMinimalisticIcon } from "@solar-icons/react-native/linear/trash-bin-minimalistic";
+import { MenuDotsIcon } from "@solar-icons/react-native/bold/menu-dots";
 import type { NotebookSummaryDto } from "@mentor/types";
-import { bookFace, bookThickness, deskBookPose } from "../../lib/notebooks-view.js";
+import { bookFace, deskBookPose } from "../../lib/notebooks-view.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { BOOK_RATIO, NotebookBook } from "./notebook-book.js";
@@ -13,14 +12,14 @@ import type { DeskRoom } from "./desk-scene.js";
 /**
  * One notebook lying on the desk (web `DeskNotebook`): tilted away at the desk's angle with its own
  * small spin, lifted while pressed, and — when it has just been made — dropped onto the wood from
- * above. Subject notebooks carry their edit and delete buttons; the mistake notebook has none.
+ * above. Subject notebooks carry one ⋯ button for their menu; the mistake notebook has none.
  */
-export function DeskBook({ item, width, room, dropping, held = false, still, onOpen, onEdit, onDelete }: {
+export function DeskBook({ item, width, room, dropping, held = false, still, onOpen, onMenu }: {
   item: NotebookSummaryDto; width: number; room: DeskRoom; dropping: boolean; held?: boolean; still: boolean;
-  onOpen: () => void; onEdit: () => void; onDelete: () => void;
+  onOpen: () => void; onMenu: () => void;
 }) {
   const t = useTranslations("notebooks");
-  const { palette, touchTargets } = useThemeTokens();
+  const { touchTargets } = useThemeTokens();
   const face = bookFace(item, t);
   const rest = deskBookPose(item.id, false);
   const up = deskBookPose(item.id, true);
@@ -48,30 +47,26 @@ export function DeskBook({ item, width, room, dropping, held = false, still, onO
   }));
   const press = (to: number) => { lift.value = still ? to : withTiming(to, { duration: 120 }); };
   const details = [face.title, face.meta, face.dueLabel].filter(Boolean).join(", ");
-  const tool = { width: touchTargets.min, height: touchTargets.min, alignItems: "center" as const, justifyContent: "center" as const };
   // The tilt shortens the book on screen; the cell gives that height back so rows sit close, as on the web.
-  const thickness = (bookThickness(item.pageCount) * width) / 100;
   return (
     // Held: just made, waiting for its form to close before it falls in.
-    <View style={{ alignItems: "center", marginBottom: -height * 0.06, opacity: hidden ? 0 : 1 }}>
+    <View style={{ alignItems: "center", marginBottom: -height * 0.1, opacity: hidden ? 0 : 1 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t("deskOpen", { details })}
         onPressIn={() => press(1)} onPressOut={() => press(0)} onPress={onOpen}>
         <Animated.View style={pose}>
-          <View style={{ position: "absolute", left: thickness, top: height * 0.06, width, height: height * 0.98, borderRadius: 6,
-            backgroundColor: "#1a0e05", opacity: room.shadow }} />
-          <NotebookBook face={face} cover={item.cover} kind={item.kind} pageCount={item.pageCount} width={width} />
+          <NotebookBook face={face} cover={item.cover} kind={item.kind} pageCount={item.pageCount} width={width} room={room} />
         </Animated.View>
       </Pressable>
       {item.kind === "CUSTOM" ? (
         // Bottom-right of the cover: always shown on a phone, so it must not sit on the subject tape.
-        <View style={{ position: "absolute", right: -6, bottom: height * 0.12, flexDirection: "row", borderRadius: 999, backgroundColor: room.chip, elevation: 6 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("deskEdit", { title: face.title })} onPress={onEdit} style={tool}>
-            <Pen2Icon size={18} color={room.chipInk} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("deskDelete", { title: face.title })} onPress={onDelete} style={tool}>
-            <TrashBinMinimalisticIcon size={18} color={palette.danger} />
-          </Pressable>
-        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={t("deskMenu", { title: face.title })} onPress={onMenu}
+          style={{ position: "absolute", right: 0, bottom: height * 0.11, width: touchTargets.min, height: touchTargets.min,
+            alignItems: "center", justifyContent: "center" }}>
+          <View style={{ width: 32, height: 32, borderRadius: 999, alignItems: "center", justifyContent: "center",
+            backgroundColor: "rgba(255,255,255,0.94)", boxShadow: "0px 3px 8px rgba(0,0,0,0.28)" }}>
+            <MenuDotsIcon size={18} color={room.chipInk} />
+          </View>
+        </Pressable>
       ) : null}
     </View>
   );

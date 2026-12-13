@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, View, type AccessibilityActionEvent } from "react-native";
 import { GestureDetector, type ComposedGesture } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { VISION_BOARD_CANVAS, type VisionBoardDoc, type VisionBoardItem } from "@mentor/types";
 import { STICKER_ART } from "@mentor/core/board-stickers";
 import { useAuth } from "../../providers/auth-provider.js";
@@ -9,7 +9,7 @@ import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { BoardItemArt, boardAssetSource, type BoardAssetStatus } from "./board-item.js";
 import { BoardSurface, WoodMoulding, boardFrames } from "./board-surface.js";
-import type { LiveTransform } from "./editor/board-gestures.js";
+import { useLiveMotion, type LiveTransform } from "./editor/board-gestures.js";
 
 export type BoardStageStatus = BoardAssetStatus | "loading";
 /** Screen-reader steps on one item: Büyüt, Küçült, Döndür, Katmanı kaldır. */
@@ -29,15 +29,7 @@ function StageItem({ item, scale, selected, live, onSelect, onA11yAction, report
   const { mediaImageSource } = useAuth();
   const { palette } = useThemeTokens();
   const t = useTranslations("visionBoard");
-  const rotation = item.rotation;
-  const id = item.id;
-  const motion = useAnimatedStyle(() => {
-    const on = live !== undefined && live.id.get() === id;
-    return { transform: [
-      { translateX: on ? live.dx.get() : 0 }, { translateY: on ? live.dy.get() : 0 },
-      { rotate: `${rotation + (on ? live.rotation.get() : 0)}deg` }, { scale: on ? live.scale.get() : 1 },
-    ] };
-  });
+  const motion = useLiveMotion(item.id, item.rotation, live);
 
   const source = item.kind === "image" ? mediaImageSource(item.url) : boardAssetSource(item);
   const key = assetKey(item);

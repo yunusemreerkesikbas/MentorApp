@@ -25,12 +25,12 @@ export function NotebookAskPanel({ entry, intro, onSkip, onPosted, onPostingChan
   /** The stuck screen after a second miss; false when the student asks from the card itself. */
   intro: boolean;
   onSkip: () => void;
-  onPosted: () => void;
+  /** With the new question, or without one when the student went to the community to join a room. */
+  onPosted: (threadId?: string) => void;
   /** The sheet holds its close while the question posts, so the thread never opens behind a closed sheet. */
   onPostingChange?: (posting: boolean) => void;
 }) {
   const t = useTranslations("notebooks");
-  const tAnalysis = useTranslations("analysis");
   const { space } = useThemeTokens();
   const [composing, setComposing] = useState(!intro);
   const label = askTitle(entry, t("unlabelled"));
@@ -41,7 +41,7 @@ export function NotebookAskPanel({ entry, intro, onSkip, onPosted, onPostingChan
       <AppText tone="secondary">{t("stuckSubtitle")}</AppText>
       <PanelCard style={{ gap: space.xs }}>
         <PanelCardTitle>{label}</PanelCardTitle>
-        <AppText variant="caption" tone="secondary">{tAnalysis(`error_${entry.errorType}`)}</AppText>
+        <AppText variant="caption" tone="secondary">{t(`reason_${entry.errorType}`)}</AppText>
       </PanelCard>
       <AppText variant="caption" tone="secondary">{t("stuckCopyright")}</AppText>
       <Button label={t("stuckAsk")} onPress={() => setComposing(true)} />
@@ -55,7 +55,7 @@ function AskCompose({ entry, label, onBack, onPosted, onPostingChange }: {
   entry: NotebookEntryDto;
   label: string;
   onBack: () => void;
-  onPosted: () => void;
+  onPosted: (threadId?: string) => void;
   onPostingChange?: (posting: boolean) => void;
 }) {
   const t = useTranslations("notebooks");
@@ -92,7 +92,7 @@ function AskCompose({ entry, label, onBack, onPosted, onPostingChange }: {
       toast.show(t(outcome.toast));
       void queryClient.invalidateQueries({ queryKey: ["notebook"] });
       void queryClient.invalidateQueries({ queryKey: ["forum"] });
-      onPosted();
+      onPosted(thread.id);
       router.push({ pathname: "/(app)/community-thread", params: { id: thread.id, kind: "question" } } as never);
     } catch (failure) {
       setError(failure instanceof ApiClientError ? failure.message : t("postFailed"));

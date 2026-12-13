@@ -76,13 +76,59 @@ describe("CoachTurnPlanner", () => {
 
   it("lets a low mood soften an otherwise direct procrastination turn", () => {
     const result = planner.plan({
-      message: "Yine erteledim",
+      message: "Yine erteledim, enerjim düşük",
       profile,
       moodLevel: 1,
       availableEvidence: [],
     });
     expect(result.tone).toBe(CoachTone.GENTLE);
     expect(result.policy.directness).toBe("LOW");
+  });
+
+  it.each(["selam naber", "sen kimsin", "Who are you?", "Hello, how are you?"])(
+    "keeps unrelated records out of the conversation: %s",
+    (message) => {
+      const result = planner.plan({
+        message,
+        profile,
+        moodLevel: 1,
+        availableEvidence: [
+          evidence(CoachEvidenceType.MOOD, "Bugünkü kaydın düşük."),
+          evidence(CoachEvidenceType.RECENT_RHYTHM, "Son 7 günde 4 gün."),
+          evidence(CoachEvidenceType.TODAY_PLAN, "Bugün 1/3."),
+        ],
+      });
+
+      expect(result.usedEvidence).toEqual([]);
+      expect(result.tone).toBe(CoachTone.WARM);
+    },
+  );
+
+  it.each(["Bugün modum düşük", "Merhaba, moralim çok bozuk", "I'm feeling sad"])(
+    "selects recorded mood when the student brings up their own mood: %s",
+    (message) => {
+      const mood = evidence(CoachEvidenceType.MOOD, "Bugünkü kaydın düşük.");
+      const result = planner.plan({
+        message,
+        profile,
+        moodLevel: 1,
+        availableEvidence: [mood],
+      });
+
+      expect(result.usedEvidence).toEqual([mood]);
+      expect(result.tone).toBe(CoachTone.GENTLE);
+    },
+  );
+
+  it("answers an identity question before calibration starts", () => {
+    const result = planner.plan({
+      message: "Sen kimsin?",
+      profile: { ...profile, calibrationStatus: "NOT_STARTED" },
+      moodLevel: 1,
+      availableEvidence: [],
+    });
+
+    expect(result.mode).toBe(CoachTurnMode.ANSWER);
   });
 
   it("uses at most three intent-relevant evidence items and hides goals outside goal intent", () => {

@@ -4,7 +4,7 @@ import { memo } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { NotebookInkStroke } from "@mentor/types";
 import { NOTEBOOK_PAGE_CANVAS } from "@mentor/types";
-import { INK_TOOLS, strokeToPath } from "@/lib/notebook-ink";
+import { INK_TOOLS, strokeToPath } from "@mentor/core/notebook-pen";
 
 /**
  * The ink on a page: one SVG in the page's own design space, sitting above the item stage.
@@ -37,8 +37,6 @@ const InkPath = memo(function InkPath({
       d={path}
       fill={stroke.color}
       fillOpacity={fading ? stroke.opacity * 0.25 : stroke.opacity}
-      // `evenodd` so a stroke that loops back over itself does not punch a hole where it crosses.
-      fillRule="evenodd"
       style={{ mixBlendMode: INK_TOOLS[stroke.tool].blend }}
     />
   );

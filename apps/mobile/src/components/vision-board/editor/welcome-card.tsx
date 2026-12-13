@@ -1,5 +1,6 @@
 import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
+import { lightThemeTokens } from "@mentor/ui/tokens";
 import { AppText, Button } from "../../ui/index.js";
 import { useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
@@ -10,7 +11,7 @@ export function WelcomeCard({ onAddPhoto }: { onAddPhoto: () => void }) {
   const t = useTranslations("visionBoard");
   const { palette, radii, space } = useThemeTokens();
   return <View style={{ gap: space.md, padding: space.lg, borderRadius: radii.card, backgroundColor: palette.surface,
-    shadowColor: palette.main, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
+    shadowColor: lightThemeTokens.main, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
       <Image source={boardAssets["/mascot/puhu/puhu-happy.png"]} style={{ width: 64, height: 64 }} contentFit="contain"
         accessibilityIgnoresInvertColors accessible={false} />

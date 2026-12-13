@@ -59,7 +59,6 @@
     "next": "16.4.6",
     "next-intl": "^4.14.1",
     "pdfmake": "^0.3.11",
-    "perfect-freehand": "^1.2.3",
     "react": "19.2.8",
     "react-day-picker": "^10.0.1",
     "react-dom": "19.2.8",

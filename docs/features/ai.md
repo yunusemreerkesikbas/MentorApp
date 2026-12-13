@@ -68,6 +68,8 @@ training or fine-tuning)** over a provider-neutral `LlmPort` (`OpenAI` default) 
 
 ## 4. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-12 — Puhu chat uses context relevant to the current message.** Greet Puhu or ask who it is to get a direct reply. Bring up your own mood to let Puhu consider your recorded check-in where it helps. The API removes fixed mood openings from new replies and from the history sent to the model. Previously saved messages still appear as written. See [turn planning](../../apps/api/src/modules/ai/domain/coach-turn-planner.ts) and [reply rendering](../../apps/api/src/modules/ai/domain/personalization-marker.ts).
+
 - **2026-12-11 — Compact mobile Puhu chat.** Open Puhu to see the solid theme canvas and the short privacy reminder with an inline policy link. The policy explains message transfers. The composer shows the remaining allowance from five messages and keeps access messages visible when chat is blocked. See [Coach chat chrome](../../apps/mobile/src/components/coach/coach-chat-chrome.tsx).
 
 - **2026-12-11 — Android chat parity.** The chat uses the same light and dark canvas tokens as web. Starter and follow-up prompts keep a visible outline on the solid canvas. Premium Puhu is scaled to the web's phone layout, and the smaller send icon keeps the native 44 dp tap area. See [mobile chat](../../apps/mobile/src/app/%28app%29/%28tabs%29/coach.tsx) and [chat chrome](../../apps/mobile/src/components/coach/coach-chat-chrome.tsx).

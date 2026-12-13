@@ -1,11 +1,10 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   useCompetingGestures, useExclusiveGestures, usePanGesture, usePinchGesture, useRotationGesture,
   useSimultaneousGestures, useTapGesture,
 } from "react-native-gesture-handler";
-import { useSharedValue, type SharedValue } from "react-native-reanimated";
-import type { VisionBoardItem } from "@mentor/types";
-import { hitItem, scaleLimits, type GestureDelta } from "../../../lib/board-editor.js";
+import { useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
+import { cornerScale, hitCorner, hitItem, scaleLimits, type GestureDelta, type Point, type StageItem } from "../../../lib/board-editor.js";
 
 /** The one item a running gesture moves, drawn on the UI thread until the gesture ends. */
 export type LiveTransform = {
@@ -16,37 +15,56 @@ export type LiveTransform = {
   rotation: SharedValue<number>;
 };
 
+/** Where an item is drawn right now: its own angle, plus the running gesture when it is the one being moved. */
+export function useLiveMotion(id: string, rotation: number, live?: LiveTransform) {
+  return useAnimatedStyle(() => {
+    const on = live !== undefined && live.id.get() === id;
+    return { transform: [
+      { translateX: on ? live.dx.get() : 0 }, { translateY: on ? live.dy.get() : 0 },
+      { rotate: `${rotation + (on ? live.rotation.get() : 0)}deg` }, { scale: on ? live.scale.get() : 1 },
+    ] };
+  });
+}
+
 type Handlers = {
-  items: readonly VisionBoardItem[];
+  items: readonly StageItem[];
   selectedId: string | null;
   /** Screen points per canvas unit. */
   scale: number;
   onTap: (id: string | null) => void;
-  onEditText: (id: string) => void;
+  onDoubleTap: (id: string | null) => void;
   /** A move, pinch or turn is starting: anything mid-edit settles first, so the gesture is an undo step of its own. */
   onTransformStart: () => void;
   /** Called once per gesture, when the last finger lifts: one undo step. */
   onCommit: (id: string, delta: GestureDelta) => void;
+  /** Off while something else owns the canvas (a notebook's pen). */
+  enabled?: boolean;
+  /** The selected item shows handles on its corners: dragging one scales it with a single finger. */
+  corners?: boolean;
 };
 
+/** How far from a corner's dot a finger still takes it, in screen points. */
+const CORNER_REACH = 24;
+
 /**
- * One detector over the board. Tap selects (empty board clears), double tap on text edits it,
+ * One detector over the canvas. Tap selects (an empty spot clears), double tap opens what is under it,
  * a drag that starts on an item selects and moves it, two fingers scale and turn the selected item.
  * Callbacks run on JS (`runOnJS`): the hit test needs the item list, and only shared values
  * change per frame, so nothing re-renders mid-gesture.
  */
 export function useBoardGestures(handlers: Handlers) {
+  const enabled = handlers.enabled ?? true;
   const latest = useRef(handlers);
   useLayoutEffect(() => { latest.current = handlers; });
-  const live: LiveTransform = {
-    id: useSharedValue<string | null>(null),
-    dx: useSharedValue(0),
-    dy: useSharedValue(0),
-    scale: useSharedValue(1),
-    rotation: useSharedValue(0),
-  };
+  const id = useSharedValue<string | null>(null);
+  const dx = useSharedValue(0);
+  const dy = useSharedValue(0);
+  const factor = useSharedValue(1);
+  const turn = useSharedValue(0);
+  // One object for good, so items that did not change are not drawn again.
+  const live = useMemo<LiveTransform>(() => ({ id, dx, dy, scale: factor, rotation: turn }), [id, dx, dy, factor, turn]);
   const session = useRef({
-    active: 0, pendingReset: false, panTarget: null as string | null,
+    active: 0, pendingReset: false, panTarget: null as string | null, corner: null as Point | null,
     limits: { low: 0, high: Number.POSITIVE_INFINITY }, joined: { pan: false, pinch: false, rotation: false },
   });
 
@@ -102,17 +120,32 @@ export function useBoardGestures(handlers: Handlers) {
 
   const pan = usePanGesture({
     runOnJS: true,
+    enabled,
     maxPointers: 2,
     // Android follows one finger by default; the midpoint keeps a pinched item under both fingers (as on iOS).
     averageTouches: true,
-    onBegin: event => { session.current.panTarget = hitItem(latest.current.items, pointAt(event.x, event.y)); },
+    onBegin: event => {
+      const { corners, items, selectedId, scale } = latest.current;
+      const point = pointAt(event.x, event.y);
+      const selected = corners ? items.find(item => item.id === selectedId) : undefined;
+      const corner = selected && hitCorner(selected, point, CORNER_REACH / scale);
+      session.current.corner = corner ? point : null;
+      session.current.panTarget = corner ? selectedId : hitItem(items, point);
+    },
     onActivate: () => {
       const target = session.current.panTarget;
       if (target && target !== latest.current.selectedId) latest.current.onTap(target);
       join("pan", target);
     },
     onUpdate: event => {
-      if (!session.current.joined.pan) return;
+      const { corner, joined, limits } = session.current;
+      if (!joined.pan) return;
+      if (corner) {
+        const item = latest.current.items.find(candidate => candidate.id === live.id.get());
+        // A second finger has joined: the pinch says the size now.
+        if (item && !joined.pinch) live.scale.set(Math.min(limits.high, Math.max(limits.low, cornerScale(item, corner, pointAt(event.x, event.y)))));
+        return;
+      }
       live.dx.set(event.translationX);
       live.dy.set(event.translationY);
     },
@@ -120,6 +153,7 @@ export function useBoardGestures(handlers: Handlers) {
   });
   const pinch = usePinchGesture({
     runOnJS: true,
+    enabled,
     onActivate: () => join("pinch", latest.current.selectedId),
     onUpdate: event => {
       const { joined, limits } = session.current;
@@ -129,23 +163,22 @@ export function useBoardGestures(handlers: Handlers) {
   });
   const rotation = useRotationGesture({
     runOnJS: true,
+    enabled,
     onActivate: () => join("rotation", latest.current.selectedId),
     onUpdate: event => { if (session.current.joined.rotation) live.rotation.set((event.rotation * 180) / Math.PI); },
     onFinalize: () => leave("rotation"),
   });
   const doubleTap = useTapGesture({
     runOnJS: true,
+    enabled,
     numberOfTaps: 2,
     onDeactivate: event => {
-      if (event.canceled) return;
-      const { items, onTap, onEditText } = latest.current;
-      const id = hitItem(items, pointAt(event.x, event.y));
-      if (items.find(item => item.id === id)?.kind === "text") onEditText(id as string);
-      else onTap(id);
+      if (!event.canceled) latest.current.onDoubleTap(hitItem(latest.current.items, pointAt(event.x, event.y)));
     },
   });
   const tap = useTapGesture({
     runOnJS: true,
+    enabled,
     onDeactivate: event => {
       if (!event.canceled) latest.current.onTap(hitItem(latest.current.items, pointAt(event.x, event.y)));
     },

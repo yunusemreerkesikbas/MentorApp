@@ -13,7 +13,7 @@ context helpers (`withUserContext` / `withServiceContext`).
 
 - **Own JWT + Session-Bound Opaque Refresh:**
   - Short-lived access JWT (~15m, includes `sid`) + 256-bit SHA-256 refresh token in an `httpOnly` cookie (`/v1/auth/refresh` for B2C web, separate `mentor_admin_refresh` at `/v1/auth/admin/refresh` for `apps/admin`), plus additive `X-Client-Platform: mobile` / `X-Refresh-Token` header rotation for native mobile (`expo-secure-store`).
-  - Every protected request reloads the active account, session, and roles. Refresh rotation is transactional; replay of a rotated token revokes the entire token family.
+  - Every protected request reloads the active account, session, and roles. Refresh rotation is transactional; replay of a rotated token revokes the entire token family. One exception covers a lost answer: for 24 hours the rotated token still works while no token issued after it has been used. Admin panel and `STAFF` accounts have no exception.
   - Password hashing uses **argon2id** with dummy-hash timing equalization on login.
 - **Google OAuth (`/v1/auth/google/*`):**
   - OpenID Connect authorization code flow keyed on Google `sub` (`user_auth_accounts`).
@@ -49,6 +49,14 @@ context helpers (`withUserContext` / `withServiceContext`).
 ---
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
+
+- **2026-12-13 Study Room authentication return.** Open a table invitation while signed out and sign in with email or Google to resume the invite. Google sign-in accepts the localized invitation path with a valid room code and carries it back to sign-in if authentication fails. Registration availability and onboarding still apply. See `google-auth.service.ts`, `auth.controller.ts`, and `post-auth-destination.ts`.
+
+- **2026-12-13 Refresh survives a lost answer.** If the connection drops or the app closes after the server rotated the refresh token, the student stays signed in on the next try within 24 hours. No client change or migration is needed. `rotate()` issues another token for the old one while nothing issued after it has been used. The first answer used retires the others, so if two holders both refresh, the second one ends the session for both.
+  - **Gotchas:** `refresh_tokens.revoked_at` means "used" inside a live session; an unused sibling is retired through `expires_at`. Parallel refreshes now all return 200. Admin panel and `STAFF` accounts keep the strict rule (`canRecoverLostRefresh`). A stolen token replayed before its successor is used is caught at the second holder's next refresh instead of at once.
+  - See `auth-session.repository.ts`, `identity.constants.ts` and `test/auth-refresh-recovery.e2e-spec.ts`.
+
+- **2026-12-13 Failed secure storage reads on mobile.** When the phone cannot read its secure storage at startup, the app shows the retry screen and keeps the stored session. After three failed reads in one app run it opens Welcome, so an unreadable token never blocks sign-in. See `apps/mobile/src/lib/secure-token.ts`.
 
 - **2026-12-11 Mobile UI and web parity.** Open Settings → App → Legal documents to access the six localized documents in the in-app browser. The TR/EN control uses a compact tab rail with a 44-point touch area. Mobile light-theme surfaces use the neutral tokens from the sheet and Appearance design. See `settings-cards.tsx` and `theme-provider.tsx`.
 - **2026-11-23. APP-142 Phase 4 student profile on mobile.** Open Settings → Profile → Edit profile to update the display name, username, bio, website, email address, or photo. The form validates changed fields with the shared profile schema, uploads photos with the API's signed URL, and refreshes the visible identity after a successful save. A failed save keeps the editor open for retry. Email changes and recent-authentication prompts lead back to sign-in. Unverified students can request the verification link.

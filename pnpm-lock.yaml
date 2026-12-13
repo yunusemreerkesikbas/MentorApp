@@ -650,9 +650,6 @@ importers:
       pdfmake:
         specifier: ^0.3.11
         version: 0.3.11
-      perfect-freehand:
-        specifier: ^1.2.3
-        version: 1.2.3
       react:
         specifier: 19.2.8
         version: 19.2.8
@@ -760,6 +757,9 @@ importers:
       '@mentor/validation':
         specifier: workspace:*
         version: link:../validation
+      perfect-freehand:
+        specifier: ^1.2.3
+        version: 1.2.3
     devDependencies:
       '@mentor/config':
         specifier: workspace:*

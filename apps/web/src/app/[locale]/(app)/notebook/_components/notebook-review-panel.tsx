@@ -33,7 +33,7 @@ import {
   nextUnansweredIndex,
   reviewFeedback,
   type ReviewFeedback,
-} from "@/lib/notebook-review-deck";
+} from "@mentor/core/notebook-review-deck";
 import { REVIEW_STACK_LAYERS } from "@/lib/notebook-review-fan";
 import {
   NotebookReviewCard,

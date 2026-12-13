@@ -1,11 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, gte, isNull, ne, sql } from "drizzle-orm";
 import { DRIZZLE } from "../../../database/database.constants";
 import type { Database, DatabaseTx } from "../../../database/drizzle";
 import { withServiceContext } from "../../../database/rls";
 import { emailTokens, refreshTokens, users } from "../../../database/schema";
 import { authSessions } from "../../../database/schema-sessions";
 import type { RequestUser } from "../../../common/auth/current-user";
+import { canRecoverLostRefresh, LOST_REFRESH_RECOVERY_MS } from "../domain/identity.constants";
 
 interface NewRefresh { tokenHash: string; expiresAt: Date }
 
@@ -29,6 +30,12 @@ export class AuthSessionRepository {
     });
   }
 
+  /**
+   * The answer to a rotation can be lost, leaving the client with the old token. That token stays
+   * usable until one of the tokens issued for it is used. Those siblings stay valid side by side,
+   * because only the client knows which answer arrived; the first one used retires the rest, so a
+   * second holder is caught on its next refresh and the whole family is revoked.
+   */
   async rotate(tokenHash: string, next: NewRefresh): Promise<RequestUser | null> {
     return withServiceContext(this.db, async (tx) => {
       const [hint] = await tx.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, tokenHash));
@@ -39,11 +46,17 @@ export class AuthSessionRepository {
       const [token] = await tx.select().from(refreshTokens).where(eq(refreshTokens.id, hint.id));
       const now = new Date();
       if (!session || session.userId !== user.id || session.revokedAt ||
-          session.expiresAt <= now || !token || token.revokedAt || token.expiresAt <= now || user.status !== "ACTIVE" || user.erasureStartedAt) {
+          session.expiresAt <= now || !token || token.expiresAt <= now || user.status !== "ACTIVE" || user.erasureStartedAt ||
+          (token.revokedAt && !await isLostAnswer(tx, user.roles, token, token.revokedAt, now))) {
         await revoke(tx, user.id, hint.familyId);
         return null;
       }
-      await tx.update(refreshTokens).set({ revokedAt: now }).where(eq(refreshTokens.id, token.id));
+      if (!token.revokedAt) {
+        // Retired siblings expire instead of being revoked: revokedAt marks tokens that were used.
+        await tx.update(refreshTokens).set({ expiresAt: now }).where(and(
+          eq(refreshTokens.familyId, session.id), isNull(refreshTokens.revokedAt), ne(refreshTokens.id, token.id)));
+        await tx.update(refreshTokens).set({ revokedAt: now }).where(eq(refreshTokens.id, token.id));
+      }
       await tx.insert(refreshTokens).values({ userId: user.id, familyId: session.id, ...next });
       await tx.update(authSessions).set({ expiresAt: next.expiresAt }).where(eq(authSessions.id, session.id));
       return principal(user, session.id);
@@ -93,6 +106,14 @@ export class AuthSessionRepository {
       return "ok";
     });
   }
+}
+
+/** True while nothing issued after `token` was used, i.e. it is still the family's last used token. */
+async function isLostAnswer(tx: DatabaseTx, roles: string[], token: typeof refreshTokens.$inferSelect, usedAt: Date, now: Date) {
+  if (!canRecoverLostRefresh(roles) || now.getTime() - usedAt.getTime() >= LOST_REFRESH_RECOVERY_MS) return false;
+  const [usedLater] = await tx.select({ id: refreshTokens.id }).from(refreshTokens).where(and(
+    eq(refreshTokens.familyId, token.familyId), ne(refreshTokens.id, token.id), gte(refreshTokens.revokedAt, usedAt))).limit(1);
+  return !usedLater;
 }
 
 export function lockUser(tx: DatabaseTx, userId: string) {

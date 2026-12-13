@@ -12,7 +12,7 @@ import { LazyWaitlistModal, SignupCta } from "@/components/waitlist/signup-cta";
 import { useAuth } from "@/lib/auth-context";
 import { useAppAvailability } from "@/lib/app-availability";
 import { trackProductEvent } from "@/lib/analytics";
-import { postAuthDestination, readAuthNextParam } from "@/lib/post-auth-destination";
+import { postAuthDestination, readAuthNextParam, readRoomInviteAuthCode } from "@/lib/post-auth-destination";
 import { loginSecurityReason } from "@/lib/account-security";
 import { isWaitlistOn, opensWaitlist } from "@/lib/signup-waitlist";
 import { AUTH_NAV_LINK, AuthNavLink } from "../_components/auth-nav-link";
@@ -34,6 +34,7 @@ export default function LoginPage() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const reason = useSyncExternalStore(subscribe, () => loginSecurityReason(window.location.search), () => null);
+  const roomInviteCode = useSyncExternalStore(subscribe, readRoomInviteAuthCode, () => null);
   const coachInviteCode = useSyncExternalStore(
     subscribe,
     () => coachInvitationCodeFromWebPath(readAuthNextParam()),
@@ -110,7 +111,11 @@ export default function LoginPage() {
       <GoogleAuthButton mode="login" />
       <p className="text-center text-sm" style={{ color: "var(--color-secondary)" }}>
         {translate("register_prompt")}{" "}
-        <SignupCta href="/signup" role="student" className={AUTH_NAV_LINK}>
+        <SignupCta
+          href={roomInviteCode ? { pathname: "/signup", query: { next: `/join-room?kod=${roomInviteCode}` } } : "/signup"}
+          role="student"
+          className={AUTH_NAV_LINK}
+        >
           {translate("register_link")}
         </SignupCta>
       </p>

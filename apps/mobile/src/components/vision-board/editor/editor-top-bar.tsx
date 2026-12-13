@@ -5,6 +5,7 @@ import { CheckCircleIcon } from "@solar-icons/react-native/linear/check-circle";
 import { ShareIcon } from "@solar-icons/react-native/linear/share";
 import { UndoLeftIcon } from "@solar-icons/react-native/linear/undo-left";
 import { UndoRightIcon } from "@solar-icons/react-native/linear/undo-right";
+import { lightThemeTokens } from "@mentor/ui/tokens";
 import { AppText } from "../../ui/index.js";
 import { useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
@@ -21,7 +22,7 @@ function RoundButton({ label, onPress, disabled, raised, children }: {
       width: touchTargets.min, height: touchTargets.min, borderRadius: touchTargets.min / 2,
       alignItems: "center", justifyContent: "center", opacity: disabled ? 0.35 : pressed ? 0.7 : 1,
       backgroundColor: raised ? palette.surface : "transparent",
-      ...(raised ? { shadowColor: palette.main, shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 } : {}),
+      ...(raised ? { shadowColor: lightThemeTokens.main, shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 } : {}),
     })}>
     {children}
   </Pressable>;

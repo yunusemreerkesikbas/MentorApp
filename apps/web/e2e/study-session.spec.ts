@@ -159,6 +159,7 @@ async function mockApi(
     joinError?: string;
     joinStatus?: number;
     sessions?: unknown[];
+    shortSessionOnly?: boolean;
     /** `hidden` is the feature-flag 403: the section unmounts. `empty` is a real empty list. */
     rooms?: "default" | "empty" | "hidden";
     createError?: { code: string; message: string };
@@ -186,7 +187,9 @@ async function mockApi(
     if (method === "GET" && path === "/v1/coaching/today") {
       return json(route, {
         sessionPresets: presets,
-        focusGoal: { goalMinutes: 120, focusMinutesToday: 45 },
+        focusGoal: opts.shortSessionOnly
+          ? { goalMinutes: null, focusMinutesToday: finished ? 2 : 0 }
+          : { goalMinutes: 120, focusMinutesToday: 45 },
         focusingNow: 38,
       });
     }
@@ -259,15 +262,15 @@ async function mockApi(
       return json(route, {
         ...sessionAt("s-new", 0, 25, "Matematik"),
         ...body,
-        countsAsFocusSession: true,
+        countsAsFocusSession: !opts.shortSessionOnly,
       });
     }
     if (method === "GET" && path === "/v1/study-sessions") {
       const items =
         opts.sessions ??
-        (finished
-          ? [sessionAt("s-new", 0, 25, "Matematik"), ...todaySessions]
-          : todaySessions);
+        (opts.shortSessionOnly
+          ? finished ? [{ ...sessionAt("s-new", 0, 2, "Matematik"), countsAsFocusSession: false }] : []
+          : finished ? [sessionAt("s-new", 0, 25, "Matematik"), ...todaySessions] : todaySessions);
       return json(route, { items, total: items.length, page: 1, pageSize: 20 });
     }
     if (method === "GET" && path === "/v1/notifications") {
@@ -1123,17 +1126,14 @@ async function finishStopwatch(page: Page, minutes: number) {
 type SharedFile = { name: string; type: string; size: number };
 
 test("sayılmayan kısa deneme paylaşılmaz", async ({ page }) => {
-  await mockApi(page);
-  // Registered after `mockApi`, so it answers the finish first: the server did not count it.
-  await page.route(`${browserApiUrl}/study-sessions/s-new`, (route) =>
-    route.request().method() === "PATCH"
-      ? json(route, { ...sessionAt("s-new", 0, 2, "Matematik"), countsAsFocusSession: false })
-      : route.fallback(),
-  );
+  await mockApi(page, { shortSessionOnly: true });
   await finishStopwatch(page, 2);
 
   await expect(page.getByText("Kısa bir deneme. Serine sayılmadı, sorun değil.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Seansı paylaş" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Yeni seans" }).click();
+  await expect(page.getByText("Kısa seansın kaydedildi. Bu seans serine sayılmadı.")).toBeVisible();
+  await expect(page.getByText("Bugün henüz seans yok.")).toHaveCount(0);
 });
 
 test("seans kartı hazırlanır ve masaüstünde PNG olarak iner", async ({ page }, testInfo) => {

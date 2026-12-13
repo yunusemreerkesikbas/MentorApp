@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { NotebookPageDoc } from "@mentor/types";
+import { createNoteItem } from "@mentor/core/notebook-layout";
 import { NOTEBOOK_MAX_PAGES } from "@mentor/validation";
 import { askReady, askTitle, askZones, linkOutcome, stuckOffer } from "../components/notebooks/notebook-ask-flow.ts";
-import { appendStroke, bookFace, deskArrival, placeLabel, turnTarget, deskBookPose, bookThickness, dueChipCount, shadeHex, tapeColor, editNotebookInk, nextPageIndex, readPageParam, newWriting, replacePageItem, strokeCoordinates } from "./notebooks-view.ts";
+import { bookBackStep, bookFace, bookThickness, contentsRow, deskArrival, deskBookPose, dockTools, dueChipCount, entryCard, entryDue, fitPage, layerTools, nextPageIndex, placeLabel, readPageParam, shadeHex, tapeColor, turnTarget, withoutCard, withoutGoneCards, photoItem, growLine, strokePoints, activeFilters, matchesEntry, placeCards } from "./notebooks-view.ts";
 
 const blank: NotebookPageDoc = { version: 1, paper: "plain", items: [], ink: [] };
 
@@ -18,57 +19,6 @@ test("page links accept zero-based indices and reject malformed or out-of-range 
   assert.equal(readPageParam(String(NOTEBOOK_MAX_PAGES)), null);
   for (const value of [undefined, "", "-1", "1.5", "1abc", "9007199254740993"]) assert.equal(readPageParam(value), null);
 });
-test("editing a block retains other layers, paper geometry and web ink", () => {
-  const first = newWriting(blank, "first", "#111111");
-  const ink = [{ id: "ink", tool: "pen" as const, color: "#111111", opacity: 1, size: 6, points: [1,2,0.5,3,4,0.5] }];
-  const image = { ...first, id: "photo", kind: "image" as const, frame: "none" as const, storageKey: "private-photo", z: 9 };
-  const doc: NotebookPageDoc = { ...blank, ink, items: [image, first] };
-  const edit = replacePageItem(doc, { ...first, text: "My note" });
-  assert.equal(edit.items[0], image);
-  assert.equal(edit.ink, ink);
-  assert.equal(first.text, "");
-  assert.equal(newWriting(edit, "next", "#111111").z, 10);
-});
-test("ink uses design-space coordinates and skips pressure channels", () => {
-  assert.equal(strokeCoordinates([0, 3, 0.4, 7, 10, 0.7]), "0,3 7,10");
-});
-
-test("ink stops at the shared page budget even while the pen stays active", () => {
-  const stroke = { id: "ink", tool: "pen" as const, color: "#111111", opacity: 1, size: 6, points: [1,2,0.5,3,4,0.5,5,6,0.5] };
-  const first = appendStroke(blank, stroke, 2, 5);
-  const second = appendStroke(first, stroke, 2, 5);
-  assert.equal(second.ink[1]?.points.length, 6);
-  assert.equal(appendStroke(second, stroke, 2, 100), second);
-  assert.equal(appendStroke(second, stroke, 4, 5), second);
-});
-
-const pen = { id: "first", tool: "pen" as const, color: "#111111", opacity: 1, size: 6, points: [1, 2, 0.5, 3, 4, 0.5] };
-const marker = { ...pen, id: "second", tool: "marker" as const, size: 20 };
-
-test("one eraser gesture removes only the hit strokes and undo restores their order", () => {
-  const writing = newWriting(blank, "writing", "#111111");
-  const doc: NotebookPageDoc = { ...blank, paper: "grid", items: [writing], ink: [pen, marker, { ...pen, id: "third" }] };
-  const initial = { doc, past: [], future: [] };
-  const erased = editNotebookInk(initial, { type: "erase", ids: new Set(["first", "third"]) });
-  assert.deepEqual(erased.doc.ink, [marker]);
-  assert.equal(erased.doc.items, doc.items);
-  assert.equal(erased.doc.paper, "grid");
-  const undone = editNotebookInk(erased, { type: "undo" });
-  assert.equal(undone.doc.ink, doc.ink);
-  assert.equal(editNotebookInk(undone, { type: "redo" }).doc.ink, erased.doc.ink);
-});
-
-test("redo restores drawing and a new ink edit discards the redo branch", () => {
-  const initial = { doc: blank, past: [], future: [] };
-  const drawn = editNotebookInk(initial, { type: "draw", stroke: pen });
-  const undone = editNotebookInk(drawn, { type: "undo" });
-  assert.equal(undone.doc.ink, blank.ink);
-  assert.equal(editNotebookInk(undone, { type: "erase", ids: new Set(["missing"]) }), undone);
-  assert.deepEqual(editNotebookInk(undone, { type: "redo" }).doc.ink, [pen]);
-  const replaced = editNotebookInk(undone, { type: "draw", stroke: marker });
-  assert.equal(editNotebookInk(replaced, { type: "redo" }), replaced);
-});
-
 test("the due chip shows only on the mistake book with something due", () => {
   assert.equal(dueChipCount(undefined), null);
   assert.equal(dueChipCount({ kind: "MISTAKE", dueCount: 0 }), null);
@@ -178,4 +128,131 @@ test("the notebook the form just made waits off the desk, then opens (first cust
   assert.deepEqual(deskArrival("a", [mistake, first], false), { kind: "open", id: "a" });
   assert.deepEqual(deskArrival("b", [mistake, first, second], true), { kind: "hold", id: "b" });
   assert.deepEqual(deskArrival("b", [mistake, first, second], false), { kind: "drop", id: "b" });
+});
+
+test("a page always fits its space and keeps the A4 shape", () => {
+  assert.deepEqual(fitPage({ width: 366, height: 600 }), { width: 366, height: 517 });
+  assert.deepEqual(fitPage({ width: 336, height: 400 }), { width: 283, height: 400 });
+  assert.deepEqual(fitPage({ width: 336, height: -20 }), { width: 0, height: 0 });
+});
+
+test("a contents row is named by its note, topic, subject, what lies on it, then its number", () => {
+  const t = (key: string, params?: Record<string, string | number>) => [key, ...Object.values(params ?? {})].join(" ");
+  const page = { pageIndex: 4, noteTitle: null, topicName: null, subjectRef: null, subjectName: null, entryCount: 0, dueCount: 0, stickerCount: 0, inkCount: 0 };
+  const title = (over: Partial<typeof page> | Record<string, string | number>) => contentsRow({ ...page, ...over }, t).title;
+  assert.equal(title({ noteTitle: "Problemler", topicName: "B\u00f6lme" }), "Problemler");
+  assert.equal(title({ topicName: "B\u00f6lme", subjectName: "Matematik" }), "B\u00f6lme");
+  assert.equal(title({ subjectName: "Matematik", entryCount: 2 }), "Matematik");
+  assert.equal(title({ entryCount: 2, inkCount: 1 }), "contentsCards 2");
+  assert.equal(title({ inkCount: 1, stickerCount: 1 }), "contentsInk");
+  assert.equal(title({ stickerCount: 1 }), "contentsStickers");
+  assert.equal(title({}), "page 5");
+});
+
+test("a contents row carries its number, its reviews and the colour of its subject", () => {
+  const t = (key: string) => key;
+  const page = { pageIndex: 0, noteTitle: "Kuvvet", topicName: null, subjectRef: null, subjectName: null, entryCount: 1, dueCount: 2, stickerCount: 0, inkCount: 0 };
+  assert.deepEqual(contentsRow(page, t), { title: "Kuvvet", number: 1, due: 2, dot: "#d8cdb8" });
+  assert.equal(contentsRow({ ...page, subjectRef: "fizik" }, t).dot, tapeColor("fizik"));
+});
+
+test("tools per notebook and per thing on the page", () => {
+  assert.deepEqual(dockTools("MISTAKE"), ["add", "index", "sticker", "paper", "draw", "note"]);
+  assert.deepEqual(dockTools("CUSTOM"), ["photo", "sticker", "paper", "draw", "note"]);
+  assert.deepEqual(layerTools("text"), ["edit", "font", "color", "front", "remove"]);
+  assert.deepEqual(layerTools("entry"), ["study", "front", "remove"]);
+  assert.deepEqual(layerTools("image"), ["enlarge", "front", "remove"]);
+  assert.deepEqual(layerTools("sticker"), ["duplicate", "front", "remove"]);
+});
+
+test("back peels a page one layer at a time: panel, pen tray, selection, then the notebook", () => {
+  const page = { panelOpen: true, drawing: true, selectedId: "a" };
+  assert.equal(bookBackStep(page), "closePanel");
+  assert.equal(bookBackStep({ ...page, panelOpen: false }), "stopDrawing");
+  assert.equal(bookBackStep({ ...page, panelOpen: false, drawing: false }), "deselect");
+  assert.equal(bookBackStep({ panelOpen: false, drawing: false, selectedId: null }), "leave");
+});
+
+test("a card deleted from the notebook leaves the page too: the server refuses a page that still holds it", () => {
+  const card = { ...createNoteItem("a", "x", []), kind: "entry" as const, entryId: "e1" };
+  const gone = { ...card, id: "b", entryId: "e2" };
+  const doc: NotebookPageDoc = { ...blank, items: [card, gone, createNoteItem("c", "Not", [])] };
+  assert.deepEqual(withoutGoneCards(doc, [{ id: "e1" }]).items.map(item => item.id), ["a", "c"]);
+  assert.equal(withoutGoneCards(doc, [{ id: "e1" }, { id: "e2" }]), doc);
+});
+
+test("a card is due from its review moment until it has healed", () => {
+  const now = Date.parse("2026-12-12T10:00:00Z");
+  assert.equal(entryDue({ status: "ACTIVE", nextReviewAt: "2026-12-12T09:59:00Z" }, now), true);
+  assert.equal(entryDue({ status: "ACTIVE", nextReviewAt: "2026-12-13T00:00:00Z" }, now), false);
+  assert.equal(entryDue({ status: "HEALED", nextReviewAt: null }, now), false);
+});
+
+test("a card's writing grows and shrinks with the card, and keeps only the note lines that fit", () => {
+  const usual = entryCard({ width: 799, height: 300 });
+  assert.equal(usual.unit, 1);
+  assert.equal(usual.noteLines, 2);
+  assert.equal(Math.round(entryCard({ width: 799 / 2, height: 150 }).unit * 100), 50);
+  assert.ok(entryCard({ width: 480, height: 500 }).noteLines > 3);
+  assert.equal(entryCard({ width: 799, height: 120 }).noteLines, 0);
+});
+
+test("a card deleted from here goes from the open page by name", () => {
+  const card = { ...createNoteItem("a", "x", []), kind: "entry" as const, entryId: "e1" };
+  const doc: NotebookPageDoc = { ...blank, items: [card] };
+  assert.deepEqual(withoutCard(doc, "e1").items, []);
+  assert.equal(withoutCard(doc, "e2"), doc);
+});
+
+test("a page photo keeps its shape, fits the page and lands in its middle, on top", () => {
+  const under = { ...createNoteItem("n", "Not", []), z: 4 };
+  const wide = photoItem("p", { key: "k", uri: "file:///a.jpg", width: 4000, height: 2000 }, [under]);
+  assert.deepEqual([wide.width, wide.height, wide.x, wide.z], [640, 320, 220, 5]);
+  const tall = photoItem("p", { key: "k", uri: "file:///a.jpg", width: 1000, height: 4000 }, []);
+  assert.deepEqual([tall.width, tall.height], [160, 640]);
+  const unknown = photoItem("p", { key: "k", uri: "file:///a.jpg", width: 0, height: 0 }, []);
+  assert.deepEqual([unknown.width, unknown.height], [640, 640]);
+});
+
+test("an erasing finger is followed in steps no longer than the eraser", () => {
+  assert.deepEqual(strokePoints(null, { x: 5, y: 5 }, 10), [{ x: 5, y: 5 }]);
+  const steps = strokePoints({ x: 0, y: 0 }, { x: 30, y: 40 }, 10);
+  assert.equal(steps.length, 5);
+  assert.deepEqual(steps.at(-1), { x: 30, y: 40 });
+});
+
+test("a running line is a whole path from its first sample on, also after it was wiped under the finger", () => {
+  assert.equal(growLine("", 10, 20.04), "M10.0 20.0L10.0 20.0");
+  assert.equal(growLine(growLine("", 10, 20), 0.00000001, 30), "M10.0 20.0L10.0 20.0L0.0 30.0");
+});
+
+test("the list's search reads topic, subject, notes and error type, whatever the Turkish casing", () => {
+  const entry = { subjectName: "TYT Türkçe", topicName: "İŞÇİ hakları", note: "Kökü atladım", solutionNote: "Önce kökü bul" };
+  for (const query of ["işçi", "İŞÇİ", " türkçe ", "KÖKÜ", "önce", "dikkat", "isci", "turkce", "koku"]) assert.equal(matchesEntry(entry, query, "Biliyordum, dikkat hatası"), true, query);
+  assert.equal(matchesEntry(entry, "fizik", "Biliyordum, dikkat hatası"), false);
+  assert.equal(matchesEntry(entry, "  ", "Biliyordum, dikkat hatası"), true, "an empty search hides nothing");
+  // An English note typed under Turkish rules would turn "I" into "ı" and never be found again.
+  assert.equal(matchesEntry({ subjectName: null, topicName: null, note: "ISSUE", solutionNote: null }, "issue", ""), true);
+});
+test("filters that came with a link and have no chip of their own show as chips that can go", () => {
+  assert.deepEqual(activeFilters({}), []);
+  assert.deepEqual(activeFilters({ subjectRef: "tyt-matematik", status: "ACTIVE", errorType: "TIME" }), []);
+  assert.deepEqual(activeFilters({ examId: "e1", mockExamId: "m1", revisit: "true", days: "30" }).map(chip => chip.key), ["examId", "mockExamId", "revisit"]);
+  // The window belongs to the missed-again filter and leaves with it.
+  assert.deepEqual(activeFilters({ revisit: "true", days: "30" })[0]?.without, { revisit: undefined, days: undefined });
+});
+test("cards put on a page land in free spots until the page is full", () => {
+  const ids = () => { let n = 0; return () => `item-${(n += 1)}`; };
+  const two = placeCards(blank, [{ id: "a", aspect: null }, { id: "b", aspect: 1.5 }], ids());
+  assert.equal(two.limit, null);
+  assert.deepEqual(two.items.map(item => item.kind === "entry" && item.entryId), ["a", "b"]);
+  const [first, second] = two.items;
+  assert.ok(first && second && second.y >= first.y + first.height, "the second card lies below the first one");
+  const many = placeCards(blank, Array.from({ length: 14 }, (_, n) => ({ id: `e${n}`, aspect: null })), ids());
+  assert.equal(many.items.length, 12);
+  assert.equal(many.limit, "entries");
+});
+test("a card already on the page is not put there twice", () => {
+  const { items } = placeCards(blank, [{ id: "a", aspect: null }], () => "i1");
+  assert.deepEqual(placeCards({ ...blank, items }, [{ id: "a", aspect: null }], () => "i2"), { items: [], limit: null });
 });

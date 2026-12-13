@@ -2,6 +2,11 @@ import { useEffect, useState } from "react";
 import { BackHandler, ScrollView, useWindowDimensions, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GalleryIcon } from "@solar-icons/react-native/linear/gallery";
+import { LayersMinimalisticIcon } from "@solar-icons/react-native/linear/layers-minimalistic";
+import { StickerSmileSquareIcon } from "@solar-icons/react-native/linear/sticker-smile-square";
+import { TextSquareIcon } from "@solar-icons/react-native/linear/text-square";
+import { Widget2Icon } from "@solar-icons/react-native/linear/widget-2";
 import { createStickerItem, createTextItem, duplicateItem } from "@mentor/core/board-document";
 import { applyTemplate, type BoardTemplateId } from "@mentor/core/board-templates";
 import type { VisionBoardItem, VisionDto } from "@mentor/types";
@@ -14,11 +19,12 @@ import { BoardStage, type BoardA11yAction } from "../board-stage.js";
 import { useBoardDraft } from "../use-board-draft.js";
 import { useBoardGestures } from "./board-gestures.js";
 import { BoardPanel } from "./board-panel.js";
-import { EditorDock, type EditorTab } from "./editor-dock.js";
+import { EditorDock } from "./editor-dock.js";
 import { EditorPanel } from "./editor-panel.js";
 import { EditorTopBar } from "./editor-top-bar.js";
 import { ImagePanel } from "./image-panel.js";
-import { LayerBar, type LayerTool } from "./layer-bar.js";
+import { boardLayerActions, type LayerTool } from "./board-layer-actions.js";
+import { LayerBar } from "./layer-bar.js";
 import { ColorPanel, FontPanel, FramePanel, OpacityPanel } from "./layer-options.js";
 import { StickerPanel } from "./sticker-panel.js";
 import { ShareSheet } from "./share-sheet.js";
@@ -27,9 +33,15 @@ import { TextRow, useTextEdit, type TextSession } from "./text-row.js";
 import { useBoardPhoto } from "./use-board-photo.js";
 import { DraftLedge, WelcomeCard } from "./welcome-card.js";
 
-const PANEL_TITLE = {
-  image: "navImage", text: "navText", sticker: "navSticker", template: "navTemplate", board: "navBoard",
-} as const;
+const TABS = [
+  { id: "image", label: "navImage", Icon: GalleryIcon },
+  // Metin has no panel: it puts a text on the board at once.
+  { id: "text", label: "navText", Icon: TextSquareIcon, expands: false },
+  { id: "sticker", label: "navSticker", Icon: StickerSmileSquareIcon },
+  { id: "template", label: "navTemplate", Icon: Widget2Icon },
+  { id: "board", label: "navBoard", Icon: LayersMinimalisticIcon },
+] as const;
+type EditorTab = (typeof TABS)[number]["id"];
 const TOOL_TITLE = { font: "font", color: "color", frame: "frame", opacity: "opacity" } as const;
 const A11Y_DELTA: Record<Exclude<BoardA11yAction, "remove">, { scale: number; rotation: number }> = {
   larger: { scale: A11Y_STEP.scale, rotation: 0 },
@@ -67,17 +79,20 @@ export function BoardEditorScreen({ vision }: { vision: VisionDto }) {
     if (item) dispatch({ type: "patch", id, patch: transformItem(item, delta) });
   }
 
+  function select(id: string | null) {
+    text.close();
+    setPanel(null);
+    if (id) haptics.selection();
+    dispatch({ type: "select", id });
+  }
+
   const { gesture, live } = useBoardGestures({
     items: doc.items, selectedId: state.selectedId, scale,
-    onTap: id => {
-      text.close();
-      setPanel(null);
-      if (id) haptics.selection();
-      dispatch({ type: "select", id });
-    },
-    onEditText: id => {
+    onTap: select,
+    onDoubleTap: id => {
       const item = doc.items.find(candidate => candidate.id === id);
       if (item?.kind === "text") text.open(item);
+      else select(id);
     },
     onTransformStart: text.close,
     onCommit: transform,
@@ -102,17 +117,17 @@ export function BoardEditorScreen({ vision }: { vision: VisionDto }) {
     text.open(item, true);
   }
 
-  const dock = <EditorDock active={panel} onPress={openTab} />;
-  const layerBar = selected && <LayerBar item={selected} active={activeTool}
-    onTool={next => {
+  const dock = <EditorDock tabs={TABS.map(tab => ({ ...tab, label: t(tab.label) }))} active={panel} onPress={openTab} />;
+  const layerBar = selected && <LayerBar actions={boardLayerActions({ kind: selected.kind, active: activeTool, t,
+    onTool: next => {
       if (next === "edit" && selected.kind === "text") return text.open(selected);
       setTool(activeTool === next ? null : { id: selected.id, tool: next });
-    }}
-    onFront={() => dispatch({ type: "bringToFront", id: selected.id })}
-    onBack={() => dispatch({ type: "sendToBack", id: selected.id })}
-    onDuplicate={() => { if (draft.insert(duplicateItem(selected, newRequestId(), doc.items))) haptics.selection(); }}
-    onDelete={() => dispatch({ type: "remove", id: selected.id })}
-    onDeselect={() => dispatch({ type: "select", id: null })} />;
+    },
+    onFront: () => dispatch({ type: "bringToFront", id: selected.id }),
+    onBack: () => dispatch({ type: "sendToBack", id: selected.id }),
+    onDuplicate: () => { if (draft.insert(duplicateItem(selected, newRequestId(), doc.items))) haptics.selection(); },
+    onDelete: () => dispatch({ type: "remove", id: selected.id }),
+  })} onDeselect={() => dispatch({ type: "select", id: null })} />;
   const onPatch = (patch: Partial<VisionBoardItem>) => {
     if (selected) dispatch({ type: "patch", id: selected.id, patch });
   };
@@ -156,7 +171,7 @@ export function BoardEditorScreen({ vision }: { vision: VisionDto }) {
       : selected
       ? <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + space.sm }}>{layerBar}</View>
       : panel && panel !== "text"
-      ? <EditorPanel title={t(PANEL_TITLE[panel])} top={Math.max(boardBottom + space.sm, windowHeight / 2)} onClose={() => setPanel(null)} footer={dock}>
+      ? <EditorPanel title={t(TABS.find(tab => tab.id === panel)!.label)} top={Math.max(boardBottom + space.sm, windowHeight / 2)} onClose={() => setPanel(null)} footer={dock}>
         {panel === "image" && <ImagePanel busy={photo.busy} issue={photo.issue} onPick={source => void photo.pick(source)} />}
         {panel === "sticker" && <StickerPanel onPick={asset => {
           if (!draft.insert(createStickerItem(newRequestId(), asset, doc.items))) return;

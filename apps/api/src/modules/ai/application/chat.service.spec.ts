@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Currency } from "@mentor/types";
 import { FeatureFlag } from "../../../common/config/config.catalog";
+import { CoachTurnPlanner } from "../domain/coach-turn-planner";
 import { ChatService } from "./chat.service";
 
 const USER = { id: "user-1", roles: [] as string[], orgId: null };
@@ -85,6 +86,7 @@ describe("ChatService coin refund", () => {
   let getRequestContext: ReturnType<typeof vi.fn>;
   let getCoachContext: ReturnType<typeof vi.fn>;
   let evidenceBuild: ReturnType<typeof vi.fn>;
+  let planTurn: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     llmComplete = vi.fn();
@@ -103,6 +105,7 @@ describe("ChatService coin refund", () => {
     getMockExam = vi.fn(async () => MOCK_EXAM);
     getCoachContext = vi.fn(async () => null);
     evidenceBuild = vi.fn(async () => EMPTY_SNAPSHOT);
+    planTurn = vi.fn(() => V2_TURN);
     contextBuild = vi.fn(async () => ({
       examType: null,
     }));
@@ -198,7 +201,7 @@ describe("ChatService coin refund", () => {
         getPromptMemories: vi.fn(async () => []),
         learnFromChat: vi.fn(),
       } as never,
-      { plan: vi.fn(() => V2_TURN) } as never,
+      { plan: planTurn } as never,
       { getAccess: vi.fn(async () => ({ canChat: true })) } as never,
       { resolveForCoach, tryGetBridge } as never,
       undefined,
@@ -389,6 +392,52 @@ describe("ChatService coin refund", () => {
         ],
       }),
     );
+  });
+
+  it.each([
+    ["selam naber", "Selam, buradayım. Sen nasılsın?"],
+    ["sen kimsin", "Ders ve günlük hedeflerinde sana eşlik eden yol arkadaşınım."],
+  ])("answers %s without injecting the stored mood", async (message, reply) => {
+    const planner = new CoachTurnPlanner();
+    planTurn.mockImplementation((input) => planner.plan(input));
+    evidenceBuild.mockResolvedValue({
+      ...EMPTY_SNAPSHOT,
+      moodLevel: 1,
+      evidence: [
+        {
+          type: "MOOD",
+          summary: "Bugünkü kayıt 1/5.",
+          observedAt: "2026-09-22T00:00:00.000Z",
+        },
+      ],
+    });
+    const oldLead = "Bugünkü ruh halin düşük.";
+    lastN.mockResolvedValue([
+      { role: "USER", content: "Selam" },
+      { role: "COACH", content: `${oldLead} Merhaba.` },
+    ]);
+    llmComplete.mockResolvedValue({
+      text: `${oldLead} ${reply}`,
+      promptTokens: 1,
+      completionTokens: 1,
+      model: "fake",
+    });
+
+    const result = await service.reply(USER, message, MSG_ID, CONV_ID);
+    const providerInput = llmComplete.mock.calls[0]?.[0];
+
+    expect(providerInput).toMatchObject({
+      user: message,
+      history: [
+        { role: "user", content: "Selam" },
+        { role: "assistant", content: "Merhaba." },
+      ],
+    });
+    expect(providerInput.system).not.toContain("Bugünkü kayıt 1/5.");
+    expect(result).toMatchObject({
+      reply,
+      personalization: { moodLevel: null, usedEvidence: [] },
+    });
   });
 
   it("grounds an article CTA directly without requiring an embedding", async () => {

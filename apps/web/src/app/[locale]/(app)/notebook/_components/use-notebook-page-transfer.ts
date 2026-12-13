@@ -16,7 +16,7 @@ import {
   ENTRY_LEFT,
   ENTRY_WIDTH,
   topZ,
-} from "@/lib/notebook-layout";
+} from "@mentor/core/notebook-layout";
 import {
   acceptsNotebookDrag,
   readNotebookDrop,
@@ -48,6 +48,8 @@ export interface UseNotebookPageTransferOptions {
   rightMeta: NotebookPageDto | null;
   setLeftMeta: (update: (meta: NotebookPageDto | null) => NotebookPageDto | null) => void;
   setRightMeta: (update: (meta: NotebookPageDto | null) => NotebookPageDto | null) => void;
+  /** Whether a page still takes this item; the shell says why when it does not. */
+  hasRoom: (side: Side, item: NotebookPageItem) => boolean;
   /** An item left its page: the shell lets go of anything it held about it (the note editor). */
   onTransferred: (itemId: string) => void;
   /** Something from the side panel or the computer landed on a page, at this point on its canvas. */
@@ -174,6 +176,8 @@ export function useNotebookPageTransfer(options: UseNotebookPageTransferOptions)
         ...centredAt(centre, item, area),
         z: topZ(target.state.doc.items) + 1,
       };
+      // Asked before it leaves: a refused add after the remove would lose the item altogether.
+      if (!o.hasRoom(to, moved)) return;
       source.dispatch({ type: "remove", id: itemId });
       target.dispatch({ type: "add", item: moved });
 

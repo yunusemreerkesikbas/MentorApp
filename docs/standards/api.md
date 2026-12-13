@@ -54,7 +54,7 @@
 
 ## 5. Security & Reliability Contracts
 
-- **Auth:** `Authorization: Bearer <accessJWT>` (`sid`-bound; verified against active session/account state). Refresh tokens use `httpOnly` cookies (`/v1/auth/refresh` for web, `/v1/auth/admin/refresh` for admin) with transactional rotation and family revocation.
+- **Auth:** `Authorization: Bearer <accessJWT>` (`sid`-bound; verified against active session/account state). Refresh tokens use `httpOnly` cookies (`/v1/auth/refresh` for web, `/v1/auth/admin/refresh` for admin) with transactional rotation and family revocation (a lost answer is recoverable for 24 h, see [`identity.md`](../features/identity.md)).
 - **Idempotency:** Required `Idempotency-Key` UUID header on Coin/money mutations and provider webhooks.
 - **Tenancy & RLS:** Guard/Policy + Postgres `FORCE ROW LEVEL SECURITY` (`withUserContext` / `withServiceContext`).
 - **Uploads & Bounded Trial Media:** Feature endpoints issue one-use `/v1/storage/uploads/:ticket` capabilities (validated for session, owner, byte cap, and magic bytes). In bounded trial mode, media serves through session-verified `/v1/storage/media/private?grant=...` and `/v1/storage/media/public/*key`.

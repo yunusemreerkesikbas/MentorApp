@@ -1,5 +1,8 @@
-import type { NotebookContentsPageDto, NotebookInkStroke, NotebookPageDoc, NotebookPageItem, VisionBoardTextItem } from "@mentor/types";
-import { NOTEBOOK_INK_MAX_TOTAL_POINTS, NOTEBOOK_PAGE_MAX_STROKES, notebookPageIndexSchema } from "@mentor/validation";
+import { centredAt, ENTRY_HEIGHT, ENTRY_WIDTH, entrySlot, topZ } from "@mentor/core/notebook-layout";
+import { pageLimit, type NotebookPageLimit } from "@mentor/core/notebook-page-reducer";
+import { NOTEBOOK_PAGE_CANVAS, type NotebookContentsPageDto, type NotebookEntryDto, type NotebookKind, type NotebookPageDoc, type NotebookPageItem } from "@mentor/types";
+import { notebookPageIndexSchema } from "@mentor/validation";
+import type { MistakeScope } from "./analysis-api.js";
 
 export function nextPageIndex(pages: Pick<NotebookContentsPageDto, "pageIndex">[]) {
   return pages.reduce((next, page) => Math.max(next, page.pageIndex + 1), 0);
@@ -9,61 +12,120 @@ export function readPageParam(raw?: string) {
   const page = notebookPageIndexSchema.safeParse(raw);
   return page.success ? page.data : null;
 }
-export function itemPlacement(doc: NotebookPageDoc, id: string) {
-  const row = doc.items.length % 4;
-  return { id, x: 52, y: 68 + row * 350, width: 968, height: 320, rotation: 0, opacity: 1,
-    z: doc.items.reduce((top, item) => Math.max(top, item.z + 1), 0) };
-}
-export function newWriting(doc: NotebookPageDoc, id: string, color: string): VisionBoardTextItem {
-  return { ...itemPlacement(doc, id), kind: "text", text: "", font: "body", size: 44,
-    color, bold: false, italic: false, align: "left", lineHeight: 1.3, letterSpacing: 0, background: null };
-}
-export function replacePageItem(doc: NotebookPageDoc, item: NotebookPageItem): NotebookPageDoc {
-  return { ...doc, items: doc.items.map((old) => old.id === item.id ? item : old) };
-}
-export function strokeCoordinates(points: number[]) {
-  const pairs: string[] = [];
-  for (let pos = 0; pos < points.length; pos += 3) pairs.push(points[pos] + "," + points[pos + 1]);
-  return pairs.join(" ");
+
+// ---- A page and its tools.
+
+/** What the dock offers. A subject notebook has no mistakes to add or look up (web hides those tools there too). */
+export type DockTool = "add" | "index" | "photo" | "sticker" | "paper" | "draw" | "note";
+export function dockTools(kind: NotebookKind): readonly DockTool[] {
+  return [...(kind === "MISTAKE" ? ["add", "index"] as const : ["photo"] as const), "sticker", "paper", "draw", "note"];
 }
 
-export function appendStroke(doc: NotebookPageDoc, stroke: NotebookInkStroke, maxStrokes: number, maxPoints: number): NotebookPageDoc {
-  if (doc.ink.length >= maxStrokes) return doc;
-  const usedPoints = doc.ink.reduce((total, line) => total + line.points.length / 3, 0);
-  const remaining = maxPoints - usedPoints;
-  if (remaining < 2) return doc;
-  const points = stroke.points.slice(0, remaining * 3);
-  return { ...doc, ink: [...doc.ink, { ...stroke, points }] };
+export type LayerToolId = "edit" | "font" | "color" | "study" | "enlarge" | "duplicate" | "front" | "remove";
+const LAYER_TOOLS: Record<NotebookPageItem["kind"], readonly LayerToolId[]> = {
+  text: ["edit", "font", "color", "front", "remove"],
+  entry: ["study", "front", "remove"],
+  image: ["enlarge", "front", "remove"],
+  sticker: ["duplicate", "front", "remove"],
+};
+export const layerTools = (kind: NotebookPageItem["kind"]) => LAYER_TOOLS[kind];
+
+/** The round back button and Android's back peel a page one layer at a time before they leave the notebook. */
+export function bookBackStep({ panelOpen, drawing, selectedId }: { panelOpen: boolean; drawing: boolean; selectedId: string | null }) {
+  return panelOpen ? "closePanel" : drawing ? "stopDrawing" : selectedId ? "deselect" : "leave";
 }
 
-type Ink = NotebookPageDoc["ink"];
-export type NotebookInkHistory = { doc: NotebookPageDoc; past: Ink[]; future: Ink[] };
-export type NotebookInkEdit =
-  | { type: "draw"; stroke: NotebookInkStroke }
-  | { type: "erase"; ids: ReadonlySet<string> }
-  | { type: "undo" }
-  | { type: "redo" };
+/** Cards whose mistake was deleted from the notebook go with it: the server refuses a page that still points at one. */
+export function withoutGoneCards(doc: NotebookPageDoc, entries: readonly { id: string }[]): NotebookPageDoc {
+  return dropItems(doc, item => item.kind === "entry" && !entries.some(entry => entry.id === item.entryId));
+}
 
-const MAX_INK_HISTORY = 30;
+export const withoutCard = (doc: NotebookPageDoc, entryId: string) => dropItems(doc, item => item.kind === "entry" && item.entryId === entryId);
 
-export function editNotebookInk(state: NotebookInkHistory, action: NotebookInkEdit): NotebookInkHistory {
-  const { doc, past, future } = state;
-  if (action.type === "undo") {
-    const ink = past.at(-1);
-    return ink ? { doc: { ...doc, ink }, past: past.slice(0, -1), future: [...future, doc.ink] } : state;
+function dropItems(doc: NotebookPageDoc, gone: (item: NotebookPageItem) => boolean): NotebookPageDoc {
+  return doc.items.some(gone) ? { ...doc, items: doc.items.filter(item => !gone(item)) } : doc;
+}
+
+/** The server's due rule: still being worked on, and its review moment has come. */
+export function entryDue(entry: Pick<NotebookEntryDto, "status" | "nextReviewAt">, now: number): boolean {
+  return entry.status === "ACTIVE" && entry.nextReviewAt !== null && Date.parse(entry.nextReviewAt) <= now;
+}
+
+/**
+ * Cards from the notebook put on a page, each in its first free spot (the web's rule). A card that is
+ * already there is left alone; when the page is full the rest stay off it and `limit` says why.
+ */
+export function placeCards(doc: NotebookPageDoc, cards: readonly { id: string; aspect: number | null }[], newId: () => string): { items: NotebookPageItem[]; limit: NotebookPageLimit | null } {
+  const items: NotebookPageItem[] = [];
+  for (const { id, aspect } of cards) {
+    const page = { ...doc, items: [...doc.items, ...items] };
+    if (page.items.some(item => item.kind === "entry" && item.entryId === id)) continue;
+    const item: NotebookPageItem = { ...entrySlot(page.items, aspect), id: newId(), kind: "entry", entryId: id, opacity: 1 };
+    const limit = pageLimit(page, { item });
+    if (limit) return { items, limit };
+    items.push(item);
   }
-  if (action.type === "redo") {
-    const ink = future.at(-1);
-    return ink ? { doc: { ...doc, ink }, past: [...past, doc.ink], future: future.slice(0, -1) } : state;
-  }
-  let next: NotebookPageDoc;
-  if (action.type === "draw") {
-    next = appendStroke(doc, action.stroke, NOTEBOOK_PAGE_MAX_STROKES, NOTEBOOK_INK_MAX_TOTAL_POINTS);
-  } else {
-    const ink = doc.ink.filter(stroke => !action.ids.has(stroke.id));
-    next = ink.length === doc.ink.length ? doc : { ...doc, ink };
-  }
-  return next === doc ? state : { doc: next, past: [...past, doc.ink].slice(-MAX_INK_HISTORY), future: [] };
+  return { items, limit: null };
+}
+
+// ---- The list of mistakes.
+
+/** Lower case with no marks on the letters: "İŞÇİ" is found by "işçi" and by "isci", an English "ISSUE" by "issue". */
+const fold = (text: string) => text.toLocaleLowerCase("tr").replaceAll("ı", "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/** Web search over the loaded rows; a phone keyboard without Turkish letters finds them too. */
+export function matchesEntry(entry: Pick<NotebookEntryDto, "subjectName" | "topicName" | "note" | "solutionNote">, query: string, errorLabel: string): boolean {
+  const needle = fold(query.trim());
+  return [entry.subjectName, entry.topicName, entry.note, entry.solutionNote, errorLabel].some(text => fold(text ?? "").includes(needle));
+}
+
+export type FilterChip = { key: "examId" | "mockExamId" | "revisit"; /** The scope's fields that go with the chip. */ without: Partial<MistakeScope> };
+/** Filters an analysis link brings along that no filter chip of the list stands for: each is shown, and can be taken off. */
+export function activeFilters(scope: MistakeScope): FilterChip[] {
+  const chips: FilterChip[] = [
+    { key: "examId", without: { examId: undefined } },
+    { key: "mockExamId", without: { mockExamId: undefined } },
+    { key: "revisit", without: { revisit: undefined, days: undefined } },
+  ];
+  return chips.filter(chip => scope[chip.key]);
+}
+
+/** A written card's measures, in page units at `unit` 1: the writing follows the card's size, whatever its shape. */
+export const ENTRY_CARD = { pad: 22, chip: 48, gap: 4, topic: 46, note: 52, foot: 36 } as const;
+export function entryCard({ width, height }: { width: number; height: number }) {
+  const unit = Math.sqrt((width * height) / (ENTRY_WIDTH * ENTRY_HEIGHT));
+  const { pad, chip, gap, topic, note, foot } = ENTRY_CARD;
+  const room = height / unit - 2 * pad - chip - topic - foot - 2 * gap;
+  return { unit, noteLines: Math.max(0, Math.floor(room / note)) };
+}
+
+/** A photo on a subject notebook's page: its own shape, never larger than this, in the middle and on top. */
+const PHOTO_MAX = 640;
+export function photoItem(id: string, photo: { key: string; uri: string; width: number; height: number }, items: NotebookPageItem[]) {
+  // The document takes sides from 8 to 5000: a strip thinner than 1:20 is cropped rather than refused.
+  const aspect = photo.width > 0 && photo.height > 0 ? Math.max(0.05, Math.min(20, photo.width / photo.height)) : 1;
+  const size = { width: Math.round(Math.min(PHOTO_MAX, PHOTO_MAX * aspect)), height: Math.round(Math.min(PHOTO_MAX, PHOTO_MAX / aspect)) };
+  const middle = { x: NOTEBOOK_PAGE_CANVAS.width / 2, y: NOTEBOOK_PAGE_CANVAS.height / 2 };
+  return { id, kind: "image" as const, ...centredAt(middle, size), ...size, rotation: 0, opacity: 1, z: topZ(items) + 1,
+    storageKey: photo.key, frame: "none" as const, url: photo.uri };
+}
+
+type Spot = { x: number; y: number };
+/** The spots a fast finger passed between two touches, so an eraser misses no stroke on the way. */
+export function strokePoints(from: Spot | null, to: Spot, step: number): Spot[] {
+  if (!from) return [to];
+  const count = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / step));
+  return Array.from({ length: count }, (_, i) => ({ x: from.x + ((to.x - from.x) * (i + 1)) / count, y: from.y + ((to.y - from.y) * (i + 1)) / count }));
+}
+
+/**
+ * The SVG path of the line under the finger, one sample longer. It starts itself whenever it is empty:
+ * Android's path reader brings the app down on a path without a beginning.
+ */
+export function growLine(path: string, x: number, y: number): string {
+  "worklet";
+  const spot = `${x.toFixed(1)} ${y.toFixed(1)}`;
+  return path ? `${path}L${spot}` : `M${spot}L${spot}`;
 }
 
 /** Web `due_strip`: only the mistake book has a review schedule, and nothing due means no chip. */
@@ -140,6 +202,18 @@ export function deskBookPose(id: string, lifted: boolean) {
   return { rotateX: lifted ? 30 : 34, rotateZ: lifted ? rotate * 0.6 : rotate };
 }
 
+/** One baked piece of desk wood (`scripts/bake-notebook-textures.mjs`), in dp; it closes on itself on every side. */
+export const WOOD_TILE = { width: 640, height: 840 } as const;
+
+/** Where the wood pieces go so a desk of this size has no bare spot. */
+export function woodTiles(width: number, height: number): { x: number; y: number }[] {
+  const tiles: { x: number; y: number }[] = [];
+  for (let y = 0; y < height; y += WOOD_TILE.height) {
+    for (let x = 0; x < width; x += WOOD_TILE.width) tiles.push({ x, y });
+  }
+  return tiles;
+}
+
 /** Where an open notebook is: its closed cover, the contents page, or the n-th written page (0-based, in contents order). */
 export type Place = "cover" | "contents" | number;
 
@@ -150,6 +224,22 @@ export function turnTarget(place: Place, dir: 1 | -1, pageCount: number): Place 
   const next = place + dir;
   if (next < 0) return "contents";
   return next < pageCount ? next : null;
+}
+
+/** The largest page (1080 × 1527, A4) that fits a space: the same shape on every phone, only smaller. */
+export function fitPage(space: { width: number; height: number }) {
+  const width = Math.max(0, Math.min(space.width, (space.height * NOTEBOOK_PAGE_CANVAS.width) / NOTEBOOK_PAGE_CANVAS.height));
+  return { width: Math.round(width), height: Math.round((width * NOTEBOOK_PAGE_CANVAS.height) / NOTEBOOK_PAGE_CANVAS.width) };
+}
+
+/** Web `contentsLineTitle` and its dot: the student's own words first, then their filing, then what lies on the page. */
+export function contentsRow(page: NotebookContentsPageDto, t: Translate) {
+  const number = page.pageIndex + 1;
+  const title = page.noteTitle || page.topicName || page.subjectName
+    || (page.entryCount > 0 ? t("contentsCards", { count: page.entryCount })
+      : page.inkCount > 0 ? t("contentsInk")
+        : page.stickerCount > 0 ? t("contentsStickers") : t("page", { n: number }));
+  return { title, number, due: page.dueCount, dot: page.subjectRef ? tapeColor(page.subjectRef) : "#d8cdb8" };
 }
 
 export function placeLabel(place: Place, t: Translate) {

@@ -262,6 +262,21 @@ test("open mode keeps the old links", async ({ page, request }) => {
   await expect(page.locator('input[name="displayName"]')).toHaveCount(0);
 });
 
+test("open mode keeps the table invitation when switching between login and signup", async ({ page, request }) => {
+  await setWaitlist(request, false);
+  const next = "/join-room?kod=MASA-A1B2C3";
+  await page.goto("/masaya-katil?kod=MASA-A1B2C3");
+
+  await expect(page).toHaveURL(/\/giris\?next=/);
+  await page.getByRole("link", { name: "Hesap oluştur" }).click();
+  await expect(page).toHaveURL(/\/kayit\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe(next);
+  await expect(page.locator('input[name="displayName"]')).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Giriş yap", exact: true }).click();
+  await expect(page).toHaveURL(/\/giris\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe(next);
+});
+
 test("reduced motion swaps the art without the glow", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await stubWaitlist(page);
