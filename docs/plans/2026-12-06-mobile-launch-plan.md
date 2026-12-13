@@ -111,3 +111,22 @@ Gönderimden önce sahip kontrolleri: ASC'de App Store Server Notifications → 
 
 Build notu: `eas env:exec`, `APP_ENV=production` dış kabukta verilirse config'i EAS env'i olmadan değerlendirip düşer. Windows'ta komut cmd ile çalışır:
 `npx eas-cli env:exec production "set APP_ENV=production&& npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto-submit"`.
+
+## 7. Android açılışı (2026-12-13)
+
+Sahip Play Console hesap doğrulamasını tamamladı. Konsolu Claude taslak olarak doldurur, beyan kabulü ve yayına gönderme sahibin onayıyla yapılır.
+
+| Konu | Durum |
+|---|---|
+| Üretim paketi | Android `1.0.0 (5)`. `(4)` düştü: `GOOGLE_SERVICES_JSON` yalnız EAS'ta olduğu için runtime parmak izi yereldekiyle tutmadı; dosya artık parmak izinin dışında (`fingerprint.config.js`), OTA da Android'e ulaşır |
+| Mağaza izinleri | Arka plan sesi kapatıldı: seans sesi yalnız uygulama açıkken çalıyor. Play'in ön plan hizmeti beyanı ve iOS'un `audio` arka plan modu gerekmez. `SYSTEM_ALERT_WINDOW` mağaza build'inde engelli |
+| Görseller | `art-source.local/playstore/`: 8 ekran görüntüsü 1080×1920, `feature.png` 1024×500, `icon.png` 512. Üretici `art-source.local/social/tools/build_store_play.py` |
+| Kapalı test | Kişisel hesapta en az 12 testçi, kesintisiz 14 gün ([Google](https://support.google.com/googleplay/android-developer/answer/14151465)). Testten çıkıp dönen kişinin 14 günü baştan sayılır |
+
+**Testçi kaydı:** Davetli modda (`signup.pilot.enabled=true`) şifreyle kayıt her zaman reddedilir (`auth.service.ts`, `signup-admission.ts`), yalnız doğrulanmış Google veya Apple e-postası geçer. Android'de bu, Google girişi demektir ve canlıda yapılandırılmamıştır. Davetli kapalı test için sırayla:
+
+1. Google Cloud'da web OAuth istemcisi. Render'a `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` (sahip). Yönlendirme adresi `https://api.puhukoc.com/v1/auth/google/callback`.
+2. `identity.google_oauth.enabled=true`, `signup.enabled=true`, `signup.pilot.enabled=true`.
+3. Testçi e-postaları `signup_invitations` içinde `invited`.
+
+**Play'den sonra:** Play uygulama imzalama + EAS yükleme anahtarının SHA-256'sı → Render web `ANDROID_APP_CERT_SHA256`; abonelik `premium_monthly` (aylık temel plan, 7 gün deneme) → RevenueCat Play kimlik bilgisi ve ürün; hizmet hesabı → EAS submit.
