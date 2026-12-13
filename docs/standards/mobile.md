@@ -153,6 +153,12 @@
   - **`SlidingTabs variant="underline"`:** the chosen tab scrolls into view; `inset` pads a strip that runs to the
     screen's edges. The bar is scaled from 100dp, not 1dp: 1dp rounds to whole pixels and came out 14% too long.
 
+- **2026-12-13 — A display or font size change no longer signs the student out (`apps/mobile`).** Android rebuilds
+  the activity on these changes and mounts a second `AuthProvider` in the same JS runtime. Both spent the same
+  refresh token, and the API ended the session. `createTokenRotation` (`lib/auth-session-scope.ts`) now runs once per
+  stored token for the whole app and saves the new token itself.
+  - **Gotchas:** Call the refresh endpoint only through it, never from component state. Reproduce with
+    `wm density` + `settings put system font_scale` about 0.8 s apart and roughly 800 ms of network latency.
 - **2026-12-06 — OTA updates and crash reporting in the first store binary.** `expo-updates` with the
   fingerprint runtime policy and `@sentry/react-native` (errors only, account id only), per the owner's launch
   decisions. Updates publish through `scripts/eas-update.mjs`; details under Store release.

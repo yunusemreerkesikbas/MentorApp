@@ -20,7 +20,7 @@ import {
   authControllerSignup,
   configureApiClient,
 } from "@mentor/api-client";
-import { createAuthSessionScope } from "../lib/auth-session-scope.js";
+import { createAuthSessionScope, createTokenRotation } from "../lib/auth-session-scope.js";
 import { setCrashReportingUser } from "../lib/crash-reporting.js";
 import { mobileMediaImageSource, type MobileMediaImageSource } from "../lib/media-image-source.js";
 import { getApiBaseUrl } from "../lib/env.js";
@@ -84,6 +84,9 @@ export interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const secureTokenStore = createSecureTokenStore(SecureStore);
+const rotateSession = createTokenRotation(secureTokenStore, () =>
+  withTimeout(authControllerRefresh() as unknown as Promise<AuthSession>, RESTORE_TIMEOUT_MS),
+);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
@@ -132,11 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await Promise.all([tokenCleared, clearActiveSession()]);
   }, [queryClient, sessionScope]);
 
-  const applySession = useCallback(async (session: AuthSession, version: number) => {
-    if (sessionScope.getVersion() !== version) return false;
-    if (session.refreshToken) {
-      await secureTokenStore.setRefreshToken(session.refreshToken);
-    }
+  const applySession = useCallback((session: AuthSession, version: number) => {
     if (sessionScope.getVersion() !== version) return false;
     accessTokenRef.current = session.accessToken;
     activeUserIdRef.current = session.user.id;
@@ -157,17 +156,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (logoutInFlightRef.current || installingVersionRef.current === sessionScope.getVersion()) return null;
     return sessionScope.refresh(async (version) => {
       try {
-        const storedRefresh = await secureTokenStore.getRefreshToken();
+        const session = await rotateSession();
         if (sessionScope.getVersion() !== version) return null;
-        if (!storedRefresh) {
+        if (!session) {
           await clearSession();
           return null;
         }
-        const session = (await withTimeout(
-          authControllerRefresh(),
-          RESTORE_TIMEOUT_MS,
-        )) as unknown as AuthSession;
-        return (await applySession(session, version)) ? session : null;
+        return applySession(session, version) ? session : null;
       } catch (error) {
         if (sessionScope.getVersion() !== version) return null;
         if (isSessionRejected(error)) {
@@ -203,9 +198,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void silentRefresh();
     return () => {
+      // An answer still on its way belongs to the provider that replaces this one.
+      sessionScope.invalidate();
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
     };
-  }, [silentRefresh]);
+  }, [sessionScope, silentRefresh]);
 
   const setUserFromServer = useCallback((next: AuthUser) => {
     if (next.id !== activeUserIdRef.current || logoutInFlightRef.current) return;
@@ -225,7 +222,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
     clearSessionCache(queryClient);
     try {
-      if (!(await applySession(session, version))) throw new Error("Session superseded");
+      if (session.refreshToken) await secureTokenStore.setRefreshToken(session.refreshToken);
+      if (!applySession(session, version)) throw new Error("Session superseded");
       return session.user;
     } finally {
       if (installingVersionRef.current === version) installingVersionRef.current = null;
