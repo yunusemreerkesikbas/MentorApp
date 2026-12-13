@@ -339,8 +339,8 @@ test("VB-13 düzenleme durduktan sonra pano kendiliğinden kaydedilir", async ({
   const saved = api.boardPuts.at(-1)!.items.find(
     (item) => item.kind === "text" && item.text === "Bilgisayar Mühendisi",
   );
-  // Seeded at the canvas's centre, (1620 - 520) / 2 = 550, and one arrow step to the right.
-  expect(saved?.x).toBe(554);
+  // The seeded goal line starts at x = 210 (createSeedItems), plus one arrow step to the right.
+  expect(saved?.x).toBe(214);
   await expect(page.getByText("Kaydedildi", { exact: true })).toBeAttached();
 });
 
