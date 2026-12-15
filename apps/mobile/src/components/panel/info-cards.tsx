@@ -3,6 +3,7 @@ import { SnowflakeIcon } from "@solar-icons/react-native/bold/snowflake";
 import { HourglassIcon } from "@solar-icons/react-native/linear/hourglass";
 import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import type { CommunityLevelView, CountdownDto } from "@mentor/types";
+import { formatCount } from "../../lib/economy-sheets.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "../ui/text.js";
@@ -73,11 +74,9 @@ export function JourneyCard({
   const { locale } = useLocale();
   const { palette } = useThemeTokens();
   const name = t(`level_${level.key}` as LevelNameKey);
-  const group = locale === "tr" ? "." : ",";
-  const format = (value: number) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, group);
   const levelLabel = t("journey_level", { tier: level.tier, name });
   const progressLabel = level.progress
-    ? t("journey_xp", { current: format(level.progress.current), target: format(level.progress.target) })
+    ? t("journey_xp", { current: formatCount(level.progress.current, locale), target: formatCount(level.progress.target, locale) })
     : t("journey_complete");
   const freezeLabel = freezeTokens > 0 ? t("journey_freezes", { count: freezeTokens }) : null;
 

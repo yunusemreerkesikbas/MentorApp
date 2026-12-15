@@ -8,8 +8,10 @@ import { deskPuhuArt } from "../../lib/art.js";
 import { notebookArt } from "../../lib/notebook-art.js";
 import { WOOD_TILE, woodTiles } from "../../lib/notebooks-view.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
-import { AppText, Button, type AppTextProps } from "../ui/index.js";
+import { AppText, Button, SnugText } from "../ui/index.js";
 import { BOOK_EDGE, BOOK_RATIO, bookShadow } from "./notebook-book.js";
+
+export { SnugText };
 
 /** Web `notebook-desk.css` room colours, day and night. The desk is a scene, not app chrome. */
 const ROOM = {
@@ -218,14 +220,6 @@ export function DeskNotice({ room, message, action, onAction, disabled }: {
       <Button label={action} variant="secondary" disabled={disabled} onPress={onAction} />
     </View>
   );
-}
-
-/**
- * The words of a chip that is only as wide as its words. Android can measure such a text a pixel short
- * and drop its last word; the closing space is that pixel, taken back from the chip's side.
- */
-export function SnugText({ children, style, ...rest }: AppTextProps & { children: string }) {
-  return <AppText {...rest} style={[{ flexShrink: 1, marginRight: -3, fontSize: 14, lineHeight: 20 }, style]}>{children + " "}</AppText>;
 }
 
 /**

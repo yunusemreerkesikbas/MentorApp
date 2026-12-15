@@ -109,6 +109,7 @@ import decorWorldMap from "../../../web/public/visuals/weekly-recap-2023/world-m
 import deskReadLeft from "../../../web/public/mascot/puhu/desk/read-left.png";
 import deskReadRight from "../../../web/public/mascot/puhu/desk/read-right.png";
 import deskBlink from "../../../web/public/mascot/puhu/desk/blink.png";
+import deskPeekRight from "../../../web/public/mascot/puhu/desk/peek-right.png";
 import deskWave from "../../../web/public/mascot/puhu/desk/wave.png";
 import deskFootLeft from "../../../web/public/mascot/puhu/desk/foot-left.png";
 import deskFootRight from "../../../web/public/mascot/puhu/desk/foot-right.png";
@@ -278,5 +279,5 @@ export const levelArt: Record<JourneyLevelKey, number> = {
 
 /** Web `notebook-desk`: Puhu reading on the book stack, in layers (frames over the fixed feet). */
 export const deskPuhuArt = {
-  readLeft: deskReadLeft, readRight: deskReadRight, blink: deskBlink, wave: deskWave, footLeft: deskFootLeft, footRight: deskFootRight,
+  readLeft: deskReadLeft, readRight: deskReadRight, peekRight: deskPeekRight, blink: deskBlink, wave: deskWave, footLeft: deskFootLeft, footRight: deskFootRight,
 };

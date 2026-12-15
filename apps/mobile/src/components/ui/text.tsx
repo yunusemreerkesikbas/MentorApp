@@ -76,3 +76,11 @@ export function AppText({
     </Text>
   );
 }
+
+/**
+ * The words of a chip that is only as wide as its words. Android can measure such a text a pixel short
+ * and drop its last word; the closing space is that pixel, taken back from the chip's side.
+ */
+export function SnugText({ children, style, ...rest }: AppTextProps & { children: string }) {
+  return <AppText {...rest} style={[{ flexShrink: 1, marginRight: -3, fontSize: 14, lineHeight: 20 }, style]}>{children + " "}</AppText>;
+}
