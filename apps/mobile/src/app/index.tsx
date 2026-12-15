@@ -1,9 +1,9 @@
-import { View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { Redirect } from "expo-router";
 import { availableAppDestination, hasCompletedOnboarding, homePathForUser } from "@mentor/core";
-import { ScreenLoadingSkeleton } from "../components/ui/state-view.js";
 import { useAppAvailability } from "../providers/availability-provider.js";
 import { useAuth } from "../providers/auth-provider.js";
+import { useTranslations } from "../providers/i18n-provider.js";
 import { useThemeTokens } from "../providers/theme-provider.js";
 
 /**
@@ -13,12 +13,13 @@ import { useThemeTokens } from "../providers/theme-provider.js";
 export default function EntryGateScreen() {
   const { status, user } = useAuth();
   const { availability, isLoading: availabilityLoading } = useAppAvailability();
-  const { palette, space } = useThemeTokens();
+  const { palette } = useThemeTokens();
+  const t = useTranslations("common");
 
   if (status === "loading" || (availabilityLoading && !availability)) {
     return (
-      <View style={{ flex: 1, backgroundColor: palette.bg, padding: space.lg, justifyContent: "center" }}>
-        <ScreenLoadingSkeleton />
+      <View style={{ flex: 1, backgroundColor: palette.bg, justifyContent: "center", alignItems: "center" }}>
+        <ActivityIndicator size="small" color={palette.secondary} accessibilityLabel={t("loading")} />
       </View>
     );
   }

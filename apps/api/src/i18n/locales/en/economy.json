@@ -38,6 +38,10 @@
       "title": "Deep analysis opened",
       "description": "This week's deep analysis report was opened with coin."
     },
+    "adReward": {
+      "title": "Ad reward",
+      "description": "You watched a short ad and the Coin is in your account."
+    },
     "community": {
       "title": "Community contribution",
       "description": "XP was recorded for your contribution in the community."

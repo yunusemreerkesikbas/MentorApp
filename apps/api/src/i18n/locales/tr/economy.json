@@ -38,6 +38,10 @@
       "title": "Derin analiz açıldı",
       "description": "Haftalık derin analiz raporu coin ile açıldı."
     },
+    "adReward": {
+      "title": "Reklam ödülü",
+      "description": "Kısa bir reklam izledin, Coin hesabına geçti."
+    },
     "community": {
       "title": "Topluluk katkısı",
       "description": "Toplulukta katkın için XP işlendi."

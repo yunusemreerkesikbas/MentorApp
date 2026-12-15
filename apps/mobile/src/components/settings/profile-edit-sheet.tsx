@@ -7,8 +7,8 @@ import { ApiClientError, usersControllerUpdateMe } from "@mentor/api-client";
 import type { AuthUser } from "@mentor/types";
 import { updateMeSchema, usernameSchema } from "@mentor/validation";
 import { cardShadow } from "../../lib/layout.js";
-import { AVATAR_MAX_BYTES, AVATAR_TYPES, AvatarUploadError, uploadAvatar } from "../../lib/avatar-upload.js";
-import { devicePhotoSize, pickDevicePhoto, type DevicePhoto } from "../../lib/device-photo.js";
+import { pickAvatar, AvatarUploadError, uploadAvatar } from "../../lib/avatar-upload.js";
+import type { DevicePhoto } from "../../lib/device-photo.js";
 import { setAuthNotice, type AuthNoticeReason } from "../../lib/auth-notice.js";
 import { haptics } from "../../lib/haptics.js";
 import { useAuth } from "../../providers/auth-provider.js";
@@ -48,16 +48,17 @@ export function ProfileEditSheet({ user, onClose }: { user: AuthUser; onClose: (
   const fieldStyle = [cardShadow, { paddingHorizontal: space.xl, borderColor: palette.playLine }];
 
   async function choosePhoto() {
+    setSaving(true);
     try {
-      const picked = await pickDevicePhoto("gallery");
+      const picked = await pickAvatar();
       if (!picked) return;
-      if (!AVATAR_TYPES.has(picked.mimeType)) return setError(t("edit_avatar_type_error"));
-      if (devicePhotoSize(picked) > AVATAR_MAX_BYTES) return setError(t("edit_avatar_too_big"));
       setPhoto(picked);
       setRemoveAvatar(false);
       setError(null);
-    } catch {
-      setError(t("edit_avatar_type_error"));
+    } catch (cause) {
+      setError(t(cause instanceof Error && cause.message === "photo_too_large" ? "edit_avatar_too_big" : "edit_avatar_type_error"));
+    } finally {
+      setSaving(false);
     }
   }
 

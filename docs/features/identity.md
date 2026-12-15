@@ -50,6 +50,8 @@ context helpers (`withUserContext` / `withServiceContext`).
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-15 Mobile startup.** On app launch, one centered, labeled loading indicator appears while the entry route restores the session and checks availability. A failed session restore still offers a retry. See `apps/mobile/src/app/index.tsx` and `apps/mobile/src/app/_layout.tsx`.
+
 - **2026-12-13 Study Room authentication return.** Open a table invitation while signed out and sign in with email or Google to resume the invite. Google sign-in accepts the localized invitation path with a valid room code and carries it back to sign-in if authentication fails. Registration availability and onboarding still apply. See `google-auth.service.ts`, `auth.controller.ts`, and `post-auth-destination.ts`.
 
 - **2026-12-13 Refresh survives a lost answer.** If the connection drops or the app closes after the server rotated the refresh token, the student stays signed in on the next try within 24 hours. No client change or migration is needed. `rotate()` issues another token for the old one while nothing issued after it has been used. The first answer used retires the others, so if two holders both refresh, the second one ends the session for both.
@@ -159,3 +161,7 @@ The pilot-testflight profile checks EXPO_PUBLIC_API_URL before generating native
 
 Pin the Firebase Firestore dependency on grpc-js to 1.14.7 through the pnpm workspace override for GHSA-m9gg-hp2v-232j. Frozen installs pick up the patched dependency through pnpm-lock.yaml.
 The Expo config imports the Node URL implementation so the pilot origin check also passes React Native TypeScript validation.
+
+### 2026-12-15 · Mobile avatar and notebook photos
+
+Choose a photo in Settings, onboarding or a notebook as usual. The app converts unsupported and oversized images on-device before requesting a single-use ticket. It keeps small compatible originals and uploads raw bytes in the foreground. Avatar and notebook limits stay at 2 MiB and 5 MiB respectively. The new native Expo ImageManipulator dependency requires a fresh TestFlight build. See `apps/mobile/src/lib/device-photo.ts`, `photo-preparation.ts`, `avatar-upload.ts` and `notebook-api.ts`.

@@ -7,6 +7,7 @@ import { AltArrowLeftIcon } from "@solar-icons/react-native/linear/alt-arrow-lef
 import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
+import { pageSwipe } from "../../lib/notebook-drag.js";
 import { haptics } from "../../lib/haptics.js";
 import { DESK_LIFT, SnugText, useDeskRoom } from "./desk-scene.js";
 import { SceneButton } from "./scene-button.js";
@@ -60,8 +61,8 @@ export function TurningLeaf({ turn, dir, swipe, onTurn, children }: LeafProps & 
     failOffsetY: [-16, 16],
     onDeactivate: (event) => {
       "worklet";
-      if (event.canceled || Math.abs(event.translationX) < 60) return;
-      scheduleOnRN(onTurn, event.translationX < 0 ? 1 : -1);
+      const direction = pageSwipe(event.translationX, event.translationY);
+      if (!event.canceled && direction) scheduleOnRN(onTurn, direction);
     },
   });
   const turning = useAnimatedStyle(() => {

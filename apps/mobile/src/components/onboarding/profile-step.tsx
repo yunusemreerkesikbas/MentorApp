@@ -6,8 +6,8 @@ import { GalleryAddIcon } from "@solar-icons/react-native/bold/gallery-add";
 import { ApiClientError, usersControllerUpdateMe } from "@mentor/api-client";
 import type { AuthUser } from "@mentor/types";
 import { updateMeSchema, usernameSchema } from "@mentor/validation";
-import { AVATAR_MAX_BYTES, AVATAR_TYPES, AvatarUploadError, uploadAvatar } from "../../lib/avatar-upload.js";
-import { devicePhotoSize, pickDevicePhoto, type DevicePhoto } from "../../lib/device-photo.js";
+import { pickAvatar, AvatarUploadError, uploadAvatar } from "../../lib/avatar-upload.js";
+import type { DevicePhoto } from "../../lib/device-photo.js";
 import { haptics } from "../../lib/haptics.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
@@ -42,15 +42,16 @@ export function ProfileStep({
   const avatarSrc = photo?.uri ?? user.avatarUrl;
 
   const choose = async () => {
+    setSaving(true);
     try {
-      const picked = await pickDevicePhoto("gallery");
+      const picked = await pickAvatar();
       if (!picked) return;
-      if (!AVATAR_TYPES.has(picked.mimeType)) return setPhotoError(t("profile_avatar_type_error"));
-      if (devicePhotoSize(picked) > AVATAR_MAX_BYTES) return setPhotoError(t("profile_avatar_too_big"));
       setPhoto(picked);
       setPhotoError(null);
-    } catch {
-      setPhotoError(t("profile_avatar_type_error"));
+    } catch (cause) {
+      setPhotoError(t(cause instanceof Error && cause.message === "photo_too_large" ? "profile_avatar_too_big" : "profile_avatar_type_error"));
+    } finally {
+      setSaving(false);
     }
   };
 

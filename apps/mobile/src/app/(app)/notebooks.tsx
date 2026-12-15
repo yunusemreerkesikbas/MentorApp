@@ -142,10 +142,6 @@ export default function NotebooksDesk() {
               </View>
             ) : null}
           </View>
-          {books.isSuccess && !books.hasNextPage && !items.some(item => item.kind === "CUSTOM") ? (
-            <AppText style={{ marginTop: space.lg, paddingHorizontal: space.xl, textAlign: "center", fontWeight: "700", color: dark ? room.ink : "#2a1608" }}>
-              {t("deskFirst")}</AppText>
-          ) : null}
           <View style={{ marginTop: space.xl, gap: space.md, paddingHorizontal: space.md, zIndex: 5 }}>
             {books.isError ? <DeskNotice room={room} message={t("deskError")} action={t("retry")} onAction={() => void books.refetch()} /> : null}
             {failedDelete ? <DeskNotice room={room} message={t("deskDeleteError", { title: failedDelete.title ?? "" })} action={t("retry")}

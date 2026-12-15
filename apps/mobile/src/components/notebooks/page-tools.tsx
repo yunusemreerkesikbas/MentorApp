@@ -1,4 +1,5 @@
-import type { ComponentType } from "react";
+import type { DragSourceHandlers } from "../vision-board/editor/drag-source.js";
+import { memo, type ComponentType } from "react";
 import { View } from "react-native";
 import { AddCircleIcon } from "@solar-icons/react-native/linear/add-circle";
 import { AddSquareIcon } from "@solar-icons/react-native/linear/add-square";
@@ -44,13 +45,14 @@ const DOCK = {
 } as const satisfies Record<DockTool, { Icon: Icon; label: string; expands: boolean }>;
 
 /** The page's tools. `photo` is false when the free photos are used up and there is no store to buy more in. */
-export function PageDock({ kind, photo, active, onPress }: {
+export const PageDock = memo(function PageDock({ kind, photo, active, onPress, noteDrag }: {
+  noteDrag?: DragSourceHandlers;
   kind: NotebookKind; photo: boolean; active: DockTool | null; onPress: (tool: DockTool) => void;
 }) {
   const t = useTranslations("notebooks");
   return <EditorDock active={active} onPress={onPress} tabs={dockTools(kind).filter(id => photo || id !== "photo")
-    .map(id => ({ id, label: t(DOCK[id].label), Icon: DOCK[id].Icon, expands: DOCK[id].expands }))} />;
-}
+    .map(id => ({ id, label: t(DOCK[id].label), Icon: DOCK[id].Icon, expands: DOCK[id].expands, drag: id === "note" ? noteDrag : undefined }))} />;
+});
 
 const LAYER = {
   edit: { Icon: Pen2Icon, label: "toolEdit" },

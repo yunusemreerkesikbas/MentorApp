@@ -1,14 +1,14 @@
 import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
-import type { AchievementCelebrationDto, JourneyLevelCelebrationView, JourneyLevelKey } from "@mentor/types";
-import { achievementArt, levelArt } from "../../lib/art.js";
+import type { AchievementCelebrationDto, JourneyLevelCelebrationView } from "@mentor/types";
+import { achievementArt } from "../../lib/art.js";
 import { useLocale, useTranslations } from "../../providers/i18n-provider.js";
 import { AppText } from "../ui/text.js";
+import { LevelJourneyScene } from "./level-journey-scene.js";
 import { SceneShell } from "./scene-shell.js";
 
 const ART_SIZE = 220;
-const MEDALLION_SIZE = 190;
 
 type CelebrationKey = Parameters<ReturnType<typeof useTranslations<"celebration">>>[0];
 
@@ -70,32 +70,7 @@ export function LevelScene({
   error: string | null;
   onContinue: () => void;
 }) {
-  const t = useTranslations("celebration");
-  const name = t(`level_${celebration.key}_name` as CelebrationKey);
-
-  return (
-    <SceneShell
-      art={<LevelMedallion levelKey={celebration.key} />}
-      eyebrow={
-        celebration.kind === "INTRODUCTION" ? t("level_intro_eyebrow") : t("level_up_eyebrow")
-      }
-      title={t("level_title", { tier: celebration.tier, name })}
-      body={t(`level_${celebration.key}_story` as CelebrationKey)}
-      cta={t("level_continue")}
-      busy={busy}
-      error={error}
-      onContinue={onContinue}
-    />
-  );
-}
-
-export function LevelMedallion({ levelKey }: { levelKey: JourneyLevelKey }) {
-  return (
-    <View style={styles.medallion}>
-      <Image source={levelArt[levelKey]} style={styles.medallionArt} contentFit="cover" accessible={false} />
-      <View style={styles.medallionTint} />
-    </View>
-  );
+  return <LevelJourneyScene level={celebration} busy={busy} error={error} onClose={onContinue} />;
 }
 
 /** Coin worth stopping for: the amount, what it was for, and a gold ledge. */
@@ -160,21 +135,6 @@ const styles = StyleSheet.create({
   art: {
     width: ART_SIZE,
     height: ART_SIZE,
-  },
-  medallion: {
-    width: MEDALLION_SIZE,
-    height: MEDALLION_SIZE,
-    borderRadius: MEDALLION_SIZE / 2,
-    overflow: "hidden",
-  },
-  medallionArt: {
-    width: MEDALLION_SIZE,
-    height: MEDALLION_SIZE,
-  },
-  medallionTint: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "#55ACEE",
-    opacity: 0.18,
   },
   more: {
     position: "absolute",

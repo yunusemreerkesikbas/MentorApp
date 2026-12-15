@@ -10,7 +10,7 @@ export const profileEn = {
   avatar: "Profile photo",
   choosePhoto: "Choose photo",
   removePhoto: "Remove photo",
-  photoHint: "JPG or PNG, up to 2 MB.",
+  photoHint: "Large photos are resized before upload.",
   invalidPhoto: "Choose a JPG or PNG photo.",
   largePhoto: "The photo exceeds the 2 MB limit.",
   photoError: "The photo couldn't be uploaded. You can try again.",

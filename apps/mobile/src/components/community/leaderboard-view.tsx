@@ -19,7 +19,7 @@ const MEDALS: Record<number, string> = { 1: "#FFD15C", 2: "#D3DAE6", 3: "#EBB98F
 const MEDAL_INK = "#2A1F10";
 
 /** Topluluk → Lig: effort only, and only good news about a place (DESIGN.md §11, no shaming). */
-export function LeaderboardView() {
+export function LeaderboardView({ active }: { active: boolean }) {
   const { palette, space } = useThemeTokens();
   const { user } = useAuth();
   const t = useTranslations("community");
@@ -29,16 +29,18 @@ export function LeaderboardView() {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
+    if (!active) return;
+    setNow(new Date());
     const id = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(id);
-  }, []);
+  }, [active]);
 
-  const summary = useQuery({ queryKey: ["community", "summary"], queryFn: fetchCommunitySummary, staleTime: 60_000 });
+  const summary = useQuery({ queryKey: ["community", "summary"], queryFn: fetchCommunitySummary, enabled: active, staleTime: 60_000 });
   const weekly = summary.data?.economyEnabled ? summary.data.leaderboard : null;
   const board = useQuery({
     queryKey: ["community", "leaderboard", windowKey],
     queryFn: () => fetchCommunityLeaderboard(windowKey),
-    enabled: Boolean(weekly) && windowKey !== "weekly",
+    enabled: active && Boolean(weekly) && windowKey !== "weekly",
     retry: (count, error) => !(error instanceof ApiClientError && error.status === 404) && count < 2,
   });
   const data = windowKey === "weekly" ? weekly : board.data;
@@ -72,7 +74,6 @@ export function LeaderboardView() {
               <CommunityAvatar name={user?.displayName ?? t("unknown_author")} avatarUrl={user?.avatarUrl ?? null} size={36} />
               <View style={styles.text}>
                 <AppText style={styles.name}>{copy("league_me")}</AppText>
-                <AppText style={[styles.note, { color: palette.playSelectedInk }]}>{t("rank_percentile")}</AppText>
               </View>
               <AppText tabularNums style={styles.xp}>{t("xp_label", { xp: data.me.xp })}</AppText>
             </View>
@@ -142,7 +143,6 @@ const styles = StyleSheet.create({
   rank: { fontSize: 14.5, lineHeight: 20, fontWeight: "800", textAlign: "center" },
   text: { flex: 1, minWidth: 0 },
   name: { fontSize: 15, lineHeight: 20, fontWeight: "800" },
-  note: { fontSize: 13, lineHeight: 18, fontWeight: "700" },
   news: { fontSize: 12.5, lineHeight: 17, fontWeight: "800" },
   xp: { fontSize: 14.5, lineHeight: 20, fontWeight: "800" },
   foot: { gap: 6, paddingHorizontal: 16, paddingVertical: 18 },

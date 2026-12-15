@@ -94,7 +94,6 @@ export const notebooksTr = {
   "deskQuota": "Özel defter: {used} / {max}",
   "deskOpen": "{details}. Defteri aç",
   "deskMenu": "{title} seçenekleri",
-  "deskFirst": "Her ders için ayrı bir defter istersen paket masada duruyor.",
   "deskError": "Defterlerin şu an yüklenemedi. Hazır olduğunda yeniden deneyebiliriz.",
   "deskDeleteError": "{title} şu anda silinemedi. Biraz sonra yeniden deneyebilirsin.",
   "toolAdd": "Ekle",

@@ -61,6 +61,10 @@
 
 ## 4. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-15 · Mobile community navigation.** Swipe horizontally or tap Feed, Tables and League in `(tabs)/community.tsx`. Each list keeps its position and the title follows the swipe. Tables and League pause background updates when inactive. Intro copy was removed from the tabs and Saved. Unanswered questions remain available in the feed filter (`community-feed-view.tsx`).
+
+- **2026-12-15 · Starting a session at a table.** Choose a joined table on mobile or web and start a session. `SessionService.start` now uses `StudyRoomRepository.touchForSession` to check membership and record activity under the room tables’ SERVICE-only policy, then restores the user context before saving the session. Removed members still receive a 403.
+
 - **2026-12-11 Mobile UI and web parity.** The mobile League tab uses the weekly board in the community summary. Today and All Time load only if the weekly board is available. A disabled board or a ranking 404 shows a quiet unavailable state, while other request failures retain retry. The TestFlight pilot override was set to true through the offline operator path and the existing Render API release was restarted. Other deployments retain the catalog default. See `leaderboard-view.tsx` and `config.catalog.ts`.
 
 - **2026-11-30 — APP-142 Android Community visual parity.** Discovery starts with the phone web's blue Puhu note,

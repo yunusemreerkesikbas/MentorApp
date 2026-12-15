@@ -120,6 +120,14 @@ describe("toLedgerEntryView", () => {
     });
   });
 
+  it("names rewarded-ad Coin in tr and en", () => {
+    expect(toLedgerEntryView(row("ad.reward.completed", Currency.COIN), tTr)).toMatchObject({
+      title: "Reklam ödülü",
+      description: "Kısa bir reklam izledin, Coin hesabına geçti.",
+    });
+    expect(toLedgerEntryView(row("ad.reward.completed", Currency.COIN), tEn).title).toBe("Ad reward");
+  });
+
   it("uses a safe fallback for unknown reasons", () => {
     expect(toLedgerEntryView(row("internal.debug.reason"), tTr)).toMatchObject({
       title: "Ekonomi hareketi",

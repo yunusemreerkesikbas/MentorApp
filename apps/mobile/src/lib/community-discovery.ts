@@ -18,11 +18,12 @@ export function isDefaultFeed({ rank, content, tag }: CommunityFeedFilter): bool
   return rank === DEFAULT_FEED_FILTER.rank && content === DEFAULT_FEED_FILTER.content && tag === null;
 }
 
-/** How many waiting questions to ask for: the server gives no total, so a full page reads "9+". */
-export const WAITING_LIMIT = 10;
+export const COMMUNITY_TABS = ["feed", "tables", "league"] as const;
+export type CommunityTab = (typeof COMMUNITY_TABS)[number];
 
-export function waitingLabel(count: number): number | "9+" {
-  return count >= WAITING_LIMIT ? "9+" : count;
+export function communityTabAt(x: number, width: number): CommunityTab {
+  const index = Math.round(x / width);
+  return COMMUNITY_TABS[Math.min(Math.max(0, index), COMMUNITY_TABS.length - 1)] ?? "feed";
 }
 
 export function communityFeedQuery(rank: CommunityFeedRank, content: CommunityFeedContent, tag: string | null) {

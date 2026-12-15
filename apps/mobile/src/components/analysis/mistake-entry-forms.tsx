@@ -69,6 +69,7 @@ export function EntryPhotoField({ label, hideLabel, photo, onChange, disabled, l
 }) {
   const t = useTranslations("analysis");
   const tNotebooks = useTranslations("notebooks");
+  const tPhoto = useTranslations("visionBoard");
   const { palette, radii, space } = useThemeTokens();
   const upload = useMutation({
     mutationFn: (source: "camera" | "gallery") => uploadNotebookPhoto(source),
@@ -106,7 +107,11 @@ export function EntryPhotoField({ label, hideLabel, photo, onChange, disabled, l
           <PhotoButton label={tNotebooks("addGallery")} Icon={GalleryIcon} disabled={disabled} onPress={() => choose("gallery")} />
         </View>
       )}
-      {upload.isError ? <AppText tone="danger">{apiMessage(upload.error) ?? t("entry_photo_error")}</AppText> : null}
+      {upload.isError ? <AppText tone="danger">{apiMessage(upload.error) ?? (
+        upload.error.message === "permission" ? tPhoto("permission") :
+        upload.error.message === "photo_too_large" ? tPhoto("uploadLarge") :
+        upload.error.message === "format" ? tPhoto("format") : t("entry_photo_error")
+      )}</AppText> : null}
     </View>
   );
 }

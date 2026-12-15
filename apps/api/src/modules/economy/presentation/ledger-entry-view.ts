@@ -74,6 +74,10 @@ function displayFor(row: LedgerRow, t: LedgerCopyFn): { title: string; descripti
       description: t("ledger.deepAnalysis.description"),
     };
   }
+  // The ads module owns the reason (`ADS_REWARD_REASON`); economy must not import ads.
+  if (row.reason === "ad.reward.completed") {
+    return { title: t("ledger.adReward.title"), description: t("ledger.adReward.description") };
+  }
   if (row.reason === "forum.answer.accepted" || row.reason === "forum.thread.posted") {
     return {
       title: t("ledger.community.title"),

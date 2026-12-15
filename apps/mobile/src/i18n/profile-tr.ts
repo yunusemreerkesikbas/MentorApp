@@ -10,7 +10,7 @@ export const profileTr = {
   avatar: "Profil fotoğrafı",
   choosePhoto: "Fotoğraf seç",
   removePhoto: "Fotoğrafı kaldır",
-  photoHint: "JPG veya PNG, en fazla 2 MB.",
+  photoHint: "Büyük fotoğraflar yüklenmeden önce küçültülür.",
   invalidPhoto: "JPG veya PNG biçiminde bir fotoğraf seç.",
   largePhoto: "Fotoğraf 2 MB sınırını aşıyor.",
   photoError: "Fotoğraf yüklenemedi. Yeniden deneyebilirsin.",

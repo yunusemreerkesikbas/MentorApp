@@ -9,6 +9,7 @@ import { INK_TOOLS, strokeToPath } from "@mentor/core/notebook-pen";
 import { NOTEBOOK_PAGE_CANVAS, type NotebookEntryDto, type NotebookInkStroke, type NotebookPageDoc, type NotebookPageItem } from "@mentor/types";
 import { lightThemeTokens } from "@mentor/ui/tokens";
 import { A11Y_STEP, type GestureDelta } from "../../lib/board-editor.js";
+import type { usePageDrag } from "./page-drag.js";
 import { entryDue } from "../../lib/notebooks-view.js";
 import { useAuth } from "../../providers/auth-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
@@ -50,6 +51,8 @@ const STEPS = {
 type Step = keyof typeof STEPS;
 
 export type PageHandlers = {
+  drag: Pick<ReturnType<typeof usePageDrag>, "paper" | "dragTarget">;
+  onEmptyPan: (dx: number, dy: number) => void;
   onTap: (id: string | null) => void;
   onDoubleTap: (id: string | null) => void;
   onTransformStart: () => void;
@@ -82,13 +85,14 @@ export function NotebookPage({ doc, entries, now, width, height, selectedId, pen
     textHeight: (id: string, height: number) => latest.current.onTextHeight(id, height),
   }));
   const { gesture, live } = useBoardGestures({ items: doc.items, selectedId, scale, enabled: !drawing, corners: true,
+    dragTarget: on.drag.dragTarget, onEmptyPan: on.onEmptyPan,
     onTap: on.onTap, onDoubleTap: on.onDoubleTap, onTransformStart: on.onTransformStart, onCommit: on.onTransform });
   const ink = useInkDraw({ scale, pen, strokes: doc.ink, enabled: drawing, onStroke: on.onStroke, onErase: on.onErase });
   const ordered = useMemo(() => [...doc.items].sort((a, b) => a.z - b.z), [doc.items]);
   const selected = doc.items.find(item => item.id === selectedId);
   return (
     <GestureDetector gesture={gesture}>
-      <View collapsable={false} style={{ width, height }}>
+      <View ref={on.drag.paper} collapsable={false} style={{ width, height }}>
         <NotebookPaper width={width} height={height} paper={doc.paper}>
           {ordered.map(item => {
             const entry = item.kind === "entry" ? entries.find(e => e.id === item.entryId) : undefined;

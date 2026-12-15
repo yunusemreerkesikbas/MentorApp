@@ -38,6 +38,7 @@ export function QuestsSheet({
   onClose,
   onGo,
   onRetry,
+  onDismiss,
 }: {
   visible: boolean;
   quests: QuestProgressView[];
@@ -45,6 +46,8 @@ export function QuestsSheet({
   onRetry?: () => void;
   onClose: () => void;
   onGo: (destination: QuestDestination) => void;
+  /** iOS only: the sheet has finished closing, so the next modal may open (`createDismissQueue`). */
+  onDismiss?: () => void;
 }) {
   const t = useTranslations("panel");
   const { height } = useWindowDimensions();
@@ -59,6 +62,7 @@ export function QuestsSheet({
       visible={visible}
       onClose={onClose}
       closeLabel={t("sheet_close")}
+      onDismiss={onDismiss}
       scrollable
       sheetStyle={{ maxHeight: height * 0.78 }}
       bodyContentStyle={styles.list}

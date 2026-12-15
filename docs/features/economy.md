@@ -69,6 +69,10 @@
 
 ## 5. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-15 Mobile Coin ve XP and Davet et sheets.** Settings → Kazanımlar opens one sheet per row. "Coin ve XP" shows the balance and level, what Coin opens (a row only leads to its screen, it never spends) and the last 20 entries by day; Premium members see XP first and no prices. "Davet et" seats joined friends around the study table by first name and gives conversions as a count only. A friend's code is entered in the same sheet. See `coin-sheet.tsx`, `invite-sheet.tsx`, `invite-table.tsx` and `lib/economy-sheets.ts`. The API now names rewarded-ad Coin in the history ("Reklam ödülü") instead of the generic fallback (`ledger-entry-view.ts`).
+
+- **2026-12-14 Mobile level spotlight.** Open Yolculuğun or enter a level celebration. Swipe across the light or tap a neighbouring badge to browse. Locked tiers hide their stories, reduced motion skips the swing, and only the original queued celebration can be acknowledged. See `level-journey-scene.tsx`, `journey-spotlight.tsx` and `journey-motion.ts`.
+
 - **2026-12-12 Mobile level journey replay.** Tap Yolculuğun on Dashboard to open the full-screen badge scene at the current level. The arrow controls browse the shared level ladder and mark future tiers as locked. Replay uses the existing balance and leaves automatic reward acknowledgements to the celebration queue. See `info-cards.tsx` and `level-journey-scene.tsx`.
 
 - **2026-12-11 Mobile UI and web parity.** Open Quests from Dashboard or Settings to browse Ritual, Weekly, Milestones, and Getting started. Rows use the web's outlined surface, completion check and reward chip. The rewarded-ad quest remains under Ritual, and quests with unsupported destinations remain readable. See `quests-sheet.tsx`.

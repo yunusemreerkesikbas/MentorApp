@@ -1,4 +1,5 @@
-import { Injectable } from "@nestjs/common";
+import { storageFailureRecord } from "../../observability/log-record";
+import { Injectable, Logger } from "@nestjs/common";
 import { ConfigRegistryService } from "../../common/config/config-registry.service";
 import { DomainError } from "../../common/errors/domain-error";
 import { ErrorCode } from "../../common/errors/error-code";
@@ -13,6 +14,8 @@ import { validateStorageOperation } from "./storage-budget.validation";
 
 @Injectable()
 export class StorageBudgetService {
+  private readonly logger = new Logger(StorageBudgetService.name);
+
   constructor(
     private readonly repository: StorageBudgetRepository,
     private readonly config: ConfigRegistryService,
@@ -32,6 +35,7 @@ export class StorageBudgetService {
       result = await invoke();
       if (operation.kind === "read" && result === null) throw unavailable();
     } catch (error) {
+      if (!(error instanceof DomainError)) this.logger.warn(storageFailureRecord(operation.kind, error));
       await this.finalize(reservation.id, "uncertain");
       if (error instanceof DomainError) throw error;
       throw unavailable();

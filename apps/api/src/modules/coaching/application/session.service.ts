@@ -265,11 +265,8 @@ export class SessionService {
       }
       // After checking room availability, membership is required and the seat is fixed for the
       // whole session (changing tables mid-focus would mean two rooms showing the same person).
-      if (input.roomId) {
-        if (!(await this.rooms.isMember(tx, input.roomId, userId))) {
-          throw new DomainError(ErrorCode.COACHING_ROOM_NOT_MEMBER, HttpStatus.FORBIDDEN);
-        }
-        await this.rooms.touchLastActive(tx, input.roomId);
+      if (input.roomId && !(await this.rooms.touchForSession(tx, input.roomId, userId))) {
+        throw new DomainError(ErrorCode.COACHING_ROOM_NOT_MEMBER, HttpStatus.FORBIDDEN);
       }
       const row = await this.sessions.create(tx, {
         userId,

@@ -40,7 +40,7 @@ export type AuthStatus = "loading" | "authenticated" | "anonymous" | "unreachabl
 const RESTORE_TIMEOUT_MS = 12_000;
 const RETRY_AFTER_NETWORK_ERROR_MS = 30_000;
 
-/** fetch has no timeout of its own; without one a silent server keeps the cold-start skeleton up forever. */
+/** A timeout lets the startup screen offer a retry when the session server does not respond. */
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("timeout")), ms);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
+import { useFocusEffect } from "expo-router";
 import {
   advanceWeeklyRecapPlayback,
   createWeeklyRecapPlayback,
@@ -38,14 +39,20 @@ export function useRecapPlayback(
   const [state, setState] = useState<WeeklyRecapPlaybackState>(() =>
     createWeeklyRecapPlayback(reducedMotion),
   );
-  const [pageVisible, setPageVisible] = useState(() => AppState.currentState !== "background");
+  const [active, setActive] = useState(() => AppState.currentState === "active");
+  const [focused, setFocused] = useState(false);
+  const pageVisible = active && focused;
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
   const [held, setHeld] = useState(false);
   const lastFrameRef = useRef<number | null>(null);
   const pendingMsRef = useRef(0);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (next) => {
-      setPageVisible(next === "active");
+      setActive(next === "active");
       lastFrameRef.current = null;
       pendingMsRef.current = 0;
     });
