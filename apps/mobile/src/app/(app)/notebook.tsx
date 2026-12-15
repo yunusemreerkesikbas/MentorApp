@@ -1,3 +1,5 @@
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { PageDock } from "../../components/notebooks/page-tools.js";
 import { useCallback, useRef, useState } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
@@ -45,6 +47,7 @@ function OpenBook({ params }: { params: Params }) {
   const client = useQueryClient();
   const t = useTranslations("notebooks");
   const { space } = useThemeTokens();
+  const insets = useSafeAreaInsets();
   const room = useDeskRoom();
   const still = useReducedMotion();
   const toast = useToast();
@@ -59,6 +62,17 @@ function OpenBook({ params }: { params: Params }) {
   const [list, setList] = useState(params.panel === "index" && !params.review && !linked);
   const [over, setOver] = useState<Over | null>(() => linked ? { kind: "card", id: linked } : params.review === "focus" ? { kind: "focus", scope } : params.review === "due" ? { kind: "due" } : null);
   const [openPage, setOpenPage] = useState<OpenPageApi | null>(null);
+  const pageRef = useRef(openPage);
+  const connectPage = useCallback((api: OpenPageApi | null) => {
+    pageRef.current = api;
+    setOpenPage(api);
+  }, []);
+  const pick = useCallback<OpenPageApi["pick"]>(tool => pageRef.current?.pick(tool), []);
+  const [noteDrag] = useState<OpenPageApi["noteDrag"]>(() => ({
+    start: (x, y) => pageRef.current?.noteDrag.start(x, y),
+    move: (x, y) => pageRef.current?.noteDrag.move(x, y),
+    end: (x, y, canceled) => pageRef.current?.noteDrag.end(x, y, canceled),
+  }));
   const id = params.notebookId;
   // D3-A: a book opens on its closed cover; a link to a page or to a sheet goes straight in, the sheet over the first page (web).
   const [place, setPlace] = useState<Place>(() => readPageParam(params.page) ?? (list || over ? 0 : "cover"));
@@ -137,7 +151,7 @@ function OpenBook({ params }: { params: Params }) {
     <BookRoom backdrop={place === "cover" ? "room" : "wood"}>
     {typeof place === "number" && book.data ? <OpenPage key={place} book={book.data} bookId={id} page={place} save={save} pens={pens} pager={pager} dir={dir} still={still}
       onBack={back} onRefresh={refresh}
-      onSheet={openSheet} onPage={setOpenPage} /> :
+      onSheet={openSheet} onPage={connectPage} /> :
     <BookFrame title={book.data ? book.data.title ?? t("coverTitle") : t("title")} onBack={back} footer={<NotebookPager {...pager} />}
       // A page turned away from before it could be saved is still this notebook's business.
       note={save.status === "error" ? <SaveNote status="error" /> : undefined} onNote={save.status === "error" ? () => void save.saver.retry() : undefined}>
@@ -169,6 +183,13 @@ function OpenBook({ params }: { params: Params }) {
         </>}
       </BookLeaf>}
     </BookFrame>}
+    {/* Keep the dock mounted across keyed leaves, including the wait for an uncached page. */}
+    {typeof place === "number" && book.data && !openPage?.hideDock ? (
+      <View key="dock" pointerEvents={openPage ? "auto" : "none"} {...hidden(!openPage)} style={{ paddingBottom: insets.bottom + space.sm }}>
+        <PageDock kind={book.data.kind} photo={!notebookLimit(book.data.limits, "photo") || paywall.canSell}
+          active={null} onPress={pick} noteDrag={noteDrag} />
+      </View>
+    ) : null}
     </BookRoom>
     </View>
     {sheets}

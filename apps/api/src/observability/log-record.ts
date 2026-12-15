@@ -5,6 +5,18 @@ const EVENTS = new Set(["http.exception", "turnstile.verify_failed", "database.i
 /** AdMob SSV outcomes: `ads.ssv.ignored_foreign` and `ads.ssv.refused.<reason>` (fixed code-side names). */
 const ADS_SSV_EVENT = /^ads\.ssv\.(?:ignored_foreign|refused\.[a-z_]{1,32})$/;
 
+const STORAGE_EVENT = /^storage\.(put|copy|read|list|delete)\.(AccessDenied|InvalidAccessKeyId|SignatureDoesNotMatch|NoSuchBucket|ExpiredToken|InvalidToken|RequestTimeTooSkewed|SlowDown|TimeoutError|Unknown)$/;
+
+/** Never forward a provider message, object key, endpoint or arbitrary exception name. */
+export function storageFailureRecord(kind: string, error: unknown) {
+  const source = error as { name?: unknown; $metadata?: { httpStatusCode?: unknown } } | null;
+  const event = "storage." + kind + "." + (typeof source?.name === "string" ? source.name : "Unknown");
+  return {
+    event: STORAGE_EVENT.test(event) ? event : "storage." + kind + ".Unknown",
+    statusCode: safeResponse({ statusCode: source?.$metadata?.httpStatusCode }).statusCode,
+  };
+}
+
 export function safeRequest(value: unknown): Record<string, unknown> {
   const req = (value ?? {}) as { id?: unknown; method?: unknown; url?: unknown; path?: unknown; route?: { path?: unknown } };
   const route = typeof req.route?.path === "string" && !/[{}*]/.test(req.route.path)
@@ -47,7 +59,7 @@ export function safeLogRecord(value: unknown): Record<string, unknown> {
   if (status) result.statusCode = status;
   if (typeof record.responseTime === "number" && Number.isFinite(record.responseTime) && record.responseTime >= 0) result.responseTime = record.responseTime;
   if (typeof record.context === "string" && /^[A-Za-z][A-Za-z0-9]{0,79}$/.test(record.context)) result.context = record.context;
-  if (typeof record.event === "string" && (EVENTS.has(record.event) || ADS_SSV_EVENT.test(record.event))) {
+  if (typeof record.event === "string" && (EVENTS.has(record.event) || STORAGE_EVENT.test(record.event) || ADS_SSV_EVENT.test(record.event))) {
     result.event = record.event;
   }
   return result;

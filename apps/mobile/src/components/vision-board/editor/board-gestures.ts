@@ -41,6 +41,12 @@ type Handlers = {
   enabled?: boolean;
   /** The selected item shows handles on its corners: dragging one scales it with a single finger. */
   corners?: boolean;
+  onEmptyPan?: (dx: number, dy: number) => void;
+  dragTarget?: {
+    start: () => void;
+    move: (x: number, y: number) => void;
+    end: (id: string, x: number, y: number, canceled: boolean) => boolean;
+  };
 };
 
 /** How far from a corner's dot a finger still takes it, in screen points. */
@@ -64,7 +70,7 @@ export function useBoardGestures(handlers: Handlers) {
   // One object for good, so items that did not change are not drawn again.
   const live = useMemo<LiveTransform>(() => ({ id, dx, dy, scale: factor, rotation: turn }), [id, dx, dy, factor, turn]);
   const session = useRef({
-    active: 0, pendingReset: false, panTarget: null as string | null, corner: null as Point | null,
+    multi: false, dragging: false, active: 0, pendingReset: false, panTarget: null as string | null, corner: null as Point | null,
     limits: { low: 0, high: Number.POSITIVE_INFINITY }, joined: { pan: false, pinch: false, rotation: false },
   });
 
@@ -129,6 +135,7 @@ export function useBoardGestures(handlers: Handlers) {
       const point = pointAt(event.x, event.y);
       const selected = corners ? items.find(item => item.id === selectedId) : undefined;
       const corner = selected && hitCorner(selected, point, CORNER_REACH / scale);
+      session.current.multi = event.numberOfPointers > 1;
       session.current.corner = corner ? point : null;
       session.current.panTarget = corner ? selectedId : hitItem(items, point);
     },
@@ -136,10 +143,16 @@ export function useBoardGestures(handlers: Handlers) {
       const target = session.current.panTarget;
       if (target && target !== latest.current.selectedId) latest.current.onTap(target);
       join("pan", target);
+      if (target && !session.current.corner && !session.current.multi && latest.current.dragTarget) {
+        session.current.dragging = true;
+        latest.current.dragTarget.start();
+      }
     },
     onUpdate: event => {
       const { corner, joined, limits } = session.current;
+      if (event.numberOfPointers > 1) session.current.multi = true;
       if (!joined.pan) return;
+      if (session.current.dragging) latest.current.dragTarget?.move(event.absoluteX, event.absoluteY);
       if (corner) {
         const item = latest.current.items.find(candidate => candidate.id === live.id.get());
         // A second finger has joined: the pinch says the size now.
@@ -148,6 +161,16 @@ export function useBoardGestures(handlers: Handlers) {
       }
       live.dx.set(event.translationX);
       live.dy.set(event.translationY);
+    },
+    onDeactivate: event => {
+      const s = session.current;
+      if (!s.panTarget && !s.multi && !event.canceled && !s.active) {
+        latest.current.onEmptyPan?.(event.translationX, event.translationY);
+      }
+      if (!s.dragging || !s.panTarget) return;
+      s.dragging = false;
+      const removed = latest.current.dragTarget?.end(s.panTarget, event.absoluteX, event.absoluteY, event.canceled || s.multi);
+      if (removed || (event.canceled && !s.multi)) reset();
     },
     onFinalize: () => leave("pan"),
   });

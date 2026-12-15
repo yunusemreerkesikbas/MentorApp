@@ -48,8 +48,7 @@ export function PremiumCard() {
           flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg,
           borderRadius: radii.card, backgroundColor: pressed ? palette.surfaceAlt : palette.surface,
         })}>
-        <View style={{ width: 44, height: 44, borderRadius: radii.inner, backgroundColor: palette.playSelected,
-          alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <StarsIcon size={22} color={palette.playSelectedInk} />
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: space.xs }}>

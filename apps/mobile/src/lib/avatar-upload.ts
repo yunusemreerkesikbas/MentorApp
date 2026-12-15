@@ -1,11 +1,11 @@
-import { http } from "@mentor/api-client";
+import { ApiClientError, http } from "@mentor/api-client";
 import type { AvatarUploadUrlDto } from "@mentor/types";
-import { devicePhotoSize, putDevicePhoto, type DevicePhoto } from "./device-photo.js";
+import { devicePhotoSize, pickDevicePhoto, putDevicePhoto, type DevicePhoto } from "./device-photo.js";
 import { getApiBaseUrl } from "./env.js";
 
 /** Picker-side checks, before any upload (the server repeats them). */
-export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-export const AVATAR_TYPES = new Set(["image/jpeg", "image/png"]);
+const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+export const pickAvatar = () => pickDevicePhoto("gallery", { maxBytes: AVATAR_MAX_BYTES, maxEdge: 1024 });
 
 export class AvatarUploadError extends Error {
   constructor(readonly reason: "too_big" | "upload") {
@@ -20,7 +20,12 @@ export async function uploadAvatar(photo: DevicePhoto): Promise<string> {
     body: JSON.stringify({ contentType: photo.mimeType }),
   })) as AvatarUploadUrlDto;
   if (devicePhotoSize(photo) > upload.maxBytes) throw new AvatarUploadError("too_big");
-  if (!(await putDevicePhoto(new URL(upload.uploadUrl, getApiBaseUrl()).toString(), photo))) {
+  const url = new URL(upload.uploadUrl, getApiBaseUrl()).toString();
+  const uploaded = await putDevicePhoto(url, photo).catch((err: unknown) => {
+    if (err instanceof ApiClientError) throw err;
+    return false;
+  });
+  if (!uploaded) {
     throw new AvatarUploadError("upload");
   }
   return upload.key;

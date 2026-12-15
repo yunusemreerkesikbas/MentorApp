@@ -94,7 +94,6 @@ export const notebooksEn = {
   "deskQuota": "Custom notebooks: {used} / {max}",
   "deskOpen": "{details}. Open the notebook",
   "deskMenu": "Options for {title}",
-  "deskFirst": "Want a notebook for each subject? The package is on the desk.",
   "deskError": "Your notebooks could not be loaded right now. Try again when you're ready.",
   "deskDeleteError": "{title} couldn't be deleted right now. You can try again in a moment.",
   "toolAdd": "Add",

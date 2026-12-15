@@ -10,7 +10,7 @@ import { DetailBar } from "../../components/community/detail-bar.js";
 import { PostRow, PostRowSkeleton } from "../../components/community/post-row.js";
 import { ReplyRow } from "../../components/community/reply-row.js";
 import { useCommunityNav } from "../../components/community/use-community-nav.js";
-import { AppText, Button, StateView } from "../../components/ui/index.js";
+import { Button, StateView } from "../../components/ui/index.js";
 import { threadViewToPostModel, zoneOfThread } from "../../lib/community-view.js";
 import { getBookmarks, isForumDisabled, listForumZones } from "../../lib/forum-api.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
@@ -67,9 +67,6 @@ export default function CommunitySavedScreen() {
           onRefresh={() => void refresh()}
           onEndReachedThreshold={0.6}
           onEndReached={() => { if (saved.hasNextPage && !saved.isFetching && !saved.isError) void saved.fetchNextPage(); }}
-          ListHeaderComponent={rows.length > 0 ? (
-            <AppText tone="muted" style={[styles.note, { borderBottomColor: palette.border }]}>{t("saved_subtitle")}</AppText>
-          ) : undefined}
           ListEmptyComponent={saved.isPending ? <PostRowSkeleton /> : saved.isError ? (
             <View style={{ padding: space.lg }}>
               <StateView tone="error" title={t("error_title")}
@@ -97,5 +94,4 @@ export default function CommunitySavedScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  note: { fontSize: 13, lineHeight: 18, fontWeight: "600", paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
 });

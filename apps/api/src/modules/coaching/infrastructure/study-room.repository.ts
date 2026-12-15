@@ -296,22 +296,24 @@ export class StudyRoomRepository {
     });
   }
 
-  /** Bump the dormancy anchor when a member sits down (called from the session start tx). */
-  async touchLastActive(tx: DatabaseTx, roomId: string): Promise<void> {
-    await tx
-      .update(studyRooms)
-      .set({ lastActiveAt: new Date() })
-      .where(eq(studyRooms.id, roomId));
-  }
-
-  /** Membership probe used by session start; takes the caller's tx so start stays one round trip. */
-  async isMember(tx: DatabaseTx, roomId: string, userId: string): Promise<boolean> {
-    const rows = await tx
-      .select({ id: studyRoomMembers.id })
-      .from(studyRoomMembers)
-      .where(and(eq(studyRoomMembers.roomId, roomId), eq(studyRoomMembers.userId, userId)))
-      .limit(1);
-    return rows.length > 0;
+  /** Both room tables are SERVICE-only (0085). Keep the lock and activity update in the
+   * caller's transaction, restoring its role before the user-scoped session insert. */
+  async touchForSession(tx: DatabaseTx, roomId: string, userId: string): Promise<boolean> {
+    const previous = await tx.execute<{ role: string }>(
+      sql`select current_setting('app.role') as role`,
+    );
+    await tx.execute(sql`select set_config('app.role', 'SERVICE', true)`);
+    // The same room-first lock order as leave/remove keeps membership stable until commit.
+    const room = await this.lockRoom(tx, roomId);
+    const member = room && await this.selectMembership(tx, roomId, userId);
+    if (member) {
+      await tx
+        .update(studyRooms)
+        .set({ lastActiveAt: new Date() })
+        .where(eq(studyRooms.id, roomId));
+    }
+    await tx.execute(sql`select set_config('app.role', ${previous.rows[0]!.role}, true)`);
+    return Boolean(member);
   }
 
   /**

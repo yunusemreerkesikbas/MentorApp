@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PgDialect } from "drizzle-orm/pg-core";
+import type { SQL } from "drizzle-orm";
+import { studyRoomMembers, studyRooms } from "../../../database/schema";
+import { StudyRoomRepository } from "../infrastructure/study-room.repository";
 import { todayInIstanbul } from "../domain/date.util";
 import { ErrorCode } from "../../../common/errors/error-code";
 import {
@@ -35,8 +39,7 @@ function makeService(
     { closeStaleOpenSessions: vi.fn(), ...sessionsRepo } as never,
     { acquireUserLock: vi.fn(), findById: vi.fn(), ...opts?.planTasks } as never,
     {
-      isMember: vi.fn(async () => true),
-      touchLastActive: vi.fn(),
+      touchForSession: vi.fn(async () => true),
       ...opts?.rooms,
     } as never,
     (opts?.activity ?? {}) as never,
@@ -46,16 +49,67 @@ function makeService(
 }
 
 describe("SessionService.start", () => {
+  it.each([true, false])("checks membership with service-only room RLS (member=%s)", async (member) => {
+    const dialect = new PgDialect();
+    let role = "";
+    const touch = vi.fn();
+    const tx = {
+      execute: async (statement: SQL) => {
+        const { sql, params } = dialect.sqlToQuery(statement);
+        if (sql.includes("set_config('app.role'")) {
+          role = sql.includes("'SERVICE'") ? "SERVICE" : String(params[0] ?? "");
+        }
+        return { rows: [{ role }] };
+      },
+      select: () => ({
+        from: (table: unknown) => ({
+          where: (predicate: SQL) => ({
+            limit: () => {
+              if (table === studyRooms) return { for: () => role === "SERVICE" ? [{ id: "room" }] : [] };
+              expect(table).toBe(studyRoomMembers);
+              expect(dialect.sqlToQuery(predicate).params).toEqual(["room", USER]);
+              return role === "SERVICE" && member ? [{ id: "seat" }] : [];
+            },
+          }),
+        }),
+      }),
+      update: () => ({ set: () => ({ where: () => touch(role) }) }),
+    };
+    const db = { transaction: (run: (tx: unknown) => unknown) => run(tx) } as never;
+    const create = vi.fn(async (_tx, data) => {
+      expect(role).toBe("");
+      return { ...data, id: "s1", status: "IN_PROGRESS", endedAt: null };
+    });
+    const service = new SessionService(
+      db,
+      { closeStaleOpenSessions: vi.fn(), create } as never,
+      {} as never,
+      new StudyRoomRepository(db),
+      {} as never,
+      { emit: vi.fn() } as never,
+      { get: vi.fn(async () => 300) } as never,
+    );
+    const start = service.start(USER, { preset: "25_5", roomId: "room" });
+    if (member) {
+      await expect(start).resolves.toMatchObject({ roomId: "room" });
+      expect(touch).toHaveBeenCalledWith("SERVICE");
+    } else {
+      await expect(start).rejects.toMatchObject({ code: ErrorCode.COACHING_ROOM_NOT_MEMBER });
+      expect(touch).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+    }
+    expect(role).toBe("");
+  });
+
   it("refuses an existing room membership while rooms are closed before transaction writes", async () => {
     const create = vi.fn();
     const closeStaleOpenSessions = vi.fn();
-    const isMember = vi.fn().mockResolvedValue(true);
-    const touchLastActive = vi.fn();
+    const touchForSession = vi.fn().mockResolvedValue(true);
     const emit = vi.fn();
     const config = { get: vi.fn(async (key: string) => key === "coaching.study_rooms.enabled" ? false : 300) };
-    const service = makeService({ create, closeStaleOpenSessions }, { rooms: { isMember, touchLastActive }, events: { emit }, config });
+    const service = makeService({ create, closeStaleOpenSessions }, { rooms: { touchForSession }, events: { emit }, config });
     await expect(service.start(USER, { preset: "25_5", roomId: "existing-room" })).rejects.toMatchObject({ code: ErrorCode.COACHING_ROOM_DISABLED });
-    for (const spy of [create, closeStaleOpenSessions, isMember, touchLastActive, emit]) expect(spy).not.toHaveBeenCalled();
+    for (const spy of [create, closeStaleOpenSessions, touchForSession, emit]) expect(spy).not.toHaveBeenCalled();
   });
 
   it("persists planTaskId when the task belongs to the user", async () => {

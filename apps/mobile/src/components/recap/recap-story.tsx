@@ -3,6 +3,8 @@ import { BackHandler, PanResponder, Pressable, StyleSheet, View } from "react-na
 import Animated, { FadeIn, FadeInRight, FadeInUp, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import { setAudioModeAsync } from "expo-audio";
+import { RecapAudio } from "./recap-audio.js";
 import Svg, { Path, Rect } from "react-native-svg";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -53,6 +55,10 @@ export function RecapStory({
   const playback = useRecapPlayback(slides, reducedMotion);
   const { state, goBack, goForward, setHeld, togglePlaying, replay } = playback;
   const [noteOpen, setNoteOpen] = useState(false);
+  const [muted, setMuted] = useState(false);
+  useEffect(() => {
+    void setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+  }, []);
   const { cardRef, onImageReady, share, sharing, ready } = useRecapShare();
   const suggestion = review.suggestedTask;
   const showNote = (open: boolean) => {
@@ -122,6 +128,7 @@ export function RecapStory({
   return (
     <View style={[styles.screen, { backgroundColor: ground }]} {...swipe.panHandlers}>
       <StatusBar style={darkGround ? "light" : "dark"} />
+      <RecapAudio key={state.index} audio={slide.audio} elapsedMs={state.elapsedMs} playing={mediaPlaying && !muted} />
       <Animated.View
         key={`${slide.kind}-${state.index}`}
         // The cover can mount while the native screen is still entering from the archive.
@@ -164,6 +171,12 @@ export function RecapStory({
       </View>
 
       <View style={[styles.controls, { top: insets.top + 20 }]}>
+        <Control label={t(muted ? "controls_unmute" : "controls_mute")} onPress={() => setMuted(!muted)}>
+          <Svg {...glyph}>
+            <Path d="M11 4 5 9H2v6h3l6 5z" />
+            <Path d={muted ? "m16 9 6 6m0-6-6 6" : "M15 8q4 4 0 8M18 5q7 7 0 14"} />
+          </Svg>
+        </Control>
         <Control
           label={state.completed ? t("controls_replay") : state.playing ? t("controls_pause") : t("controls_play")}
           onPress={togglePlaying}

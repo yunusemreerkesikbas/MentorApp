@@ -16,6 +16,11 @@ declare module "*.mp4" {
 }
 
 /** A bundled sound: `expo-audio` plays the asset id as its source. */
+declare module "*.wav" {
+  const assetId: number;
+  export default assetId;
+}
+
 declare module "*.mp3" {
   const assetId: number;
   export default assetId;

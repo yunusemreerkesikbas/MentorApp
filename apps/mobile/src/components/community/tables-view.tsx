@@ -6,7 +6,7 @@ import { ApiClientError } from "@mentor/api-client";
 import type { StudyRoomDto } from "@mentor/types";
 import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import { useQuery } from "@tanstack/react-query";
-import { fetchFocusingNow, listStudyRooms } from "../../lib/community-api.js";
+import { listStudyRooms } from "../../lib/community-api.js";
 import { haptics } from "../../lib/haptics.js";
 import { useAppAvailability } from "../../providers/availability-provider.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
@@ -18,17 +18,17 @@ import { useCommunityCopy } from "./community-copy.js";
 import { CommunityEmpty } from "./community-empty.js";
 
 /** Topluluk → Masalar: the student's tables in one flat list. Shares its data with the session screen's card. */
-export function TablesView() {
+export function TablesView({ active }: { active: boolean }) {
   const router = useRouter();
   const { availability } = useAppAvailability();
   const { palette, space } = useThemeTokens();
   const t = useTranslations("community");
   const tRoom = useTranslations("sessionRoom");
-  const copy = useCommunityCopy();
   const [sheet, setSheet] = useState<"create" | "join" | null>(null);
   const enabled = Boolean(availability?.studyRooms);
-  const tables = useQuery({ queryKey: ["study-rooms", "list"], queryFn: listStudyRooms, enabled, refetchInterval: 30_000 });
-  const live = useQuery({ queryKey: ["coaching", "focusing"], queryFn: fetchFocusingNow, enabled }).data ?? 0;
+  const tables = useQuery({
+    queryKey: ["study-rooms", "list"], queryFn: listStudyRooms, enabled: enabled && active, refetchInterval: 30_000,
+  });
 
   if (!enabled) return <View style={{ padding: space.lg }}><StateView title={t("soon_title")} body={t("soon_desc")} /></View>;
 
@@ -42,7 +42,6 @@ export function TablesView() {
     <>
       <View style={styles.head}>
         <AppText accessibilityRole="header" style={styles.title}>{tRoom("section_title")}</AppText>
-        <AppText tone="secondary" tabularNums style={styles.lead}>{live > 0 ? copy("tables_live", { count: live }) : copy("tables_quiet")}</AppText>
       </View>
 
       {tables.isPending ? (
@@ -104,7 +103,6 @@ function TableRow({ table, onPress }: { table: StudyRoomDto; onPress: () => void
 const styles = StyleSheet.create({
   head: { gap: 2, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 6 },
   title: { fontSize: 20, lineHeight: 27, fontWeight: "800" },
-  lead: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   photo: { width: 64, height: 64, borderRadius: 14 },
   text: { flex: 1, minWidth: 0, gap: 1 },

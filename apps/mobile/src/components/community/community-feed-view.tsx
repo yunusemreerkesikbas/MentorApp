@@ -3,10 +3,9 @@ import { Pressable, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { ApiClientError } from "@mentor/api-client";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { art } from "../../lib/art.js";
 import { fetchFocusingNow } from "../../lib/community-api.js";
 import {
-  communityFeedQuery, DEFAULT_FEED_FILTER, isDefaultFeed, WAITING_LIMIT, waitingLabel, type CommunityFeedFilter,
+  communityFeedQuery, DEFAULT_FEED_FILTER, isDefaultFeed, type CommunityFeedFilter,
 } from "../../lib/community-discovery.js";
 import { feedItemToPostModel } from "../../lib/community-view.js";
 import { getForumFeed, isForumDisabled } from "../../lib/forum-api.js";
@@ -21,14 +20,13 @@ import { FeedFilterSheet, useFilterLabel } from "./feed-filter-sheet.js";
 import { FeedStrip } from "./feed-strip.js";
 import { LiveRow } from "./live-row.js";
 import { PostRow, PostRowSkeleton } from "./post-row.js";
-import { PuhuBand } from "./puhu-band.js";
 import { useCommunityNav } from "./use-community-nav.js";
 import { WRITE_BUTTON_SPACE, WriteButton } from "./write-button.js";
 
 /** "Şu an n kişi çalışıyor" follows this post, or the last one in a shorter feed. */
 const LIVE_ROW_AFTER = 3;
 
-/** Topluluk → Akış: the strip, one line from Puhu or the active filter, then the posts. */
+/** Topluluk → Akış: the strip, active filter and posts. */
 export function CommunityFeedView({ scroll, filter, onFilter, onOpenTables }: {
   scroll: TabScroll;
   filter: CommunityFeedFilter;
@@ -53,11 +51,6 @@ export function CommunityFeedView({ scroll, filter, onFilter, onOpenTables }: {
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled,
   });
-  const waiting = useQuery({
-    queryKey: ["forum", "feed", "waiting-count"],
-    queryFn: () => getForumFeed({ scope: "relevant", sort: "recent", unanswered: true, limit: WAITING_LIMIT }),
-    enabled: enabled && plain,
-  }).data?.items.length ?? 0;
   const live = useQuery({
     queryKey: ["coaching", "focusing"],
     queryFn: fetchFocusingNow,
@@ -102,9 +95,6 @@ export function CommunityFeedView({ scroll, filter, onFilter, onOpenTables }: {
                   <AppText style={[styles.clearLabel, { color: palette.playSelectedInk }]}>{copy("feed_clear")}</AppText>
                 </Pressable>
               </View>
-            ) : waiting > 0 ? (
-              <PuhuBand peek image={art.puhuEncouraging} text={copy("waiting_band", { count: waitingLabel(waiting) })}
-                action={copy("row_help")} onPress={() => onFilter({ ...DEFAULT_FEED_FILTER, content: "waiting" })} />
             ) : null}
           </>
         }

@@ -1,3 +1,5 @@
+import { Logger } from "@nestjs/common";
+import { safeLogRecord } from "../../observability/log-record";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import type { ConfigRegistryService } from "../../common/config/config-registry.service";
@@ -22,6 +24,21 @@ function fixture() {
 }
 
 describe("bounded raw object storage", () => {
+  it("keeps a safe provider failure category without keys or provider messages", async () => {
+    const f = fixture();
+    const log = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    try {
+      f.raw.putObject.mockRejectedValue(Object.assign(new Error("private detail"), {
+        name: "InvalidAccessKeyId", $metadata: { httpStatusCode: 403 },
+      }));
+      await expect(f.adapter.putObject(key(), Buffer.from("image"), "image/png")).rejects.toMatchObject(unavailable);
+      expect(safeLogRecord(log.mock.calls[0]?.[0])).toEqual({ event: "storage.put.InvalidAccessKeyId", statusCode: 403 });
+      expect(safeLogRecord({ event: "storage.put.privateDetail" })).toEqual({});
+      expect(f.raw.putObject).toHaveBeenCalledTimes(1);
+    } finally {
+      log.mockRestore();
+    }
+  });
   it("refuses before raw access when the global budget is full", async () => {
     const f = fixture();
     f.repository.reserve.mockRejectedValue(new DomainError("STORAGE_TEMPORARILY_UNAVAILABLE", 503));

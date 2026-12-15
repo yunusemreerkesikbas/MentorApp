@@ -9,7 +9,7 @@ import {
   DEFAULT_FEED_FILTER,
   isDefaultFeed,
   normalizeCommunityRecentSearches,
-  waitingLabel,
+  communityTabAt,
 } from "./community-discovery.ts";
 
 test("matches web feed rankings and preserves the tag and unanswered filters", () => {
@@ -61,8 +61,10 @@ test("any changed feed choice makes the filter active", () => {
   assert.equal(isDefaultFeed({ ...DEFAULT_FEED_FILTER, tag: "planlama" }), false);
 });
 
-test("the waiting band counts up to nine and then says 9+", () => {
-  assert.equal(waitingLabel(1), 1);
-  assert.equal(waitingLabel(9), 9);
-  assert.equal(waitingLabel(10), "9+");
+test("swiping the community pager settles on the nearest tab, including overscroll and rotation", () => {
+  assert.equal(communityTabAt(-25, 390), "feed");
+  assert.equal(communityTabAt(189, 390), "feed");
+  assert.equal(communityTabAt(389.8, 390), "tables");
+  assert.equal(communityTabAt(1100, 390), "league");
+  assert.equal(communityTabAt(844, 844), "tables");
 });

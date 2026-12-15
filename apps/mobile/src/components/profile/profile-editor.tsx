@@ -4,10 +4,10 @@ import { View } from "react-native";
 import { ApiClientError } from "@mentor/api-client";
 import type { AuthUser } from "@mentor/types";
 import { updateMeSchema } from "@mentor/validation";
-import { pickDevicePhoto } from "../../lib/device-photo.js";
+import { AvatarUploadError, pickAvatar, uploadAvatar } from "../../lib/avatar-upload.js";
+import type { DevicePhoto } from "../../lib/device-photo.js";
 import {
-  AvatarUploadError, isProfileReauthentication, profileAvatarUrl,
-  updateStudentProfile, uploadProfileAvatar, type AvatarMime,
+  isProfileReauthentication, profileAvatarUrl, updateStudentProfile,
 } from "../../lib/profile-api.js";
 import { profileFields, profilePatch, type ProfileFields } from "../../lib/profile-view.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
@@ -16,7 +16,6 @@ import { FormSheet } from "../panel/primitives.js";
 import { AppText, Button, Card, TextField } from "../ui/index.js";
 
 const AVATAR_PREVIEW_SIZE = 64;
-type ChosenPhoto = { uri: string; mimeType: AvatarMime };
 
 export function ProfileEditor({ user, onClose, onSave, onSignInAgain }: {
   user: AuthUser;
@@ -28,13 +27,13 @@ export function ProfileEditor({ user, onClose, onSave, onSignInAgain }: {
   const common = useTranslations("common");
   const { radii, space } = useThemeTokens();
   const [fields, setFields] = useState(() => profileFields(user));
-  const [photo, setPhoto] = useState<ChosenPhoto | null>(null);
+  const [photo, setPhoto] = useState<DevicePhoto | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [invalidField, setInvalidField] = useState<PropertyKey>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const request = useRef(false);
-  const avatarUpload = useRef<{ photo: ChosenPhoto; key: string } | null>(null);
+  const avatarUpload = useRef<{ photo: DevicePhoto; key: string } | null>(null);
   const preview = removePhoto ? null : (photo?.uri ?? (user.avatarUrl && profileAvatarUrl(user.avatarUrl)));
 
   const change = (field: keyof ProfileFields, value: string) => {
@@ -48,16 +47,12 @@ export function ProfileEditor({ user, onClose, onSave, onSignInAgain }: {
     setBusy(true);
     setError(undefined);
     try {
-      const chosen = await pickDevicePhoto("gallery");
+      const chosen = await pickAvatar();
       if (!chosen) return;
-      if (chosen.mimeType !== "image/jpeg" && chosen.mimeType !== "image/png") {
-        setError(t("invalidPhoto"));
-        return;
-      }
-      setPhoto({ uri: chosen.uri, mimeType: chosen.mimeType });
+      setPhoto(chosen);
       setRemovePhoto(false);
     } catch (cause) {
-      setError(t(cause instanceof Error && cause.message === "format" ? "invalidPhoto" : "photoError"));
+      setError(t(cause instanceof Error && cause.message === "photo_too_large" ? "largePhoto" : "invalidPhoto"));
     } finally {
       request.current = false;
       setBusy(false);
@@ -84,7 +79,7 @@ export function ProfileEditor({ user, onClose, onSave, onSignInAgain }: {
       let payload = parsed?.data ?? {};
       if (photo) {
         if (avatarUpload.current?.photo !== photo) {
-          avatarUpload.current = { photo, key: await uploadProfileAvatar(photo.uri, photo.mimeType) };
+          avatarUpload.current = { photo, key: await uploadAvatar(photo) };
         }
         payload = updateMeSchema.parse({ ...payload, avatarStorageKey: avatarUpload.current.key });
       }
@@ -93,7 +88,7 @@ export function ProfileEditor({ user, onClose, onSave, onSignInAgain }: {
       else onSave(updated);
     } catch (cause) {
       if (isProfileReauthentication(cause)) onSignInAgain("reauth");
-      else if (cause instanceof AvatarUploadError) setError(t(cause.code));
+      else if (cause instanceof AvatarUploadError) setError(t(cause.reason === "too_big" ? "largePhoto" : "photoError"));
       else setError(cause instanceof ApiClientError ? cause.body.message : t("saveError"));
     } finally {
       request.current = false;

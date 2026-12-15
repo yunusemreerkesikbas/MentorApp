@@ -32,7 +32,9 @@ export const uploadPagePhoto = (source: "camera" | "gallery") => uploadNotebookP
 
 /** A page layer passes `purpose: "page"`; an entry's question or solution photo passes none, as on the web. */
 export async function uploadNotebookPhoto(source: "camera" | "gallery", purpose?: "page") {
-  const photo = await pickDevicePhoto(source, purpose !== "page");
+  const photo = await pickDevicePhoto(source, {
+    allowsEditing: purpose !== "page", maxBytes: NOTEBOOK_IMAGE_MAX_BYTES, maxEdge: 2048, allowWebp: true,
+  });
   if (!photo) return null;
   if (!NOTEBOOK_IMAGE_MIMES.some((mime) => mime === photo.mimeType)) throw new Error("unsupported_image");
   if (devicePhotoSize(photo) > NOTEBOOK_IMAGE_MAX_BYTES) throw new Error("photo_too_large");
