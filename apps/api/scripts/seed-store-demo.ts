@@ -11,6 +11,8 @@
  * Vision board, notebook photo and mood are done in the app (they need real uploads).
  *
  * Run: pnpm --filter @mentor/api exec ts-node -T scripts/seed-store-demo.ts
+ * Someone's existing account instead of Elif: add --email=<address>. Then nothing is created or renamed,
+ * no Premium is faked and no desk mates are made; only exams, plan, sessions and due entries are added.
  * Another database than localhost: add --allow-host=<the DATABASE_URL host> (deliberate, never by default).
  */
 import "dotenv/config";
@@ -35,6 +37,15 @@ const EXAMS: Array<[string, number, number, string]> = [
   ["2026-11-23", 53, 37, "43.75"],
   ["2026-11-30", 53, 33, "44.75"],
   ["2026-12-07", 56, 31, "48.25"],
+];
+/** --email mode: leads up to the account's own latest exam (81,75 on 7 Aralık, +3,50 over the last of these). */
+const EXAMS_LEADUP: Array<[string, number, number, string]> = [
+  ["2026-10-12", 72, 22, "66.50"],
+  ["2026-10-26", 75, 24, "69.00"],
+  ["2026-11-09", 74, 23, "68.25"],
+  ["2026-11-16", 78, 25, "71.75"],
+  ["2026-11-23", 79, 25, "72.75"],
+  ["2026-11-30", 84, 23, "78.25"],
 ];
 /** TYT subjects with question counts and how strong Elif is in each (share of correct answers). */
 const TYT: Array<[string, number, number]> = [
@@ -104,12 +115,20 @@ async function main(): Promise<void> {
   try {
     await c.query("begin");
     await c.query("select set_config('app.role','SERVICE',true)");
-    const hash = await argon2.hash(DEMO_PASSWORD);
-    const elif = await upsertUser(c, ELIF, hash, "YKS");
-    for (const mate of DESK_MATES) await upsertUser(c, mate, hash, "YKS");
+    const target = process.argv.find((a) => a.startsWith("--email="))?.slice("--email=".length);
+    let elif: string;
+    if (target) {
+      const found = (await c.query<{ id: string }>("select id from users where lower(email) = lower($1) and status = 'ACTIVE'", [target])).rows[0];
+      if (!found) throw new Error(`No active user ${target}.`);
+      elif = found.id;
+    } else {
+      const hash = await argon2.hash(DEMO_PASSWORD);
+      elif = await upsertUser(c, ELIF, hash, "YKS");
+      for (const mate of DESK_MATES) await upsertUser(c, mate, hash, "YKS");
+    }
 
     const hasSub = await c.query("select 1 from subscriptions where user_id = $1 and status = 'ACTIVE'", [elif]);
-    if (!hasSub.rows[0]) await c.query(
+    if (!target && !hasSub.rows[0]) await c.query(
       `insert into subscriptions (user_id, plan_id, status, provider, provider_ref, current_period_start, current_period_end)
        values ($1, 'premium-monthly', 'ACTIVE', 'FAKE', $2, now(), now() + interval '30 days')`,
       [elif, `fake_store_demo_${elif}`],
@@ -119,7 +138,7 @@ async function main(): Promise<void> {
     const exam = (await c.query<{ id: string }>("select id from exams where family = 'YKS' and is_current = true order by created_at desc limit 1")).rows[0];
     if (!exam) throw new Error("No current YKS exam: run the content seed first.");
     const caps = TYT.map(([, n]) => n);
-    for (const [day, correct, wrong, net] of EXAMS) {
+    for (const [day, correct, wrong, net] of target ? EXAMS_LEADUP : EXAMS) {
       const cs = spread(correct, TYT.map(([, n, s]) => n * s), caps);
       const ws = spread(wrong, TYT.map(([, n, s]) => n * (1 - s)), caps.map((n, i) => n - cs[i]!));
       const total = cs.reduce((s, x) => s + x, 0) - ws.reduce((s, x) => s + x, 0) / 4;
@@ -142,8 +161,10 @@ async function main(): Promise<void> {
     // This week's plan: one done task on each past day, today's four (two done), one open on each later day.
     const today = istanbulDay();
     const week = Array.from({ length: 7 }, (_, i) => addDays(monday(today), i));
-    await c.query("delete from plan_tasks where user_id = $1 and title like '%·%' and origin_type is null and task_date not between $2 and $3",
-      [elif, week[0], week[6]]); // ponytail: drops last capture's week so only this one shows
+    // Drop this seed's tasks from the last 8 weeks (its stable ids), never the user's own tasks.
+    const earlier = Array.from({ length: 56 }, (_, i) => addDays(week[0]!, -56 + i))
+      .flatMap((day) => [0, 1, 2, 3].map((order) => id(`${elif}:task:${day}:${order}`)));
+    await c.query("delete from plan_tasks where user_id = $1 and id = any($2::uuid[])", [elif, earlier]);
     const tasks: Array<[string, string, string, number, boolean, number]> = [];
     for (const day of week) {
       if (day < today) tasks.push([day, "Paragraf · 20 soru", "Türkçe", 25, true, 0]);
@@ -174,15 +195,16 @@ async function main(): Promise<void> {
       );
     }
 
-    // Notebook entries added in the app: due today, as if added two days ago.
+    // Notebook entries added in the app for the capture (last 3 days): due today, as if added two days ago.
     const due = await c.query(
       `update mistake_notebook_entries set created_at = now() - interval '2 days', next_review_at = now() - interval '1 minute',
-         review_count = 0, last_reviewed_at = null, status = 'ACTIVE', updated_at = now() where user_id = $1`,
+         review_count = 0, last_reviewed_at = null, status = 'ACTIVE', updated_at = now()
+       where user_id = $1 and created_at > now() - interval '3 days'`,
       [elif],
     );
 
     await c.query("commit");
-    console.log(`Ready: ${ELIF.email} (+${DESK_MATES.length} desk mates) · week ${week[0]}…${week[6]}, today ${today} · ${due.rowCount} notebook entries due`);
+    console.log(`Ready: ${target ?? `${ELIF.email} (+${DESK_MATES.length} desk mates)`} · week ${week[0]}…${week[6]}, today ${today} · ${due.rowCount} notebook entries due`);
   } catch (error) {
     await c.query("rollback");
     throw error;
