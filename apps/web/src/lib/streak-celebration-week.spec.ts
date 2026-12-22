@@ -3,7 +3,7 @@ import {
   celebrationLitCount,
   celebrationWeekIsos,
   isCelebrationDayLit,
-} from "../../web/src/lib/streak-celebration";
+} from "./streak-celebration";
 
 describe("celebration week lighting", () => {
   it("caps lit slots at 7 while title can show higher counts", () => {

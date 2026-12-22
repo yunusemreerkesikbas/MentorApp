@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import * as coach from "../../web/src/lib/coach";
+import * as coach from "./coach";
 
 const MOCK_EXAM_ID = "00000000-0000-4000-8000-0000000000e1";
 
