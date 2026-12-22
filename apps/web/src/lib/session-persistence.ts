@@ -3,7 +3,7 @@
  * survives page reloads and in-app navigation.
  *
  * Pure module (no React) — resume math is unit-tested from
- * apps/api/src/session-persistence.spec.ts (repo convention).
+ * ./session-persistence.spec.ts.
  */
 
 import { SESSION_ACTUAL_SECONDS_MAX } from "@mentor/types";

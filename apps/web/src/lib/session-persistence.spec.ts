@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type ActiveSessionRecord,
   resolveResume,
-} from "../../web/src/lib/session-persistence";
+} from "./session-persistence";
 
 const NOW = 1_700_000_000_000;
 

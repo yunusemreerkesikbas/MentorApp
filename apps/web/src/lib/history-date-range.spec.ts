@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { historyDateRange } from "../../web/src/lib/history-date-range";
+import { historyDateRange } from "./history-date-range";
 
 describe("historyDateRange", () => {
   const now = new Date("2026-07-12T15:30:00.000Z");
