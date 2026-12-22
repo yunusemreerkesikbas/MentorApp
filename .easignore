@@ -67,8 +67,14 @@ apps/web/data
 apps/web/messages
 apps/web/scripts
 apps/web/public/animation
-# The study session's scene sounds come from here (use-ambient-sound.ts).
+# Study session sounds (use-ambient-sound.ts) and weekly recap cues (recap-audio.tsx).
 apps/web/public/audio/*
 !apps/web/public/audio/scene-*.mp3
+!apps/web/public/audio/mixkit-shot-light-energy-flowing-2589.wav
+!apps/web/public/audio/mixkit-digital-clouds-175.mp3
+!apps/web/public/audio/mixkit-discover-587.mp3
+!apps/web/public/audio/mixkit-funkee-monkeee-1140.mp3
+!apps/web/public/audio/mixkit-gimme-that-groove-872.mp3
+!apps/web/public/audio/mixkit-pop-track-03-729.mp3
 apps/web/public/lottie
 /.qa-eas-build
