@@ -94,6 +94,8 @@
 
 ## 5. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2026-12-15 Weekly recap audio in EAS builds.** The root `.easignore` now includes all six audio files imported by `apps/mobile/src/components/recap/recap-audio.tsx`. When changing a cue, update the archive list and check the archive with `eas build:inspect --stage archive` before submitting a build. The local source checkout can resolve files that are absent from the uploaded archive.
+
 - **2026-12-15 Mobile notebooks.** Swipe empty paper to turn pages while the main dock stays mounted. Hold a sticker, note, camera or gallery control and drop it on the page. Drag an item onto the bottom delete target to remove it. Mistake cards retain their confirmation flow. Pull a tool header down to dismiss it. Drawing and pending uploads block page swipes. Removed the package hint. See `notebook.tsx`, `page-editor.tsx`, `page-drag.tsx` and `board-gestures.ts`.
 - **2026-12-15 Photo uploads.** Notebook and avatar photos use shared on-device preparation and foreground PUTs. Rebuild the native client for ImageManipulator. A storage 503 can still prevent uploads. Look for allowlisted `storage.put.*` and `storage.list.*` events in the API logs after deployment. Failed attempts retain their reservations. See `device-photo.ts`, `storage-budget.service.ts` and `log-record.ts`.
 
