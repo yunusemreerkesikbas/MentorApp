@@ -563,9 +563,9 @@ export const CONFIG_CATALOG = {
   },
   "notifications.email.optional_daily_limit": notificationCount(50, 50000, "Daily UTC send attempts for optional reminder emails, shared across instances."),
   "notifications.jobs.poll_interval_seconds": notificationCount(
-    10,
-    3600,
-    "How often API instances poll the jobs table for pending notification/email jobs.",
+    21600,
+    86400,
+    "Longest gap between checks of the jobs table when nothing is due. New, scheduled and retried jobs run on time regardless; a short gap keeps the database awake and uses up its quota.",
   ),
   "notifications.jobs.running_timeout_seconds": {
     ...notificationCount(900, 86400, "Quarantine interrupted jobs after this many seconds without a heartbeat. Outcomes require manual review; never automatically replay."),

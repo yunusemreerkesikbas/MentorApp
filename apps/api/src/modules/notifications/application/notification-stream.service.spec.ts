@@ -31,8 +31,7 @@ describe("NotificationStreamService session revocation", () => {
     expect(validateSession).toHaveBeenCalledWith("session1", "user1");
   });
 
-  it("closes a revoked stream at the next heartbeat while another session stays active", async () => {
-    vi.useFakeTimers();
+  it("drops the event and closes a revoked stream while another session stays active", async () => {
     const revoked = new Set<string>();
     const validateSession = vi.fn(async (sessionId: string) => {
       if (revoked.has(sessionId)) throw new UnauthorizedError();
@@ -47,19 +46,46 @@ describe("NotificationStreamService session revocation", () => {
     const sub2 = (await service.createStream("user1", "session2"))
       .subscribe((event) => events2.push(event.data));
     revoked.add("session1");
-    await vi.advanceTimersByTimeAsync(25_000);
     service.pushRealtimeEvent("user1", "new_notification");
+    await vi.waitFor(() => expect(events2).toEqual([{ event: "new_notification" }]));
     expect(closed).toHaveBeenCalledOnce();
     expect(sub1.closed).toBe(true);
     expect(events1).toEqual([]);
-    expect(events2).toEqual(["", { event: "new_notification" }]);
+
+    service.pushRealtimeEvent("user1", "achievement_awarded");
+    await vi.waitFor(() => expect(events2).toHaveLength(2));
+    expect(events1).toEqual([]);
     sub2.unsubscribe();
-    await vi.advanceTimersByTimeAsync(25_000);
-    expect(validateSession).toHaveBeenCalledTimes(4);
+  });
+
+  it("delivers events in order while the session check is running", async () => {
+    const answers: (() => void)[] = [];
+    const validateSession = vi.fn().mockResolvedValueOnce({})
+      .mockImplementation(() => new Promise<void>((resolve) => { answers.push(resolve); }));
+    const service = new NotificationStreamService({ validateSession } as never, limits as never);
+    const events: unknown[] = [];
+    const sub = (await service.createStream("user1", "session1")).subscribe((event) => events.push(event.data));
+    service.pushRealtimeEvent("user1", "first");
+    service.pushRealtimeEvent("user1", "second");
+    expect(events).toEqual([]);
+    answers[0]!();
+    await vi.waitFor(() => expect(events).toEqual([{ event: "first" }]));
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]!();
+    await vi.waitFor(() => expect(events).toEqual([{ event: "first" }, { event: "second" }]));
+    sub.unsubscribe();
+  });
+
+  it("closes the stream when the API shuts down", async () => {
+    const service = new NotificationStreamService({ validateSession: vi.fn().mockResolvedValue({}) } as never, limits as never);
+    const closed = vi.fn();
+    (await service.createStream("user1", "session1")).subscribe({ complete: closed });
+    service.onModuleDestroy();
+    expect(closed).toHaveBeenCalledOnce();
   });
 });
 
-describe("SSE admission and shared heartbeats", () => {
+describe("SSE admission and heartbeats", () => {
   const caps: Record<string, number> = {
     "notifications.stream.max_per_session": 2,
     "notifications.stream.max_per_user": 3,
@@ -83,19 +109,19 @@ describe("SSE admission and shared heartbeats", () => {
     (await svc.createStream("user1", "s1")).subscribe().unsubscribe();
   });
 
-  it("uses one heartbeat for both connections and closes both on revocation", async () => {
+  it("sends heartbeats without a session query, so an open tab lets the database sleep", async () => {
     vi.useFakeTimers();
     const validateSession = vi.fn().mockResolvedValue({});
     const svc = new NotificationStreamService({ validateSession } as never, config as never);
-    const first = (await svc.createStream("user1", "s1")).subscribe();
-    const second = (await svc.createStream("user1", "s1")).subscribe();
+    const frames: unknown[] = [];
+    const sub = (await svc.createStream("user1", "s1")).subscribe((event) => frames.push(event.data));
+    expect(validateSession).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(75_000);
+    expect(frames).toEqual(["", "", ""]);
+    expect(validateSession).toHaveBeenCalledOnce();
+    sub.unsubscribe();
     await vi.advanceTimersByTimeAsync(25_000);
-    expect(validateSession).toHaveBeenCalledTimes(3);
-    validateSession.mockRejectedValueOnce(new UnauthorizedError());
-    await vi.advanceTimersByTimeAsync(25_000);
-    expect(first.closed && second.closed).toBe(true);
-    expect(validateSession).toHaveBeenCalledTimes(4);
-    await vi.advanceTimersByTimeAsync(25_000);
-    expect(validateSession).toHaveBeenCalledTimes(4);
+    expect(frames).toHaveLength(3);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -23,6 +23,7 @@ import {
 } from "@/lib/buddy";
 import { useMentorDialog } from "@/lib/mentor-dialog";
 import { useMentorToast } from "@/lib/mentor-toast";
+import { pollWhileVisible } from "@/lib/poll-while-visible";
 import { AuthorAvatar } from "../../community/_components/author-avatar";
 import { SESSION_CARD_CLASS } from "./session-today-card";
 
@@ -82,8 +83,7 @@ export function SessionBuddyCard({
   const hasActivePair = state.status === "ready" && state.view.active !== null;
   useEffect(() => {
     if (!hasActivePair) return;
-    const id = setInterval(refresh, 60_000);
-    return () => clearInterval(id);
+    return pollWhileVisible(refresh, 60_000);
   }, [hasActivePair, refresh]);
 
   const run = async (action: () => Promise<void>, successToast?: { title: string; message?: string }) => {

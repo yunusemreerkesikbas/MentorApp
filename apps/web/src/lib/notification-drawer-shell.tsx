@@ -35,13 +35,12 @@ import {
 import { useRouter } from "@/i18n/navigation";
 import {
   deleteNotification,
-  getNotificationStreamToken,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
   markNotificationUnread,
 } from "./notification-api";
-import { apiBaseUrl } from "./api-base";
+import { openNotificationStream } from "./notification-stream";
 
 const AchievementCelebration = dynamic(() =>
   import("@/components/achievements/achievement-celebration").then(
@@ -172,63 +171,22 @@ export function NotificationDrawerShell({ children }: NotificationDrawerShellPro
     });
   }, []);
 
-  // SSE: real-time bell updates — connect once on mount, reconnect on visibility
+  // Real-time bell updates; what arrives while the tab is hidden is read on return.
   useEffect(() => {
-    const apiBase = apiBaseUrl();
-    let es: EventSource | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let cancelled = false;
-
-    async function connect() {
-      if (cancelled) return;
-      try {
-        const token = await getNotificationStreamToken();
-        if (cancelled) return; // cleanup ran while awaiting token
-        es = new EventSource(`${apiBase}/v1/notifications/stream?token=${token}`);
-        es.onmessage = (ev: MessageEvent) => {
-          // Branch on the typed payload; every event also refreshes the bell.
-          let payload: { event?: string } | null = null;
-          try {
-            payload = JSON.parse(ev.data as string);
-          } catch {
-            payload = null; // heartbeat sends an empty frame — nothing to do
-          }
-          if (!payload?.event) return;
-          window.dispatchEvent(new Event(NOTIFICATION_ARRIVED));
-          if (
-            payload.event === "achievement_awarded" ||
-            payload.event === "journey_level_unlocked"
-          ) {
-            void refreshCelebrations();
-          }
-          listNotifications().then(setData).catch(() => {});
-        };
-        es.onerror = () => {
-          es?.close();
-          es = null;
-          if (!cancelled) reconnectTimer = setTimeout(connect, 5_000);
-        };
-      } catch {
-        if (!cancelled) reconnectTimer = setTimeout(connect, 5_000);
-      }
-    }
-
-    function handleVisibility() {
-      if (document.visibilityState === "visible") {
-        listNotifications().then(setData).catch(() => {});
+    const refreshList = () => void listNotifications().then(setData).catch(() => {});
+    return openNotificationStream({
+      onEvent: (event) => {
+        window.dispatchEvent(new Event(NOTIFICATION_ARRIVED));
+        if (event === "achievement_awarded" || event === "journey_level_unlocked") {
+          void refreshCelebrations();
+        }
+        refreshList();
+      },
+      onReturn: () => {
+        refreshList();
         void refreshCelebrations();
-        if (!es || es.readyState === EventSource.CLOSED) connect();
-      }
-    }
-
-    connect();
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => {
-      cancelled = true;
-      es?.close();
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      document.removeEventListener("visibilitychange", handleVisibility);
-    };
+      },
+    });
   }, [refreshCelebrations]);
 
   async function handleMarkRead(id: string): Promise<void> {

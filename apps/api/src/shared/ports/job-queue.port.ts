@@ -7,8 +7,8 @@ import type { DatabaseTx } from "../../database/drizzle";
  * is not kept synchronous → it goes to the queue. Jobs are **latency-tolerant** (don't block the user).
  *
  * Adapter phasing (the domain calls this port, the adapter changes → code stays):
- *  - **MVP:** Render Cron + a `jobs` table (status/attempts/run_at). Neon scale-to-zero is preserved
- *    (NO continuous polling) → ~$0 in the early/seasonal-trough phase.
+ *  - **MVP:** a `jobs` table (status/attempts/run_at) and an in-process runner that sleeps until the next
+ *    due job. Neon scale-to-zero is preserved (NO continuous polling) → ~$0 in the early phase.
  *  - **Phase 2:** BullMQ + Redis (Redis already arrives with presence/leaderboard; real-scale throughput).
  */
 export const JOB_QUEUE_PORT = Symbol("JOB_QUEUE_PORT");

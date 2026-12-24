@@ -5,6 +5,7 @@ import { communityDiscoveryUrl, fetchDiscoveryQuestions, questionUrl, siteUrl } 
 import { blogUrl } from "@/lib/blog-url";
 import { fetchInfoArticlesByFamily, infoArticleUrl } from "@/lib/content-api";
 import { publishedLegalDocs } from "@/lib/legal";
+import { PUBLIC_REVALIDATE_SECONDS } from "@/lib/public-cache";
 
 /** Sitemap: canonical public content only. Best-effort if the API is down. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -65,7 +66,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const [questions, ...articlePages] = await Promise.allSettled([
       fetchDiscoveryQuestions(),
       ...EXAM_TYPES.map((family) =>
-        fetchInfoArticlesByFamily(family, 1, 100, { revalidate: 3600 }),
+        fetchInfoArticlesByFamily(family, 1, 100, { revalidate: PUBLIC_REVALIDATE_SECONDS }),
       ),
     ]);
     const selected = questions.status === "fulfilled" ? questions.value : [];

@@ -603,4 +603,4 @@
 - **2026-12-01 | APP-142 Faz 5 (push: drop dead tokens from receipts)**
   - **Why:** Expo's send ticket rarely says an app was uninstalled; Apple and Google report it later, in the receipt. Before this, those tokens stayed and every push to them failed quietly.
   - **What:** `MobilePushPort.send` returns the Expo ticket id and the port gained `getReceipts`. After a push, `SendPushHandler` queues `notifications.check-push-receipts` 15 minutes later (best effort: a queue error does not resend the push). `CheckPushReceiptsHandler` deletes tokens whose receipt says `DeviceNotRegistered` and logs other receipt errors. No migration: the job rides the existing `jobs` table.
-  - **Gotchas:** receipts are kept for about a day, and a missing receipt is not retried. The check runs when the API's job poller (`notifications.jobs.poll_interval_seconds`) next picks it up after the 15 minutes.
+  - **Gotchas:** receipts are kept for about a day, and a missing receipt is not retried. The API's job runner wakes itself when the 15 minutes are over.

@@ -1,6 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 import { CronController } from "./cron.controller";
 
+describe("CronController.processJobs", () => {
+  it("returns the batch result and wakes the runner, so retries of this batch get a timer", async () => {
+    const batch = { processed: 1, completed: 0, failed: 1, dead: 0 };
+    const order: string[] = [];
+    const runner = {
+      processBatch: vi.fn(async () => { order.push("batch"); return batch; }),
+      wake: vi.fn(() => { order.push("wake"); }),
+    };
+    const unused = {} as never;
+    const controller = new CronController(
+      runner as never, unused, unused, unused, unused, unused, unused, unused, unused, unused,
+    );
+    await expect(controller.processJobs()).resolves.toEqual(batch);
+    expect(order).toEqual(["batch", "wake"]);
+  });
+});
+
 describe("CronController.dispatchDailyReminders", () => {
   it("runs the waitlist KVKK purge with the daily trigger", async () => {
     const purge = () => ({ purgeExpired: vi.fn(async () => undefined) });

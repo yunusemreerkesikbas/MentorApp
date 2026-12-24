@@ -33,8 +33,10 @@ export class CronController {
   ) {}
 
   @Post("process-jobs")
-  processJobs() {
-    return this.runner.processBatch();
+  async processJobs() {
+    const result = await this.runner.processBatch();
+    this.runner.wake(); // Retries this batch scheduled need a timer too.
+    return result;
   }
 
   @Post("dispatch-daily-reminders")

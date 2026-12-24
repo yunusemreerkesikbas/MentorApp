@@ -2,8 +2,8 @@ import {
   Inject,
   Injectable,
   Logger,
+  type OnApplicationBootstrap,
   type OnModuleDestroy,
-  type OnModuleInit,
 } from "@nestjs/common";
 import * as Sentry from "@sentry/nestjs";
 import { ConfigRegistryService } from "../../../common/config/config-registry.service";
@@ -20,16 +20,31 @@ export interface ProcessJobsResult {
   dead: number;
 }
 
+/** How long the runner keeps checking after a wake. Outlasts the commit of a transactional enqueue. */
+const WAKE_WINDOW_MS = 30_000;
+/** Longer at startup: the instance being replaced in a deploy can still add jobs, and cannot wake us. */
+const STARTUP_WINDOW_MS = 180_000;
+/** Gap between checks inside a window, and the shortest gap ever. */
+const CHECK_INTERVAL_MS = 2_000;
+const RETRY_AFTER_FAILURE_MS = 60_000;
+
 /**
- * Polls the `jobs` table and dispatches to registered handlers.
- * API instances also poll periodically so user-triggered email jobs are delivered automatically.
+ * Runs due rows of the `jobs` table through registered handlers.
+ *
+ * It sleeps until the next due job instead of polling, because any query keeps the database awake and
+ * its awake hours are what we pay for. {@link wake} is called whenever a job is added.
  */
+// ponytail: the wake is in-process, which one API instance makes sufficient. With more instances, a job
+// is still run by the one that added it; add LISTEN/NOTIFY only if another one has to take over sooner.
 @Injectable()
-export class JobRunnerService implements OnModuleInit, OnModuleDestroy {
+export class JobRunnerService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(JobRunnerService.name);
   private readonly handlers = new Map<string, JobHandler>();
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
-  private polling = false;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timerDueAt = 0;
+  private awakeUntil = 0;
+  private started = false;
+  private running = false;
   private recoveryAfterMs = 0;
 
   constructor(
@@ -38,18 +53,33 @@ export class JobRunnerService implements OnModuleInit, OnModuleDestroy {
     private readonly config: ConfigRegistryService,
   ) {}
 
-  async onModuleInit(): Promise<void> {
-    const intervalSeconds = await this.config.get("notifications.jobs.poll_interval_seconds");
-    this.pollTimer = setInterval(
-      () => void this.processDueJobs(),
-      intervalSeconds * 1000,
-    );
-    this.pollTimer.unref?.();
+  /** Not `onModuleInit`: a job claimed before its module registered the handler would be marked DEAD. */
+  onApplicationBootstrap(): void {
+    this.started = true;
+    this.wake(STARTUP_WINDOW_MS);
   }
 
   onModuleDestroy(): void {
-    if (this.pollTimer) clearInterval(this.pollTimer);
-    this.pollTimer = null;
+    this.started = false;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  /** Check for due jobs every few seconds for a while. Safe to call before the job's commit. */
+  wake(windowMs = WAKE_WINDOW_MS): void {
+    if (!this.started) return;
+    this.awakeUntil = Math.max(this.awakeUntil, Date.now() + windowMs);
+    // A running pass schedules the next one itself, and an earlier timer must not be pushed back.
+    if (!this.running && (!this.timer || this.timerDueAt > Date.now() + CHECK_INTERVAL_MS)) {
+      this.schedule(CHECK_INTERVAL_MS);
+    }
+  }
+
+  private schedule(delayMs: number): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timerDueAt = Date.now() + delayMs;
+    this.timer = setTimeout(() => void this.runDueJobs(), delayMs);
+    this.timer.unref?.();
   }
 
   /**
@@ -121,9 +151,10 @@ export class JobRunnerService implements OnModuleInit, OnModuleDestroy {
     return "failed";
   }
 
-  private async processDueJobs(): Promise<void> {
-    if (this.polling) return;
-    this.polling = true;
+  private async runDueJobs(): Promise<void> {
+    this.timer = null;
+    this.running = true;
+    let idleMs = RETRY_AFTER_FAILURE_MS;
     try {
       const result = await this.processBatch();
       if (result.processed > 0) {
@@ -131,13 +162,27 @@ export class JobRunnerService implements OnModuleInit, OnModuleDestroy {
           `Processed jobs: ${result.completed} completed, ${result.failed} retry, ${result.dead} dead`,
         );
       }
+      if (!this.awake()) idleMs = await this.untilNextJob();
     } catch (err) {
       this.logger.warn(
-        `Job polling failed: ${err instanceof Error ? err.message : String(err)}`,
+        `Job run failed: ${err instanceof Error ? err.message : String(err)}`,
       );
     } finally {
-      this.polling = false;
+      this.running = false;
     }
+    // Read the window again: a job may have been added while the next due time was being read.
+    if (this.started) this.schedule(this.awake() ? CHECK_INTERVAL_MS : idleMs);
+  }
+
+  private awake(): boolean {
+    return Date.now() < this.awakeUntil;
+  }
+
+  /** Sleep until the earliest scheduled job or retry, but never past the configured safety check. */
+  private async untilNextJob(): Promise<number> {
+    const maxMs = (await this.config.get("notifications.jobs.poll_interval_seconds")) * 1000;
+    const dueInMs = await withServiceContext(this.db, (tx) => this.jobs.nextDueInMs(tx));
+    return Math.min(maxMs, Math.max(CHECK_INTERVAL_MS, dueInMs ?? maxMs));
   }
 
   private async dispatch(job: JobRow): Promise<"completed" | "failed" | "dead"> {

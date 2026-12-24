@@ -60,6 +60,19 @@ export class JobRepository {
       .returning();
   }
 
+  /**
+   * Milliseconds until the earliest job {@link claimBatch} could take; negative when overdue, `null`
+   * when there is none. Same filter as `claimBatch`: a row it skips would make the runner spin.
+   */
+  async nextDueInMs(tx: DatabaseTx): Promise<number | null> {
+    const result = await tx.execute<{ due_in_ms: number | null }>(sql`
+      SELECT ceil(extract(epoch FROM min(run_at) - now()) * 1000)::float8 AS due_in_ms FROM jobs
+      WHERE status = ${JobStatus.PENDING}
+        AND attempts < max_attempts
+    `);
+    return result.rows[0]?.due_in_ms ?? null;
+  }
+
   /** Lock only stale RUNNING rows; their provider outcome is unknown, so never replay them. */
   async quarantineInterrupted(tx: DatabaseTx, limit: number, timeoutSeconds: number): Promise<JobRow[]> {
     const picked = await tx.execute<{ id: string }>(sql`

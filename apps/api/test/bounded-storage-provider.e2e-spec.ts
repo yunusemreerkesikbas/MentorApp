@@ -43,7 +43,7 @@ describe("actual bounded storage provider selection", () => {
     await admin.query("update storage_budget_state set class_b=100000 where id=1");
     const { AppModule } = await import("../src/app.module");
     const module = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(JobRunnerService)
-      .useValue({ registerHandler: vi.fn(), processBatch: vi.fn() })
+      .useValue({ registerHandler: vi.fn(), processBatch: vi.fn(), wake: vi.fn() })
       .overrideProvider(SubjectSeedService).useValue({ onModuleInit: vi.fn() }).compile();
     app = module.createNestApplication();
     await app.init();

@@ -23,6 +23,7 @@ import {
   studyRoomJoinFailure,
 } from "@/lib/study-rooms";
 import { STUDY_ROOM_BACKDROP_SRC } from "@/lib/study-room-theme";
+import { pollWhileVisible } from "@/lib/poll-while-visible";
 import { RoomCreateSheet } from "./room-create-sheet";
 import { RoomSheet } from "./room-sheet";
 import { SESSION_CARD_CLASS } from "./session-today-card";
@@ -75,12 +76,11 @@ export function SessionRoomList() {
   const hasRooms = state.status === "ready" && state.rooms.length > 0;
   useEffect(() => {
     if (!hasRooms) return;
-    const id = setInterval(() => {
+    return pollWhileVisible(() => {
       listStudyRooms()
         .then((rooms) => setState({ status: "ready", rooms }))
         .catch(() => {});
     }, 30_000);
-    return () => clearInterval(id);
   }, [hasRooms]);
 
   // Said inside the sheet: a toast would land under the native dialog's top layer, dimmed and inert.

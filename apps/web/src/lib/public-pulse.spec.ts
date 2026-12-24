@@ -29,12 +29,12 @@ describe("fetchStudiedLast24h", () => {
     expect(await fetchStudiedLast24h()).toBeNull();
   });
 
-  it("is cached for five minutes", async () => {
+  it("is cached for six hours", async () => {
     const fetchMock = answer({ studiedLast24h: 200 });
     await fetchStudiedLast24h();
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringMatching(/\/v1\/coaching\/public\/pulse$/),
-      expect.objectContaining({ next: { revalidate: 300 } }),
+      expect.objectContaining({ next: { revalidate: 21_600 } }),
     );
   });
 });

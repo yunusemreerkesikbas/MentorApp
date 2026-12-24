@@ -3,6 +3,7 @@ import { CountdownCard, DataCard } from "@mentor/ui";
 import { getTranslations } from "next-intl/server";
 import { fetchExamCalendarByFamily } from "@/lib/content-api";
 import { buildExamCalendarIcs } from "@/lib/exam-calendar-export";
+import { PUBLIC_REVALIDATE_SECONDS } from "@/lib/public-cache";
 import { BLOG_ACTION } from "./blog-ui";
 
 /** The family's verified exam date, rendered verbatim (guardrail §4 #1). Same card on the hub and a post. */
@@ -12,7 +13,7 @@ export async function ExamDayCard({ family, locale }: { family: string; locale: 
     getTranslations("common"),
     getTranslations("countdown"),
     // API down: `undefined`, and the card says nothing rather than something untrue.
-    fetchExamCalendarByFamily(family, { revalidate: 3600 }).catch(() => undefined),
+    fetchExamCalendarByFamily(family, { revalidate: PUBLIC_REVALIDATE_SECONDS }).catch(() => undefined),
   ]);
   if (calendar === undefined) return null;
 
