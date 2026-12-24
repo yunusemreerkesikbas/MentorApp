@@ -83,6 +83,16 @@ describe("NotificationStreamService session revocation", () => {
     service.onModuleDestroy();
     expect(closed).toHaveBeenCalledOnce();
   });
+
+  it("closes at once on shutdown while a session check is still running", async () => {
+    const validateSession = vi.fn().mockResolvedValueOnce({}).mockReturnValue(new Promise(() => {}));
+    const service = new NotificationStreamService({ validateSession } as never, limits as never);
+    const closed = vi.fn();
+    (await service.createStream("user1", "session1")).subscribe({ complete: closed });
+    service.pushRealtimeEvent("user1", "new_notification");
+    service.onModuleDestroy();
+    expect(closed).toHaveBeenCalledOnce();
+  });
 });
 
 describe("SSE admission and heartbeats", () => {

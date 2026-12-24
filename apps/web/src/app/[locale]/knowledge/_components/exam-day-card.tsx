@@ -3,6 +3,7 @@ import { CountdownCard, DataCard } from "@mentor/ui";
 import { getTranslations } from "next-intl/server";
 import { fetchExamCalendarByFamily } from "@/lib/content-api";
 import { buildExamCalendarIcs } from "@/lib/exam-calendar-export";
+import { daysUntilExam } from "@/lib/exam-countdown";
 import { PUBLIC_REVALIDATE_SECONDS } from "@/lib/public-cache";
 import { BLOG_ACTION } from "./blog-ui";
 
@@ -40,8 +41,8 @@ export async function ExamDayCard({ family, locale }: { family: string; locale: 
       <CalendarAddIcon size={16} strokeWidth={1.75} />{t("calendar_download")}
     </a>
   ) : null;
-  if (calendar?.examDateLabel && calendar.daysRemaining !== null) {
-    return <CountdownCard daysRemaining={calendar.daysRemaining} examName={calendar.exam.name}
+  if (calendar?.examDateLabel && examDate) {
+    return <CountdownCard daysRemaining={daysUntilExam(examDate.eventAt)} examName={calendar.exam.name}
       examDateLabel={calendar.examDateLabel} source={source}
       labels={{ remaining: countdown("title"), dayUnit: countdown("day_unit"), today: countdown("today") }}>
       {download}

@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, type MessageEvent, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { from, interval, Observable, Subject } from "rxjs";
-import { concatMap, map } from "rxjs/operators";
+import { concatMap, map, takeUntil } from "rxjs/operators";
 import { ConfigRegistryService } from "../../../common/config/config-registry.service";
 import { ErrorCode } from "../../../common/errors/error-code";
 import { DomainError, UnauthorizedError } from "../../../common/errors/domain-error";
@@ -21,6 +21,7 @@ export class NotificationStreamService implements OnModuleInit, OnModuleDestroy 
   private readonly pending = new Map<string, { data: Record<string, unknown>; exp: number }>();
   private readonly perUser = new Map<string, number>();
   private readonly perSession = new Map<string, number>();
+  private readonly shutdown = new Subject<void>();
   private connections = 0;
   private cleanupTimer?: ReturnType<typeof setInterval>;
 
@@ -36,7 +37,7 @@ export class NotificationStreamService implements OnModuleInit, OnModuleDestroy 
 
   onModuleDestroy(): void {
     clearInterval(this.cleanupTimer);
-    for (const set of this.streams.values()) for (const subject of set) subject.complete();
+    this.shutdown.next();
     this.streams.clear();
     this.tokens.clear();
     this.pending.clear();
@@ -95,6 +96,7 @@ export class NotificationStreamService implements OnModuleInit, OnModuleDestroy 
       set.add(subject);
       const live = subject.pipe(
         concatMap((event) => from(this.sessions.validateSession(sessionId, userId)).pipe(map(() => event))),
+        takeUntil(this.shutdown), // Last, so a running session check cannot hold the stream open.
       ).subscribe({
         next: (event) => subscriber.next(event),
         // Revocation, account deletion, expiry or a failed auth lookup drops the event and closes the stream.

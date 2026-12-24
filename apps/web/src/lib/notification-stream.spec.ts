@@ -9,6 +9,7 @@ class FakeEventSource {
   static get open() { return FakeEventSource.all.filter((source) => !source.closed); }
   onmessage: ((event: { data: string }) => void) | null = null;
   onerror: (() => void) | null = null;
+  onopen: (() => void) | null = null;
   closed = false;
   constructor(readonly url: string) { FakeEventSource.all.push(this); }
   close() { this.closed = true; }
@@ -73,6 +74,24 @@ describe("openNotificationStream", () => {
     expect(onReturn).toHaveBeenCalledOnce();
     expect(FakeEventSource.open).toHaveLength(1);
     expect(FakeEventSource.all).toHaveLength(2);
+  });
+
+  it("reads the list again once the stream is back, so nothing is lost while it was opening", async () => {
+    await start();
+    FakeEventSource.all[0]!.onopen?.();
+    expect(onReturn).not.toHaveBeenCalled(); // The page has just loaded the list itself.
+
+    page.show(false);
+    page.show(true);
+    await flush();
+    expect(onReturn).toHaveBeenCalledTimes(1);
+    FakeEventSource.all[1]!.onopen?.();
+    expect(onReturn).toHaveBeenCalledTimes(2);
+
+    FakeEventSource.all[1]!.onerror!();
+    await vi.advanceTimersByTimeAsync(5_000);
+    FakeEventSource.all[2]!.onopen?.();
+    expect(onReturn).toHaveBeenCalledTimes(3);
   });
 
   it("does not open when the tab is hidden while the token is on its way", async () => {

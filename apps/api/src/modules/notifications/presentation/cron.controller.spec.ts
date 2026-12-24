@@ -16,6 +16,16 @@ describe("CronController.processJobs", () => {
     await expect(controller.processJobs()).resolves.toEqual(batch);
     expect(order).toEqual(["batch", "wake"]);
   });
+
+  it("wakes the runner and keeps the error when the batch fails half way", async () => {
+    const runner = { processBatch: vi.fn().mockRejectedValue(new Error("db down")), wake: vi.fn() };
+    const unused = {} as never;
+    const controller = new CronController(
+      runner as never, unused, unused, unused, unused, unused, unused, unused, unused, unused,
+    );
+    await expect(controller.processJobs()).rejects.toThrow("db down");
+    expect(runner.wake).toHaveBeenCalledOnce();
+  });
 });
 
 describe("CronController.dispatchDailyReminders", () => {

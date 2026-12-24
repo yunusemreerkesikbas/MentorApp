@@ -5,7 +5,7 @@ const RECONNECT_MS = 5_000;
 
 interface NotificationStreamHandlers {
   onEvent: (event: string) => void;
-  /** The tab is visible again: read what arrived while the stream was closed. */
+  /** Read what arrived while the stream was closed: when the tab is visible again and once it is back. */
   onReturn: () => void;
 }
 
@@ -18,6 +18,8 @@ export function openNotificationStream({ onEvent, onReturn }: NotificationStream
   let reconnect: ReturnType<typeof setTimeout> | undefined;
   // Raised on every connect and disconnect, so a token that arrives late cannot open a second stream.
   let attempt = 0;
+  // An event sent while the stream is closed is not sent again.
+  let missed = false;
 
   function disconnect() {
     attempt += 1;
@@ -32,12 +34,17 @@ export function openNotificationStream({ onEvent, onReturn }: NotificationStream
     const retry = () => {
       if (current !== attempt) return;
       disconnect();
+      missed = true;
       reconnect = setTimeout(() => void connect(), RECONNECT_MS);
     };
     try {
       const token = await getNotificationStreamToken();
       if (current !== attempt) return;
       source = new EventSource(`${apiBaseUrl()}/v1/notifications/stream?token=${token}`);
+      source.onopen = () => {
+        if (missed) onReturn();
+        missed = false;
+      };
       source.onmessage = ({ data }: MessageEvent<string>) => {
         const event = readEvent(data);
         if (event) onEvent(event);
@@ -53,6 +60,7 @@ export function openNotificationStream({ onEvent, onReturn }: NotificationStream
       disconnect();
       return;
     }
+    missed = true;
     onReturn();
     void connect();
   }

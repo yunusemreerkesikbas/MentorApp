@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { afterCommit } from "../../../database/rls";
 import type { EnqueueOptions, JobQueuePort } from "../../../shared/ports/job-queue.port";
 import { JOB_QUEUE_PORT } from "../../../shared/ports/job-queue.port";
 import { JobRunnerService } from "../application/job-runner.service";
@@ -23,7 +24,9 @@ export class PostgresJobQueueAdapter implements JobQueuePort {
       runAt: options?.runAt,
       maxAttempts: options?.maxAttempts,
     }, options?.transaction);
-    this.runner.wake();
+    // Before the commit the runner cannot see the job, and it could be asleep again by then.
+    if (options?.transaction) afterCommit(options.transaction, () => this.runner.wake());
+    else this.runner.wake();
     return { jobId: row.id };
   }
 }

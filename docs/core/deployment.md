@@ -45,9 +45,12 @@ after 5 minutes without a query. When the quota is gone the API is down until th
 
 **First release of the sleeping queue (planned for 1 January 2027, when the quota resets):**
 
-1. Full CI is green for the exact commit.
+1. Full CI is green for the exact commit. Before merging, check in the Render dashboard that Auto-Deploy is off for
+   the live API: the service is managed by hand, so `autoDeployTrigger: off` in `render.yaml` does not reach it. With
+   Auto-Deploy on, merge only after the quota has reset, because the API cannot start while the database is suspended.
 2. Resume the API in Render if it is suspended, deploy API and web, confirm the released commit.
-3. Delete any stored `notifications.jobs.poll_interval_seconds` override.
+3. In the admin panel, check `notifications.jobs.poll_interval_seconds`. If it is not `21600`, set it there. Deleting
+   the row in the database is not enough: the running API keeps the old value in memory until it restarts.
 4. Set the API's Health Check Path to `/v1/health` in the Render dashboard.
 5. Sign up with a test account and check that the mail arrives. Leave the site alone for 10 minutes and confirm
    Neon shows the compute as idle.

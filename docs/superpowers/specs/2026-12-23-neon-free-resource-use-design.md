@@ -140,9 +140,11 @@ Awake time is shared: 500 students between 20:00 and 23:00 cost about 52, thirty
 
 The API cannot start without the database, so the release waits for the quota (1 January, or an earlier upgrade).
 
-1. Merge with green full CI before 1 January.
+1. Check that Auto-Deploy is off for the live API in Render, then merge with green full CI. With Auto-Deploy on, merge
+   only after the quota has reset.
 2. Resume the API in Render if it is suspended. Deploy API and web, and confirm the released commit.
-3. Check `config_overrides` for a stored `notifications.jobs.poll_interval_seconds`; a saved 10 would undo change 1.
+3. Check `notifications.jobs.poll_interval_seconds` in the admin panel and set it to `21600` if it differs; a saved 10
+   would undo change 1. Deleting the row in the database only takes effect after an API restart.
 4. Set the Health Check Path to `/v1/health`.
 5. Sign up with a test account and check that the mail arrives. Leave the site alone and confirm Neon shows the
    compute as idle.
