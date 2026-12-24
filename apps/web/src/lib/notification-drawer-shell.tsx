@@ -11,7 +11,7 @@ import {
 import { AnimatePresence } from "framer-motion";
 import dynamic from "next/dynamic";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type {
   AchievementCelebrationDto,
@@ -24,6 +24,7 @@ import { NotificationDrawerProvider } from "@mentor/ui";
 import { PuhuImage } from "@/components/puhu-image";
 import { CelebrationOverlayProvider } from "@/lib/celebration-overlay";
 import { installLastPointer } from "@/lib/last-pointer";
+import { latestRead } from "@/lib/latest-read";
 import { NOTIFICATION_ARRIVED } from "@/lib/notification-events";
 import { buildCelebrationQueue } from "@/lib/celebration-queue";
 import {
@@ -120,24 +121,28 @@ export function NotificationDrawerShell({ children }: NotificationDrawerShellPro
   const [celebrationsReady, setCelebrationsReady] = useState(false);
 
  /*
-  * `?.` and `?? []` are load-bearing. `Promise.allSettled` was chosen so a failing celebration
-  * lookup cannot take the notification drawer down with it — but `http()` resolves to
-  * `undefined` on a 204/empty body, which lands in `fulfilled`, and reading `.celebrations` off
-  * it threw right back through the guard. The drawer is mounted app-wide, so that crash took the
-  * whole page to an error boundary.
+  * `?.`, `?? []` and `?? EMPTY` are load-bearing. `Promise.allSettled` was chosen so a failing
+  * celebration lookup cannot take the notification drawer down with it — but `http()` resolves to
+  * `undefined` on a 204/empty body, which lands in `fulfilled`, and reading `.celebrations` or
+  * `.items` off it threw right back through the guard. The drawer is mounted app-wide, so that
+  * crash took the whole page to an error boundary.
+  *
+  * The first load, live events and a tab return can overlap, so every read goes through these two.
   */
-  const refreshCelebrations = useCallback(async () => {
-    const [achievementsResult, journeyResult] = await Promise.allSettled([
-      getUnseenAchievements(),
-      getUnseenJourneyLevelCelebrations(),
-    ]);
-    if (achievementsResult.status === "fulfilled") {
-      setAchievementCelebrations(achievementsResult.value?.celebrations ?? []);
-    }
-    if (journeyResult.status === "fulfilled") {
-      setJourneyLevelCelebrations(journeyResult.value?.celebrations ?? []);
-    }
-  }, []);
+  const [refresh] = useState(() => ({
+    list: latestRead(listNotifications, (list) => setData(list ?? EMPTY)),
+    celebrations: latestRead(
+      () => Promise.allSettled([getUnseenAchievements(), getUnseenJourneyLevelCelebrations()]),
+      ([achievementsResult, journeyResult]) => {
+        if (achievementsResult.status === "fulfilled") {
+          setAchievementCelebrations(achievementsResult.value?.celebrations ?? []);
+        }
+        if (journeyResult.status === "fulfilled") {
+          setJourneyLevelCelebrations(journeyResult.value?.celebrations ?? []);
+        }
+      },
+    ),
+  }));
 
   const celebrationQueue = useMemo(
     () => buildCelebrationQueue(achievementCelebrations, journeyLevelCelebrations),
@@ -149,45 +154,26 @@ export function NotificationDrawerShell({ children }: NotificationDrawerShellPro
   useEffect(() => installLastPointer(), []);
 
   useEffect(() => {
-    void Promise.allSettled([
-      listNotifications(),
-      getUnseenAchievements(),
-      getUnseenJourneyLevelCelebrations(),
-    ]).then(([notificationsResult, achievementsResult, journeyResult]) => {
-      if (notificationsResult.status === "fulfilled") {
-        // `?? EMPTY` for the reason the comment above gives, which this line was missing: an empty
-        // body resolves to `undefined` inside `fulfilled`, and the first read of `.items` takes the
-        // whole page to the error boundary. Found when APP-090 mounted this drawer on the coach
-        // surface as well, doubling how much a single unguarded read can take down.
-        setData(notificationsResult.value ?? EMPTY);
-      }
-      if (achievementsResult.status === "fulfilled") {
-        setAchievementCelebrations(achievementsResult.value?.celebrations ?? []);
-      }
-      if (journeyResult.status === "fulfilled") {
-        setJourneyLevelCelebrations(journeyResult.value?.celebrations ?? []);
-      }
-      setCelebrationsReady(true);
-    });
-  }, []);
+    void Promise.allSettled([refresh.list(), refresh.celebrations()]).then(() => setCelebrationsReady(true));
+  }, [refresh]);
 
   // Real-time bell updates; what arrives while the tab is hidden is read on return.
   useEffect(() => {
-    const refreshList = () => void listNotifications().then(setData).catch(() => {});
+    const refreshList = () => void refresh.list().catch(() => {});
     return openNotificationStream({
       onEvent: (event) => {
         window.dispatchEvent(new Event(NOTIFICATION_ARRIVED));
         if (event === "achievement_awarded" || event === "journey_level_unlocked") {
-          void refreshCelebrations();
+          void refresh.celebrations();
         }
         refreshList();
       },
       onReturn: () => {
         refreshList();
-        void refreshCelebrations();
+        void refresh.celebrations();
       },
     });
-  }, [refreshCelebrations]);
+  }, [refresh]);
 
   async function handleMarkRead(id: string): Promise<void> {
     await markNotificationRead(id);
