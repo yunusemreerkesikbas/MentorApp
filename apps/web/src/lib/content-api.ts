@@ -11,6 +11,7 @@ import { getPathname } from "../i18n/navigation";
 
 import { apiBaseUrl, resolveApiUrl } from "./api-base";
 import { siteUrl } from "./forum-public";
+import { PUBLIC_REVALIDATE_SECONDS } from "./public-cache";
 
 export const publicApiBase = apiBaseUrl;
 
@@ -70,7 +71,7 @@ function resolveSummary(article: InfoArticleSummaryDto): InfoArticleSummaryDto {
 export async function fetchInfoArticleBySlug(slug: string): Promise<InfoArticleDto | null> {
   const res = await fetch(
     `${publicApiBase()}/v1/content/info-articles/${encodeURIComponent(slug)}`,
-    { next: { revalidate: 3600 } },
+    { next: { revalidate: PUBLIC_REVALIDATE_SECONDS } },
   );
   if (res.status === 404) return null;
   if (!res.ok) {

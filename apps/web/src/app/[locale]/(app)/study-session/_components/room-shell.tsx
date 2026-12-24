@@ -20,6 +20,7 @@ import {
 import { ROOM_CURTAIN_MS } from "@/lib/study-room-theme";
 import { useMentorDialog } from "@/lib/mentor-dialog";
 import { useMentorToast } from "@/lib/mentor-toast";
+import { pollWhileVisible } from "@/lib/poll-while-visible";
 import { RoomBackdropSlide } from "./room-backdrop-slide";
 import { RoomInviteSheet } from "./room-invite-sheet";
 import { RoomNoticeCard } from "./room-notice-card";
@@ -94,14 +95,15 @@ export function RoomShell({ roomId }: { roomId: string }) {
   }, [load]);
 
   // Silent refresh — a transient failure must not blank a table someone is sitting at.
-  useEffect(() => {
-    const id = setInterval(() => {
-      getStudyRoom(roomId)
-        .then((room) => setState({ status: "ready", room }))
-        .catch(() => {});
-    }, REFRESH_MS);
-    return () => clearInterval(id);
-  }, [roomId]);
+  useEffect(
+    () =>
+      pollWhileVisible(() => {
+        getStudyRoom(roomId)
+          .then((room) => setState({ status: "ready", room }))
+          .catch(() => {});
+      }, REFRESH_MS),
+    [roomId],
+  );
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);

@@ -1,13 +1,14 @@
 import { HttpStatus, Injectable, type MessageEvent, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { from, interval, Observable, Subject } from "rxjs";
-import { exhaustMap, share } from "rxjs/operators";
+import { concatMap, map, takeUntil } from "rxjs/operators";
 import { ConfigRegistryService } from "../../../common/config/config-registry.service";
 import { ErrorCode } from "../../../common/errors/error-code";
 import { DomainError, UnauthorizedError } from "../../../common/errors/domain-error";
 import { TokenService } from "../../identity/application/token.service";
 
 const STREAM_TOKEN_TTL_MS = 60_000;
+/** Only keeps the connection open. It must not query: an open tab would keep the database awake. */
 const HEARTBEAT_INTERVAL_MS = 25_000;
 export const REALTIME_QUEUE_TTL_MS = 5 * 60_000;
 export interface StreamPrincipal { userId: string; sessionId: string }
@@ -20,7 +21,7 @@ export class NotificationStreamService implements OnModuleInit, OnModuleDestroy 
   private readonly pending = new Map<string, { data: Record<string, unknown>; exp: number }>();
   private readonly perUser = new Map<string, number>();
   private readonly perSession = new Map<string, number>();
-  private readonly heartbeats = new Map<string, Observable<unknown>>();
+  private readonly shutdown = new Subject<void>();
   private connections = 0;
   private cleanupTimer?: ReturnType<typeof setInterval>;
 
@@ -36,7 +37,7 @@ export class NotificationStreamService implements OnModuleInit, OnModuleDestroy 
 
   onModuleDestroy(): void {
     clearInterval(this.cleanupTimer);
-    for (const set of this.streams.values()) for (const subject of set) subject.complete();
+    this.shutdown.next();
     this.streams.clear();
     this.tokens.clear();
     this.pending.clear();
@@ -74,7 +75,6 @@ export class NotificationStreamService implements OnModuleInit, OnModuleDestroy 
       this.connections--;
       this.decrement(this.perUser, userId);
       this.decrement(this.perSession, sessionId);
-      if (!this.perSession.has(sessionId)) this.heartbeats.delete(sessionId);
     };
     try {
       await this.sessions.validateSession(sessionId, userId);
@@ -94,20 +94,16 @@ export class NotificationStreamService implements OnModuleInit, OnModuleDestroy 
       let set = this.streams.get(userId);
       if (!set) { set = new Set(); this.streams.set(userId, set); }
       set.add(subject);
-      const live = subject.subscribe(subscriber);
-      let checks = this.heartbeats.get(sessionId);
-      if (!checks) {
-        checks = interval(HEARTBEAT_INTERVAL_MS).pipe(
-          exhaustMap(() => from(this.sessions.validateSession(sessionId, userId))),
-          share(),
-        );
-        this.heartbeats.set(sessionId, checks);
-      }
-      const heartbeat = checks.subscribe({
-        next: () => subscriber.next({ data: "" }),
-        // Revocation, account deletion, expiry or a failed auth lookup closes the stream.
+      const live = subject.pipe(
+        concatMap((event) => from(this.sessions.validateSession(sessionId, userId)).pipe(map(() => event))),
+        takeUntil(this.shutdown), // Last, so a running session check cannot hold the stream open.
+      ).subscribe({
+        next: (event) => subscriber.next(event),
+        // Revocation, account deletion, expiry or a failed auth lookup drops the event and closes the stream.
         error: () => subscriber.complete(),
+        complete: () => subscriber.complete(),
       });
+      const heartbeat = interval(HEARTBEAT_INTERVAL_MS).subscribe(() => subscriber.next({ data: "" }));
       const queued = this.pending.get(userId);
       this.pending.delete(userId);
       if (queued && queued.exp > Date.now()) subscriber.next({ data: queued.data });

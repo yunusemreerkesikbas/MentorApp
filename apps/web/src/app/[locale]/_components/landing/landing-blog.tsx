@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { fetchInfoArticlesByFamily } from "@/lib/content-api";
+import { PUBLIC_REVALIDATE_SECONDS } from "@/lib/public-cache";
 import { ArticleCover } from "../../knowledge/_components/article-cover";
 import { PostMeta } from "../../knowledge/_components/post-meta";
 import { PAGE_FRAME, PAPER_PILL, PAPER_TITLE } from "./landing-paper";
@@ -15,7 +16,7 @@ export async function LandingBlog() {
     getTranslations("landing.blog_section"),
     getLocale(),
     // The blog hub's default family; the landing has no exam of its own to pick.
-    fetchInfoArticlesByFamily("KPSS", 1, 3, { revalidate: 3600 }).catch(() => null),
+    fetchInfoArticlesByFamily("KPSS", 1, 3, { revalidate: PUBLIC_REVALIDATE_SECONDS }).catch(() => null),
   ]);
   if (!list || list.items.length === 0) return null;
 

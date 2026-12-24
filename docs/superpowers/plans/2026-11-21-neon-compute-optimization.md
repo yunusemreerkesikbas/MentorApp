@@ -1,5 +1,7 @@
 # Neon Compute Optimization Plan
 
+> **Superseded on 2026-12-23, never implemented.** See the [design](../specs/2026-12-23-neon-free-resource-use-design.md) and [plan](./2026-12-23-neon-free-resource-use.md) that replaced it.
+
 **Goal** Keep the pilot within Neon Free while preserving timely authentication emails and durable job processing.
 
 **Decision** Stay on the Free plan and accept a possible pilot interruption this billing period. Work against the existing NestJS API, `JobQueuePort`, Postgres `jobs` table and Render service. The plan covers validation and a separate production rollout. No plan purchase or production change is included in planning.

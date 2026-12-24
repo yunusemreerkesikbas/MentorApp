@@ -10,7 +10,7 @@
 `NotificationsModule` is the asynchronous delivery and runtime configuration backbone:
 
 - **Postgres Job Queue (`JobQueuePort`):**
-  - Uses the `jobs` table with `FOR UPDATE SKIP LOCKED`, auto-polled every `notifications.jobs.poll_interval_seconds` (default `10s`) by active API instances and backed by `POST /v1/internal/cron/process-jobs`.
+  - Uses the `jobs` table with `FOR UPDATE SKIP LOCKED`, run by an in-process runner that sleeps until the next due job (woken by every `enqueue`; safety check every `notifications.jobs.poll_interval_seconds`, default 6 h) and backed by `POST /v1/internal/cron/process-jobs`.
   - **Heartbeats & Quarantine (`2026-10-29`):** Active workers refresh job heartbeats; abandoned `RUNNING` jobs older than `running_timeout_seconds` (`900s`) are quarantined to `DEAD` for operator inspection rather than replaying non-idempotent side effects.
 - **Email Pipeline (`Resend` behind `EMAIL_PORT`):**
   - `RoutingEmailAdapter` routes transactional emails to **Resend** (`ResendEmailAdapter`, 10s bounded timeout, scrubbed error logs) or `LoggerEmailAdapter` in local dev tooling.
@@ -40,6 +40,13 @@
 ---
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
+
+- **2026-12-23 — The queue and the bell let the database sleep.** Neon Free ran out on day 17 because the 10-second job poll, the health probe and open tabs never let it idle.
+  - **What was done:** `JobRunnerService` checks every 2 s for 30 s after a job is added (3 min after startup), then sleeps until the earliest `run_at`. New mail starts within about 2 s (was up to 10 s); reminders, retries and push receipts keep their times. The stream heartbeat no longer queries: the login session is validated when an event is delivered, and a revoked one gets nothing and is closed. The web bell and the study-table polls stop while the tab is hidden and catch up on return.
+  - **Usage:** `queue.enqueue(...)` is enough; it wakes the runner, also inside your transaction. A row written to `jobs` any other way waits for the next check (up to 6 h). For repeated web requests use `pollWhileVisible`. Do not add a timer that queries the database more often than every few hours.
+  - **Gotchas:** setting `poll_interval_seconds` to 10 and restarting the API brings the old polling back, and its cost. The runner starts in `onApplicationBootstrap`, so register handlers in `onModuleInit`. A test that calls `processBatch` by hand should first call `runner.onModuleDestroy()`. An interrupted job is reported at the next activity or safety check.
+  - **Verification:** the built API against local Postgres, probed every 5 s with one open stream: no query and no connection for 65 s after the startup window, and a sign-up from that state sent its mail 2 s later. Not yet measured on Neon.
+  - **Related files:** `application/job-runner.service.ts`, `application/notification-stream.service.ts`, `infrastructure/{job.repository,postgres-job-queue.adapter}.ts`, `apps/web/src/lib/{notification-stream,poll-while-visible,public-cache}.ts`. Design: [`2026-12-23-neon-free-resource-use-design.md`](../superpowers/specs/2026-12-23-neon-free-resource-use-design.md); quota runbook: [`deployment.md`](../core/deployment.md#database-quota-neon-free).
 
 - **2026-12-13 | Premium welcome email.** On subscription activation, the HTML and text variants list the five default student paywall benefits, including weekly planning and ad-free study. The main button opens the dashboard, and the footer links to subscription settings. The header uses `/mascot/puhu/puhu-premium-hero.png` from the web app. Keep the older `/img/email/puhu-welcome.png` URL available for delivered messages. See `apps/api/src/shared/adapters/email/email-render.ts` and the `email.paymentsWelcome` locale entries.
 
@@ -76,7 +83,7 @@
 
 ### 2026-12-08 · Bounded realtime connections
 
-Notification stream admission reserves capacity before checking the login session. Configure `notifications.stream.max_per_session` (default 3), `max_per_user` (6) and `max_per_instance` (256) in the same namespace. Saturation rejects new connections with 429. Limits apply within each API process. Connections on the same session share a 25-second validation heartbeat and close together on revocation. See `notification-stream.service.ts` and its admission/revocation tests.
+Notification stream admission reserves capacity before checking the login session. Configure `notifications.stream.max_per_session` (default 3), `max_per_user` (6) and `max_per_instance` (256) in the same namespace. Saturation rejects new connections with 429. Limits apply within each API process. Since 2026-12-23 the 25-second heartbeat only keeps the connection open; the session is validated on each delivered event. See `notification-stream.service.ts` and its admission/revocation tests.
 
 ### 2026-12-08 · Mobile prelaunch hardening
 

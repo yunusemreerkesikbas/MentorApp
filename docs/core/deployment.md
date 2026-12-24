@@ -22,9 +22,39 @@ Blueprint definition: [`render.yaml`](../../render.yaml).
 
 Set the web service's Health Check Path to `/healthz` only after deploying the endpoint and verifying
 HTTP 204 externally. It checks the web process without rendering a localized document or calling the
-API. Keep the API probe at `/v1/health/ready` for API/database readiness. An existing manually managed
+API. The API probe is `/v1/health`, which does not touch the database: Render calls it every few seconds,
+and a database ping would keep Neon awake all month. Use `/v1/health/ready` for CI, deploy checks and
+incidents. A new release still cannot start without a database. An existing manually managed
 Render service does not automatically inherit Blueprint changes. Do not use `/` or `/tr` for web
 probes: each SSR document otherwise performs fresh availability and coach-status API reads.
+
+### Database quota (Neon Free)
+
+Neon Free gives 100 CU-hours a month. At our fixed 0.25 CU that is 400 awake hours, and the database sleeps
+after 5 minutes without a query. When the quota is gone the API is down until the next month.
+
+- **Check** the Neon usage page on the 8th and the 15th; the Free plan sends no spending emails.
+- **Move to Launch** when 50 CU-hours are used by the 15th, or before a campaign that should bring more than
+  20 students a day: Neon Console → Billing → Change plan, add a card. Same project and data, no code change.
+  Set the spending limit to email only, because the default takes the database offline. Pay per use, about
+  $0.106 per CU-hour, so at most about $20 a month at 0.25 CU.
+- **Quota already gone:** upgrading reopens the database at once. If Render has suspended the API by then,
+  press Resume.
+- **Usage jumps:** look for a stored `notifications.jobs.poll_interval_seconds` override, a probe on
+  `/v1/health/ready`, or a new timer that queries the database.
+
+**First release of the sleeping queue (planned for 1 January 2027, when the quota resets):**
+
+1. Full CI is green for the exact commit. Before merging, check in the Render dashboard that Auto-Deploy is off for
+   the live API: the service is managed by hand, so `autoDeployTrigger: off` in `render.yaml` does not reach it. With
+   Auto-Deploy on, merge only after the quota has reset, because the API cannot start while the database is suspended.
+2. Resume the API in Render if it is suspended, deploy API and web, confirm the released commit.
+3. In the admin panel, check `notifications.jobs.poll_interval_seconds`. If it is not `21600`, set it there. Deleting
+   the row in the database is not enough: the running API keeps the old value in memory until it restarts.
+4. Set the API's Health Check Path to `/v1/health` in the Render dashboard.
+5. Sign up with a test account and check that the mail arrives. Leave the site alone for 10 minutes and confirm
+   Neon shows the compute as idle.
+6. Compare usage after 24 hours and 7 days. More than 2.3 CU-hours a day means something still wakes it.
 
 ---
 
@@ -34,7 +64,7 @@ All cron endpoints require the `x-cron-secret: <CRON_SECRET>` header (`CronSecre
 
 | Endpoint | Schedule (UTC) | Purpose |
 |---|---|---|
-| `POST /v1/internal/cron/run-jobs` | Every 5 min | Drains the Postgres `jobs` queue (`JobQueuePort`) |
+| `POST /v1/internal/cron/process-jobs` | None (manual) | Drains the Postgres `jobs` queue by hand. The API runs due jobs itself; a frequent schedule would keep the database awake |
 | `POST /v1/internal/cron/streak-check` | Daily `00:05` | Evaluates daily streaks, consumes streak freezes, emits notifications |
 | `POST /v1/internal/cron/weekly-summary` | Mondays `05:00` | Generates weekly coaching summaries & XP league rollovers |
 | `POST /v1/internal/cron/expire-subscriptions` | Daily `03:30` | Sweeps naturally ended subscriptions to `EXPIRED` (`SUBSCRIPTION_EXPIRED`) |

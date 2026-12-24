@@ -78,6 +78,7 @@ describe("economy invite (e2e)", () => {
       }),
     );
     await app.init();
+    app.get(JobRunnerService).onModuleDestroy(); // Batches run by hand below, without a racing background check.
 
     const admin = await signup("admin");
     const ayse = await signup("ayse");

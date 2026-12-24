@@ -76,7 +76,7 @@ export const CONFIG_HINTS: Record<string, string> = {
     "identity.verification_email.resend_limit": "Doğrulama penceresinde kullanıcı başına en fazla kaç doğrulama maili gider.",
     "identity.verification_email.resend_window_seconds": "Doğrulama maili hız sınırının penceresi, saniye.",
     "identity.verification_email.token_ttl_seconds": "Doğrulama linkinin ömrü, saniye.",
-    "notifications.jobs.poll_interval_seconds": "API örneklerinin bekleyen bildirim/e-posta işini kaç saniyede bir yokladığı.",
+    "notifications.jobs.poll_interval_seconds": "Bekleyen iş yokken kuyruğun en geç kaç saniyede bir kontrol edildiği. Yeni ve zamanlanmış işler bundan etkilenmez; kısa süre veritabanını uyanık tutar ve kotayı bitirir.",
     "notifications.push.max_subscriptions": "Kullanıcı başına saklanan tarayıcı push kaydı tavanı.",
     "notifications.push.request_timeout_ms": "Push DNS veya sağlayıcı teslimatı için azami süre, milisaniye.",
     "economy.coin.daily_cap": "Kullanıcının günde kazanabileceği Coin tavanı.",

@@ -19,12 +19,14 @@ import {
   buildArticleStructuredData,
   buildBreadcrumbStructuredData,
 } from "@/lib/structured-data";
+import { PUBLIC_REVALIDATE_SECONDS } from "@/lib/public-cache";
 import { ArticleContent } from "./_components/article-content";
 import { BlogShell } from "../_components/blog-shell";
 import { BLOG_MEMBER_BOOTSTRAP_SCRIPT } from "../_components/blog-ui";
 import { PublicFooter } from "@/components/public-footer";
 
-export const revalidate = 3600;
+// PUBLIC_REVALIDATE_SECONDS, written out because Next reads this value without running the file.
+export const revalidate = 21600;
 
 type PageProps = { params: Promise<{ locale: string; slug: string }> };
 
@@ -110,7 +112,7 @@ export default async function PublicArticlePage({ params }: PageProps) {
   // The exam card fetches its own calendar inside a Suspense boundary, so the post never waits on it.
   const relatedPage = await fetchInfoArticlesByFamily(article.family, 1, 4, {
     excludeSlug: article.slug,
-    revalidate: 3600,
+    revalidate: PUBLIC_REVALIDATE_SECONDS,
   });
   const sameCategory = relatedPage.items.filter(
     (item) => item.category === article.category,

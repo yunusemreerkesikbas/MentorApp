@@ -306,6 +306,42 @@ test("masaya biri oturunca avatarı bir kez parlar, zaten oturan parlamaz", asyn
   await expect(owner.locator(".room-seat-arrive")).toHaveCount(0);
 });
 
+test("arka plandaki sekme sunucuya istek atmaz, dönünce hemen yenilenir", async ({ page }) => {
+  await page.clock.install();
+  await mockApi(page);
+  await page.goto(`/seans/masa/${ROOM_ID}`);
+  await expect(page.getByRole("heading", { name: "Sabah Kuşları" })).toBeVisible();
+
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const { origin, pathname } = new URL(request.url());
+    if (origin === "http://localhost:3001") requests.push(pathname);
+  });
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "hidden", { configurable: true, value });
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: value ? "hidden" : "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+
+  // Any request keeps the database awake, so a forgotten tab must stay silent.
+  await setHidden(true);
+  await page.waitForLoadState("networkidle"); // What the page asked for while it was visible may still land.
+  requests.length = 0;
+  await page.clock.runFor(120_000);
+  expect(requests).toEqual([]);
+
+  // The table and the bell catch up at once, without waiting for the next tick.
+  await setHidden(false);
+  await expect.poll(() => requests).toEqual(
+    expect.arrayContaining([
+      `/v1/study-rooms/${ROOM_ID}`,
+      "/v1/notifications",
+      "/v1/notifications/stream-token",
+    ]),
+  );
+});
+
 async function flowShot(page: Page, testInfo: TestInfo, name: string) {
   await page.screenshot({ path: testInfo.outputPath(`flow-${name}.png`) });
 }
