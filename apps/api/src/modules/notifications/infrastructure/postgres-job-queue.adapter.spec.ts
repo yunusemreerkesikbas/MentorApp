@@ -32,6 +32,12 @@ describe("PostgresJobQueueAdapter", () => {
     expect(order).toEqual(["insert", "slow work", "commit", "wake"]);
   });
 
+  it("adds nothing when it cannot follow the caller's transaction", async () => {
+    const { order, queue } = setup();
+    await expect(queue.enqueue("mail", {}, { transaction: {} as never })).rejects.toThrow("afterCommit");
+    expect(order).toEqual([]);
+  });
+
   it("does not wake the runner when the job could not be added", async () => {
     const runner = { wake: vi.fn() };
     const queue = new PostgresJobQueueAdapter({ insert: vi.fn().mockRejectedValue(new Error("db")) } as never, runner as never);

@@ -18,15 +18,16 @@ export class PostgresJobQueueAdapter implements JobQueuePort {
     payload: T,
     options?: EnqueueOptions,
   ): Promise<{ jobId: string }> {
+    // Before the commit the runner cannot see the job, and it could be asleep again by then.
+    // Registered before the insert, so a transaction it refuses adds no job.
+    if (options?.transaction) afterCommit(options.transaction, () => this.runner.wake());
     const row = await this.jobs.insert({
       name,
       payload: payload as Record<string, unknown>,
       runAt: options?.runAt,
       maxAttempts: options?.maxAttempts,
     }, options?.transaction);
-    // Before the commit the runner cannot see the job, and it could be asleep again by then.
-    if (options?.transaction) afterCommit(options.transaction, () => this.runner.wake());
-    else this.runner.wake();
+    if (!options?.transaction) this.runner.wake();
     return { jobId: row.id };
   }
 }
