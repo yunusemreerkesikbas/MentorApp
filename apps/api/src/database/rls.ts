@@ -9,18 +9,20 @@ export interface UserContext {
 
 const commitCallbacks = new WeakMap<DatabaseTx, (() => void)[]>();
 
-/** Runs `callback` once `tx` has committed, and never if it rolls back. For transactions opened below. */
+/** Runs `callback` once `tx` has committed, and never if it rolls back. */
 export function afterCommit(tx: DatabaseTx, callback: () => void): void {
-  commitCallbacks.set(tx, [...(commitCallbacks.get(tx) ?? []), callback]);
+  const callbacks = commitCallbacks.get(tx);
+  if (!callbacks) throw new Error("afterCommit needs a transaction from withUserContext or withServiceContext");
+  callbacks.push(callback);
 }
 
 async function runTransaction<T>(db: Database, fn: (tx: DatabaseTx) => Promise<T>): Promise<T> {
-  let committed: DatabaseTx | undefined;
+  const callbacks: (() => void)[] = [];
   const result = await db.transaction((tx) => {
-    committed = tx;
+    commitCallbacks.set(tx, callbacks);
     return fn(tx);
   });
-  for (const callback of (committed && commitCallbacks.get(committed)) ?? []) callback();
+  for (const callback of callbacks) callback();
   return result;
 }
 

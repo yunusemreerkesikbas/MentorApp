@@ -26,6 +26,10 @@ describe("afterCommit", () => {
     expect(order).toEqual(["work", "commit", "callback"]);
   });
 
+  it("refuses a transaction it cannot follow, instead of never running the callback", () => {
+    expect(() => afterCommit({} as never, vi.fn())).toThrow("withUserContext or withServiceContext");
+  });
+
   it("drops the callback when the commit fails", async () => {
     const callback = vi.fn();
     const db = database([], () => { throw new Error("commit failed"); });
