@@ -39,7 +39,8 @@ Set by hand under Caching > Cache Rules (added 2026-12-29); it is not in the rep
 
 Keep the `accept` condition: the same URL returns JPEG or PNG to clients without WebP, and only the WebP
 version may be cached. Without the Browser TTL setting, Cloudflare tells browsers to keep a 404 for four hours.
-A replaced image can stay visible for about four hours; purge it in Cloudflare if it must change sooner.
+Give a replaced image a new file name. A reused path can show the old picture for several hours: Cloudflare,
+Next.js and the browser each keep a copy for up to four, and a Cloudflare purge clears only its own.
 Check: request an image twice with `Accept: image/webp`; the second answer has `cf-cache-status: HIT`.
 
 ### Database quota (Neon Free)
