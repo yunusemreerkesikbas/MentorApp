@@ -223,7 +223,7 @@ export default function SignupScreen() {
         <AppText tone="secondary">{t("login_prompt")}</AppText>
         <AuthFormLink label={t("login_link")} onPress={() => router.push("/(auth)/login")} />
       </View>
-      {STUDENT_CORE_ONLY || pilotInvite || !availability?.coachSignup ? null : (
+      {STUDENT_CORE_ONLY || pilotInvite || (!isCoachIntent && !availability?.coachSignup) ? null : (
         <View style={{ alignItems: "center" }}>
           <AuthFormLink label={t(isCoachIntent ? "coach_switch_student" : "coach_switch_coach")}
             onPress={() => { if (!submitting && !socialSubmitting) setIntent(isCoachIntent ? "STUDENT" : "COACH"); }} />
