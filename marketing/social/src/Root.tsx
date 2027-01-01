@@ -12,7 +12,10 @@ import { IF1, IF2, IF3, IF4, IF5, IF6 } from "./pieces/IF";
 import { IR1 } from "./pieces/IR1";
 import { IS1, IS2, IS3, IS4, IS5, IS6 } from "./pieces/IS";
 import { K1, K2 } from "./pieces/K";
+import { KA1, KA2, KA3 } from "./pieces/KA";
 import { L1 } from "./pieces/L1";
+import { MA1, MA2, MA3 } from "./pieces/MA";
+import { MZ1 } from "./pieces/MZ";
 import { PF1 } from "./pieces/PF1";
 import { PF2 } from "./pieces/PF2";
 import { PR1 } from "./pieces/PR1";
@@ -26,6 +29,7 @@ import { S1 } from "./pieces/S1";
 import { S2 } from "./pieces/S2";
 import { S3 } from "./pieces/S3";
 import { S4 } from "./pieces/S4";
+import { TP1, TP2, TP3, TP4, TP5, TP6 } from "./pieces/TP";
 import { WR1 } from "./pieces/WR1";
 import { WS1, WS2, WS3 } from "./pieces/WS";
 import { X1 } from "./pieces/X1";
@@ -33,7 +37,7 @@ import { T1, T1P } from "./t1/T1";
 import { ReelMusic } from "./components/ReelMusic";
 
 // Pieces that have a component so far. Missing ids are skipped by Studio and the render script.
-export const COMPONENTS: Partial<Record<PieceId, FC<PieceProps>>> = { F1, F2, F3, F4, F5, F6, S1, S2, S3, S4, R1, R2, R3, X1, L1, PF1, PF2, PS1, PS2, PR1, PR2, T1, T1P, IF1, IF2, IF3, IF4, IF5, IF6, IS1, IS2, IS3, IS4, IS5, IS6, IR1, K1, K2, WS1, WS2, WS3, WR1, DRP, DRK, DRH, DRY };
+export const COMPONENTS: Partial<Record<PieceId, FC<PieceProps>>> = { F1, F2, F3, F4, F5, F6, S1, S2, S3, S4, R1, R2, R3, X1, L1, PF1, PF2, PS1, PS2, PR1, PR2, T1, T1P, IF1, IF2, IF3, IF4, IF5, IF6, IS1, IS2, IS3, IS4, IS5, IS6, IR1, K1, K2, WS1, WS2, WS3, WR1, DRP, DRK, DRH, DRY, TP1, MA1, KA1, TP2, TP3, KA2, TP5, MA2, KA3, TP6, MA3, TP4, MZ1 };
 
 export function Root() {
   return (
