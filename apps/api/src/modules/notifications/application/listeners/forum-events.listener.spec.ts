@@ -85,7 +85,7 @@ describe("ForumEventsListener", () => {
       "mod1",
       "FORUM",
       "contentReported",
-      "/community/kpss/management",
+      "/community/kpss/management?queue=reports",
       { push: { template: "forum.report", dedupeKey: "r1" } },
     );
   });

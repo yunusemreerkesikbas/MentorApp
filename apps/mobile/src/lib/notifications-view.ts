@@ -212,7 +212,13 @@ export function resolveMobileNotificationDestination(
     }
     const manageMatch = withoutLocale.match(/^\/(?:community|topluluk)\/([^/]+)\/(?:management|yonetim)$/);
     if (manageMatch?.[1]) {
-      return { pathname: "/(app)/community/manage", params: { slug: decodeURIComponent(manageMatch[1]) } };
+      return {
+        pathname: "/(app)/community/manage",
+        params: {
+          slug: decodeURIComponent(manageMatch[1]),
+          ...(linkUrl.includes("queue=reports") ? { queue: "reports" } : {}),
+        },
+      };
     }
     if (withoutLocale === "/community/saved" || withoutLocale === "/topluluk/kaydedilenler") {
       return { pathname: "/(app)/community-saved" };

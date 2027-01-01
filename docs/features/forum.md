@@ -67,9 +67,10 @@
   options and edits with a word from `BLOCKED_TERMS` are turned back. The list matches whole words and leaves out words
   that also have an everyday meaning. It does not read pictures, profile or study room names, or disguised spellings;
   reports cover those. A new report puts a notification in the inbox of whoever can act on it and pushes it; on the phone
-  the push opens the inbox and the row opens the room's management page (from the next build, earlier builds open the
-  Community tab). The Terms of Use say there is no tolerance for objectionable content or abusive users, and
-  `CURRENT_TERMS_VERSION` follows their date.
+  the push opens the inbox and the row opens the room's reports list: the link carries `?queue=reports`, which the web
+  page does not need because it shows every list (from the next build, earlier builds open the Community tab). The
+  Terms of Use say there is no tolerance for objectionable content or abusive users, and `CURRENT_TERMS_VERSION`
+  follows their date.
 
 - **2027-01-01 — The feed no longer hides older posts behind one new post.** Trending only knows recent threads, so a
   quiet community showed a single post. When the first trending page does not fill, `ForumDiscoveryService.getFeed`

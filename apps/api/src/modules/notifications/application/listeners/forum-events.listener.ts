@@ -72,7 +72,7 @@ export class ForumEventsListener {
   async onContentReported(e: ContentReported): Promise<void> {
     await Promise.all(
       e.moderatorIds.map((modId) =>
-        this.notify(modId, e.reporterId, NotificationCopyKey.CONTENT_REPORTED, `/community/${e.slug}/management`, {
+        this.notify(modId, e.reporterId, NotificationCopyKey.CONTENT_REPORTED, `/community/${e.slug}/management?queue=reports`, {
           push: { template: DeliveryTemplate.FORUM_REPORT, dedupeKey: e.reportId },
         }),
       ),

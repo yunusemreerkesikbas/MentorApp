@@ -1015,7 +1015,7 @@ describe("forum zones (e2e)", () => {
       .send({ targetType: "THREAD", targetId: threadId, reason: "SPAM" })
       .expect(201);
 
-    expect(await pollForumNotif(asAdmin(), `/community/${slug}/management`)).toBe(true);
+    expect(await pollForumNotif(asAdmin(), `/community/${slug}/management?queue=reports`)).toBe(true);
 
     // Platform staff see it in the global queue; the zone queue shows it too.
     const globalQueue = await request(app.getHttpServer())

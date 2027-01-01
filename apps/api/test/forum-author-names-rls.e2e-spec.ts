@@ -114,7 +114,7 @@ describe("forum author names under the production RLS role (e2e)", () => {
     expect(report.status).toBe(201);
     await vi.waitFor(async () => {
       const inbox = await admin.query("select 1 from user_notifications where link_url = $1", [
-        `/community/${chatZone.slug}/management`,
+        `/community/${chatZone.slug}/management?queue=reports`,
       ]);
       expect(inbox.rowCount).toBeGreaterThan(0);
     }, 5_000);
