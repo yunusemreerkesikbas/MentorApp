@@ -12,6 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  formatNet,
   getFocusStoryMode,
   getPerformanceStoryMode,
   getWeeklyBestStorySource,
@@ -220,7 +221,7 @@ function SlideContent({
                     {t("performance_title")}
                   </AppText>
                   <AppText tabularNums style={[type.giant, styles.mt28]}>
-                    {review.performance?.averageNet}
+                    {review.performance ? formatNet(review.performance.averageNet, locale) : null}
                   </AppText>
                   <AppText style={[type.unit, styles.mt8, { fontSize: 20 }]}>{t("performance_net")}</AppText>
                 </>

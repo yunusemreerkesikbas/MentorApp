@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
+import { formatNet } from "@mentor/core";
 import type { MentorshipRosterRowDto } from "@mentor/types";
 import { formatDisplayDate } from "../../../lib/display-date.js";
 import { haptics } from "../../../lib/haptics.js";
@@ -145,7 +146,7 @@ export function CoachRosterList({
                       })}`
                     : ""}
                   {row.metrics.latestMockNet !== null
-                    ? ` · ${t("latest_mock_net", { net: row.metrics.latestMockNet })}`
+                    ? ` · ${t("latest_mock_net", { net: formatNet(row.metrics.latestMockNet, locale) })}`
                     : ""}
                 </AppText>
               </>

@@ -107,6 +107,11 @@ test("READY hikâyesi mobilde swipe ve klavyeyle, otomatik ilerlemeden gezilir",
   await expect(slide).toHaveAttribute("data-slide-kind", "weekly_run");
   await page.keyboard.press("ArrowLeft");
   await expect(slide).toHaveAttribute("data-slide-kind", "focus");
+  for (const kind of ["weekly_run", "weekly_best", "performance"]) {
+    await page.keyboard.press("ArrowRight");
+    await expect(slide).toHaveAttribute("data-slide-kind", kind);
+  }
+  await expect(slide.getByText("48,00", { exact: true })).toBeVisible();
   await expect(page.locator("html")).not.toHaveCSS("overflow-x", "scroll");
   expect(api.unexpected).toEqual([]);
 });

@@ -5,6 +5,7 @@ import { PlayIcon as Play } from "@solar-icons/react/bold/play";
 import { AddIcon as Plus } from "@solar-icons/react/linear/add";
 import { StarsIcon as Sparkles } from "@solar-icons/react/bold/stars";
 import { useLocale, useTranslations } from "next-intl";
+import { formatNet } from "@mentor/core";
 import type { CoachingAnalysisDto } from "@mentor/types";
 import { CompanionBubble } from "@/components/panel/companion-bubble";
 import {
@@ -116,7 +117,7 @@ function FocusBody({ view, onNewExam }: { view: FocusView; onNewExam: () => void
         : null,
     practiced: view.reviewed ? t("meta_reviewed", view.reviewed) : null,
     measured: view.followUpDelta
-      ? t("meta_delta", { delta: view.followUpDelta })
+      ? t("meta_delta", { delta: formatNet(view.followUpDelta, locale) })
       : t("meta_next_exam"),
   };
   const track = (action: "plan" | "notebook" | "coach") =>
