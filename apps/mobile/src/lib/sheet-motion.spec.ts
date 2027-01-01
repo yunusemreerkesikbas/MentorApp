@@ -10,7 +10,15 @@ import {
   shouldDismissSheet,
   STAGGER_MAX_DELAY_MS,
   STAGGER_STEP_MS,
+  toastMs,
 } from "./sheet-motion.ts";
+
+describe("toastMs", () => {
+  it("keeps a short note brief and a two-sentence one up long enough to read", () => {
+    assert.equal(toastMs("+10 Coin"), 2600);
+    assert.ok(toastMs("Metninde toplulukta yer vermediğimiz bir söz var. Onu değiştirip tekrar dener misin?") >= 5000);
+  });
+});
 
 describe("projectVelocity", () => {
   it("returns 0 when velocity is 0 and preserves sign", () => {
