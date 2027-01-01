@@ -35,7 +35,7 @@ test("Akış: sessiz öne çıkan en yenilere düşer, not söylenir, sorunun du
   const feedQueries = await mockApi(page);
   await page.goto("/topluluk/akis");
 
-  await expect(page.getByText("Son günlerde öne çıkan yok, en tazeler burada!")).toBeVisible();
+  await expect(page.getByText("Son günler sakin, en tazeler burada!")).toBeVisible();
   await expect(page.getByText("Herkese kolay gelsin, bu hafta verimli geçsin.")).toBeVisible();
   await expect(page.getByText("Çözüldü", { exact: true })).toBeVisible();
   // No colourful chips: the room is meta text, the old "Soru" badge is gone.
