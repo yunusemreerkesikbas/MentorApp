@@ -225,6 +225,9 @@ Sources checked 2026-10-05: [OTP API](https://www.netgsm.com.tr/dokuman/#otp-sms
 - Existing `EmailPort` templates stay in backend TR/EN catalogs. Production requires both values;
   local/staging console delivery remains dev-only. Requests time out after ten seconds and
   failures enter existing queue retries without logging raw provider bodies or auth links.
+- When the daily limit is used up, invitation and payment mail waits until 09:00 Turkey time the next
+  day, for up to four mornings (failed-payment mail only while its grace period lasts). Verification
+  links and reminders do not wait: they are out of date by then.
 - Disable domain open/click tracking. Receiving support mail is separate: Cloudflare Email
   Routing forwards `destek@puhukoc.com` to the owner-selected Gmail inbox. Verify actual receipt.
 - Account/login, domain acceptance, live quota controls and inbox delivery are outstanding.

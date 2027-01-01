@@ -5,14 +5,27 @@ import { FeatureFlag } from "../../../../common/config/config.catalog";
 import { DRIZZLE } from "../../../../database/database.constants";
 import type { Database } from "../../../../database/drizzle";
 import { withServiceContext } from "../../../../database/rls";
-import { EMAIL_PORT, type EmailPort } from "../../../../shared/ports/email.port";
+import { EMAIL_PORT, EmailQuotaExhaustedError, type EmailPort } from "../../../../shared/ports/email.port";
 import { UsersService } from "../../../identity/application/users.service";
 import { AuthService } from "../../../identity/application/auth.service";
 import { MentorshipFollowupService } from "../../../mentorship/application/mentorship-followup.service";
 import { followupToday } from "../../../mentorship/domain/mentorship-followup";
+import { RetryLaterError } from "../../domain/job-handler";
 import { EmailTemplate } from "../../domain/notifications.constants";
 import { NotificationDeliveryRepository } from "../../infrastructure/notification-delivery.repository";
 import { NotificationPreferencesRepository } from "../../infrastructure/notification-preferences.repository";
+
+/**
+ * Mail that is still worth sending the next day. A sign-in link has expired by then, and reminders and
+ * summaries belong to their own day.
+ */
+const NEXT_DAY_TEMPLATES: ReadonlySet<string> = new Set([
+  EmailTemplate.SIGNUP_INVITATION,
+  EmailTemplate.PAYMENT_DUNNING,
+  EmailTemplate.SUBSCRIPTION_WELCOME,
+]);
+/** The quota resets at 03:00 in Turkey; hold the mail until 09:00 so that no phone rings at night. */
+const MORNING_AFTER_RESET_MS = 6 * 60 * 60 * 1000;
 
 const sendEmailPayloadSchema = z.object({
   userId: z.string().uuid().optional(),
@@ -78,7 +91,13 @@ export class SendEmailHandler {
     if (data.executionGuard) {
       await this.auth.deliverCurrentEmailToken(data.executionGuard.tokenHash, data.to, async () => { await deliver(); });
     } else {
-      await deliver();
+      await deliver().catch((error: unknown) => {
+        if (!(error instanceof EmailQuotaExhaustedError) || !NEXT_DAY_TEMPLATES.has(data.template)) throw error;
+        const retryAt = new Date(error.resetsAt.getTime() + MORNING_AFTER_RESET_MS);
+        // A failed-payment mail names the last day to pay, so it is wrong once that day has passed.
+        if (data.template === EmailTemplate.PAYMENT_DUNNING && new Date(String(data.variables?.graceUntil)) <= retryAt) throw error;
+        throw new RetryLaterError(error.message, retryAt);
+      });
     }
   }
 

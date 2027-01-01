@@ -39,6 +39,21 @@ describe("next due job (PostgreSQL)", () => {
     expect(await nextDue()).toBeLessThan(0);
   });
 
+  it("sleeps until the time a failed job asked for, and gives up after its last attempt", async () => {
+    await add({ maxAttempts: 2 });
+    const retryAt = new Date(Date.now() + 9 * HOUR);
+    const fail = async () => {
+      const [job] = await withServiceContext(db, (tx) => repository.claimBatch(tx, 1));
+      await withServiceContext(db, (tx) => repository.markFailed(tx, job!, "quota used up", retryAt));
+      return (await repository.findById(job!.id))!;
+    };
+    expect(await fail()).toMatchObject({ status: "PENDING", attempts: 1, runAt: retryAt, lastError: "quota used up" });
+    expect(Math.abs((await nextDue())! - 9 * HOUR)).toBeLessThan(60_000);
+
+    await withServiceContext(db, (tx) => tx.update(jobs).set({ runAt: new Date() }));
+    expect(await fail()).toMatchObject({ status: "DEAD", attempts: 2 });
+  });
+
   it("ignores a job that has no attempts left, because it can never be claimed", async () => {
     await add({ runAt: new Date(Date.now() - HOUR), attempts: 5, maxAttempts: 5 });
     await expect(nextDue()).resolves.toBeNull();

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CONFIG_CATALOG } from "../../../../common/config/config.catalog";
+import { EmailQuotaExhaustedError } from "../../../../shared/ports/email.port";
+import { RetryLaterError } from "../../domain/job-handler";
 import { EmailTemplate } from "../../domain/notifications.constants";
 import { SendEmailHandler } from "./send-email.handler";
 
@@ -104,6 +106,39 @@ describe("SendEmailHandler", () => {
     expect(auth.deliverCurrentEmailToken).toHaveBeenCalledOnce();
     expect(email.sendTransactional).toHaveBeenCalledWith(expect.objectContaining({ template }));
     expect(registry.get).not.toHaveBeenCalled();
+  });
+
+  it.each([EmailTemplate.SIGNUP_INVITATION, EmailTemplate.PAYMENT_DUNNING, EmailTemplate.SUBSCRIPTION_WELCOME])(
+    "keeps %s for the next morning when the daily quota is used up", async (template) => {
+      const { handler } = setup({ sendError: new EmailQuotaExhaustedError(new Date("2026-12-30T00:00:00Z")) });
+      const failure = await handler.handle({ to: "student@test.local", template }).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(RetryLaterError);
+      // 09:00 in Turkey, not the 03:00 reset.
+      expect((failure as RetryLaterError).retryAt).toEqual(new Date("2026-12-30T06:00:00Z"));
+    });
+
+  it("keeps a failed-payment mail only while its grace period lasts", async () => {
+    const quota = new EmailQuotaExhaustedError(new Date("2026-12-30T00:00:00Z"));
+    const { handler } = setup({ sendError: quota });
+    const send = (graceUntil: string) =>
+      handler.handle({ to: "student@test.local", template: EmailTemplate.PAYMENT_DUNNING, variables: { graceUntil } });
+    await expect(send("2026-12-30T05:59:00.000Z")).rejects.toBe(quota);
+    await expect(send("2026-12-30T06:01:00.000Z")).rejects.toBeInstanceOf(RetryLaterError);
+  });
+
+  it("does not hold back mail that is useless the next day, or a failure that is not about the quota", async () => {
+    const quota = new EmailQuotaExhaustedError(new Date("2026-12-30T00:00:00Z"));
+    const executionGuard = { type: "identity-email-token", tokenHash: "a".repeat(64) };
+    for (const template of [EmailTemplate.VERIFY_EMAIL, EmailTemplate.RESET_PASSWORD]) {
+      const { handler } = setup({ sendError: quota });
+      await expect(handler.handle({ to: "student@test.local", template, executionGuard })).rejects.toBe(quota);
+    }
+    const reminder = setup({ sendError: quota, dailyEmailEnabled: true });
+    await expect(reminder.handler.handle({ userId: COACH, to: "coach@test.local", template: EmailTemplate.DAILY_REMINDER })).rejects.toBe(quota);
+
+    const outage = new Error("provider unavailable");
+    const { handler } = setup({ sendError: outage });
+    await expect(handler.handle({ to: "student@test.local", template: EmailTemplate.SIGNUP_INVITATION })).rejects.toBe(outage);
   });
 
   it("suppresses due email when a coach changes email after due-count verification", async () => {
