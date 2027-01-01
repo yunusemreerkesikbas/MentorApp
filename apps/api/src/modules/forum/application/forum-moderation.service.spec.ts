@@ -20,7 +20,7 @@ const report = (over: Record<string, unknown> = {}) => ({
 });
 
 const makeReports = () => ({
-  create: vi.fn().mockResolvedValue(undefined),
+  create: vi.fn().mockResolvedValue("r1"),
   findById: vi.fn().mockResolvedValue(report()),
   listByZone: vi.fn().mockResolvedValue([report()]),
   listAll: vi.fn().mockResolvedValue([report()]),
@@ -43,7 +43,11 @@ const makePosts = () => ({
 });
 const makeZones = (role: ZoneRole | null) => ({
   findMembership: vi.fn().mockResolvedValue(role ? { role, status: "ACTIVE" } : null),
+  zoneSlug: vi.fn().mockResolvedValue("kpss"),
+  listOwnerAndMods: vi.fn().mockResolvedValue(["owner", "admin"]),
 });
+const users = { listIdsWithAnyRole: vi.fn().mockResolvedValue(["admin", "moderator"]) };
+const events = { emit: vi.fn() };
 const config = { get: vi.fn().mockResolvedValue(true) };
 const actor = (id: string, roles: string[] = [UserRole.STUDENT]) => ({ id, roles });
 
@@ -56,6 +60,7 @@ describe("ForumModerationService", () => {
     reports = makeReports();
     threads = makeThreads();
     posts = makePosts();
+    events.emit.mockClear();
   });
 
   const svc = (role: ZoneRole | null) =>
@@ -65,6 +70,8 @@ describe("ForumModerationService", () => {
       posts as never,
       makeZones(role) as never,
       config as never,
+      users as never,
+      events as never,
     );
 
   it("report resolves the target's zone and creates (idempotent)", async () => {
@@ -76,6 +83,30 @@ describe("ForumModerationService", () => {
     expect(reports.create).toHaveBeenCalledWith(
       expect.objectContaining({ targetId: "p1", zoneId: "z1", reporterId: "u1" }),
     );
+  });
+
+  it("a new report tells everyone who looks after the zone, once each", async () => {
+    await svc(null).report(actor("u1"), {
+      targetType: ModerationTargetType.POST,
+      targetId: "p1",
+      reason: ReportReason.SPAM,
+    });
+    expect(events.emit).toHaveBeenCalledWith("forum.content.reported", {
+      reportId: "r1",
+      slug: "kpss",
+      reporterId: "u1",
+      moderatorIds: ["owner", "admin", "moderator"],
+    });
+  });
+
+  it("reporting the same content again tells nobody", async () => {
+    reports.create.mockResolvedValue(null);
+    await svc(null).report(actor("u1"), {
+      targetType: ModerationTargetType.POST,
+      targetId: "p1",
+      reason: ReportReason.SPAM,
+    });
+    expect(events.emit).not.toHaveBeenCalled();
   });
 
   it("a non-moderator cannot read the zone queue", async () => {

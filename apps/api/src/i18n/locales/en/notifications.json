@@ -131,6 +131,11 @@
       "title": "Someone wants in",
       "body": "A new request landed in a space you look after."
     },
+    "contentReported": {
+      "register": "companion",
+      "title": "There is a new report",
+      "body": "A community post was reported. Open it and decide."
+    },
     "newFollower": {
       "register": "puhu",
       "title": "Someone found you",

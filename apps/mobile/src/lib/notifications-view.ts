@@ -210,6 +210,10 @@ export function resolveMobileNotificationDestination(
         params: { id: decodeURIComponent(commentMatch[1]), ...(highlight ? { highlight: decodeURIComponent(highlight) } : {}) },
       };
     }
+    const manageMatch = withoutLocale.match(/^\/(?:community|topluluk)\/([^/]+)\/(?:management|yonetim)$/);
+    if (manageMatch?.[1]) {
+      return { pathname: "/(app)/community/manage", params: { slug: decodeURIComponent(manageMatch[1]) } };
+    }
     if (withoutLocale === "/community/saved" || withoutLocale === "/topluluk/kaydedilenler") {
       return { pathname: "/(app)/community-saved" };
     }

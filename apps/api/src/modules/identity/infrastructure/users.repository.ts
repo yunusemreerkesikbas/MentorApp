@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, arrayOverlaps, asc, desc, eq, gt, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 import { EXAM_TYPES, type ExamType } from "@mentor/types";
 import { DRIZZLE } from "../../../database/database.constants";
 import type { Database, DatabaseTx } from "../../../database/drizzle";
@@ -185,6 +185,15 @@ export class UsersRepository {
       ))
       .orderBy(asc(users.id))
       .limit(limit));
+  }
+
+  /** SERVICE context — active accounts holding any of `roles`. Meant for the few staff roles, so no paging. */
+  async listIdsWithAnyRole(roles: readonly string[]): Promise<string[]> {
+    const rows = await withServiceContext(this.db, (tx) => tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.status, "ACTIVE"), arrayOverlaps(users.roles, [...roles]))));
+    return rows.map((row) => row.id);
   }
 
   /** Public-safe identity search consumed by forum discovery; never selects email or other PII. */

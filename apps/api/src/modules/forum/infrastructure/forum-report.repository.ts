@@ -25,7 +25,10 @@ type NewAction = typeof forumModerationActions.$inferInsert;
 export class ForumReportRepository {
   constructor(@Inject(DRIZZLE) private readonly db: Database) {}
 
-  /** Idempotent on (target_type, target_id, reporter_id): a re-report is a no-op. */
+  /**
+   * Idempotent on (target_type, target_id, reporter_id). Returns the new report's id, or null when
+   * this member had already reported the target.
+   */
   async create(input: {
     targetType: string;
     targetId: string;
@@ -33,9 +36,9 @@ export class ForumReportRepository {
     reporterId: string;
     reason: string;
     note?: string | null;
-  }): Promise<void> {
-    await withServiceContext(this.db, async (tx) => {
-      await tx
+  }): Promise<string | null> {
+    return withServiceContext(this.db, async (tx) => {
+      const [row] = await tx
         .insert(forumReports)
         .values({
           targetType: input.targetType,
@@ -45,7 +48,9 @@ export class ForumReportRepository {
           reason: input.reason,
           note: input.note ?? null,
         })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ id: forumReports.id });
+      return row?.id ?? null;
     });
   }
 

@@ -18,6 +18,8 @@ export const ForumEventTopic = {
   /** Someone @mentioned a user in a post/comment → the mentioned user is notified. */
   USER_MENTIONED: "forum.user.mentioned",
   HELPFUL_VOTE_ADDED: "forum.helpful-vote.added",
+  /** A member reported a post or a reply → whoever looks after the zone is notified. */
+  CONTENT_REPORTED: "forum.content.reported",
 } as const;
 
 export interface MemberRequested {
@@ -73,6 +75,16 @@ export interface UserMentioned {
   recipientId: string;
   actorId: string;
   link: string;
+}
+
+/** A new report is waiting for a decision (a repeat by the same member is not new). */
+export interface ContentReported {
+  reportId: string;
+  /** Zone slug — used to build the moderation link. */
+  slug: string;
+  reporterId: string;
+  /** Zone owner, moderators and platform staff (resolved in forum; keeps notifications decoupled). */
+  moderatorIds: string[];
 }
 
 export interface HelpfulVoteAdded {

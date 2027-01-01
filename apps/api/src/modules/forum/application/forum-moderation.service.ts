@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
+import { EventEmitter2 } from "@nestjs/event-emitter";
 import {
   ModerationTargetType,
   type Paginated,
@@ -10,7 +11,14 @@ import type { CreateReport, ReportsQuery, ResolveReport } from "@mentor/validati
 import { ConfigRegistryService } from "../../../common/config/config-registry.service";
 import { DomainError } from "../../../common/errors/domain-error";
 import { ErrorCode } from "../../../common/errors/error-code";
-import { canModerateZone, isPlatformStaff, type ForumActor } from "../domain/forum.policy";
+import { UsersService } from "../../identity/application/users.service";
+import { type ContentReported, ForumEventTopic } from "../domain/forum.events";
+import {
+  canModerateZone,
+  isPlatformStaff,
+  REPORT_ALERT_ROLES,
+  type ForumActor,
+} from "../domain/forum.policy";
 import { ForumZoneRepository } from "../infrastructure/forum-zone.repository";
 import { ForumThreadRepository } from "../infrastructure/forum-thread.repository";
 import { ForumPostRepository } from "../infrastructure/forum-post.repository";
@@ -30,6 +38,8 @@ export class ForumModerationService {
     private readonly posts: ForumPostRepository,
     private readonly zones: ForumZoneRepository,
     private readonly config: ConfigRegistryService,
+    private readonly users: UsersService,
+    private readonly events: EventEmitter2,
   ) {}
 
   private async assertEnabled(): Promise<void> {
@@ -68,7 +78,7 @@ export class ForumModerationService {
   async report(actor: ThreadActor, dto: CreateReport): Promise<void> {
     await this.assertEnabled();
     const zoneId = await this.targetZoneVisible(dto.targetType, dto.targetId, actor.id);
-    await this.reports.create({
+    const reportId = await this.reports.create({
       targetType: dto.targetType,
       targetId: dto.targetId,
       zoneId,
@@ -76,6 +86,20 @@ export class ForumModerationService {
       reason: dto.reason,
       note: dto.note,
     });
+    if (!reportId) return;
+    const [slug, zoneModerators, staff] = await Promise.all([
+      this.zones.zoneSlug(zoneId),
+      this.zones.listOwnerAndMods(zoneId),
+      this.users.listIdsWithAnyRole(REPORT_ALERT_ROLES),
+    ]);
+    if (!slug) return;
+    const event: ContentReported = {
+      reportId,
+      slug,
+      reporterId: actor.id,
+      moderatorIds: [...new Set([...zoneModerators, ...staff])],
+    };
+    this.events.emit(ForumEventTopic.CONTENT_REPORTED, event);
   }
 
   async listZoneReports(

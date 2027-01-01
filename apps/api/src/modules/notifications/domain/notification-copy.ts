@@ -27,6 +27,7 @@ export const NotificationCopyKey = {
   ANSWER_ACCEPTED: "answerAccepted",
   USER_MENTIONED: "userMentioned",
   MEMBER_REQUESTED: "memberRequested",
+  CONTENT_REPORTED: "contentReported",
   NEW_FOLLOWER: "newFollower",
   BUDDY_REQUESTED: "buddyRequested",
   BUDDY_ACCEPTED: "buddyAccepted",

@@ -91,6 +91,9 @@ describe("notifications-view helpers", () => {
       pathname: "/(app)/community-comment", params: { id: "c1", highlight: "r2" },
     });
     assert.deepEqual(open("/tr/topluluk/yorum/c1"), { pathname: "/(app)/community-comment", params: { id: "c1" } });
+    const manage = { pathname: "/(app)/community/manage", params: { slug: "kpss-sohbet" } };
+    assert.deepEqual(open("/community/kpss-sohbet/management"), manage);
+    assert.deepEqual(open("/tr/topluluk/kpss-sohbet/yonetim"), manage);
   });
 
   it("resolves student-core safe destinations and extracts knowledge slugs", () => {

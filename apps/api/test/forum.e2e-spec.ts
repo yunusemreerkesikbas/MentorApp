@@ -298,6 +298,29 @@ describe("forum zones (e2e)", () => {
     return res.body.id as string;
   };
 
+  it("turns back swearing with a text in the member's language", async () => {
+    const zoneId = await createZone(ZoneType.CHAT, "Nazik Oda");
+    await request(app.getHttpServer()).post(`/v1/forum/zones/${zoneId}/join`).set(asUser());
+    const post = (language: string) =>
+      request(app.getHttpServer())
+        .post(`/v1/forum/zones/${zoneId}/threads`)
+        .set({ ...asUser(), "Accept-Language": language })
+        .send({ body: "siktir git" });
+
+    const turkish = await post("tr");
+    expect(turkish.status).toBe(400);
+    expect(turkish.body).toMatchObject({
+      code: "FORUM_LANGUAGE_NOT_ALLOWED",
+      message: expect.stringContaining("yer vermediğimiz bir söz"),
+    });
+    expect((await post("en")).body.message).toContain("a word we don't allow");
+
+    const feed = await request(app.getHttpServer())
+      .get(`/v1/forum/zones/${zoneId}/threads`)
+      .set(asUser());
+    expect(feed.body.items).toHaveLength(0);
+  });
+
   it("ACTIVE member posts in CHAT and the item appears in the feed", async () => {
     const zoneId = await createZone(ZoneType.CHAT, "Sohbet Odası");
     await request(app.getHttpServer()).post(`/v1/forum/zones/${zoneId}/join`).set(asUser());
@@ -968,7 +991,11 @@ describe("forum zones (e2e)", () => {
   // ---- Slice 5: reports → moderation ----
 
   it("report → queue → resolve HIDE → restore", async () => {
-    const zoneId = await createZone(ZoneType.CHAT, "Moderasyon Odası");
+    const zone = await request(app.getHttpServer())
+      .post("/v1/forum/zones")
+      .set(asAdmin())
+      .send({ type: ZoneType.CHAT, title: "Moderasyon Odası", joinPolicy: ZoneJoinPolicy.OPEN });
+    const { id: zoneId, slug } = zone.body as { id: string; slug: string };
     await request(app.getHttpServer()).post(`/v1/forum/zones/${zoneId}/join`).set(asUser());
     const posted = await request(app.getHttpServer())
       .post(`/v1/forum/zones/${zoneId}/threads`)
@@ -976,7 +1003,7 @@ describe("forum zones (e2e)", () => {
       .send({ body: "şikayet edilecek mesaj" });
     const threadId = posted.body.id as string;
 
-    // A user reports it; a re-report is idempotent.
+    // A user reports it, and staff hear about it at once; a re-report is idempotent.
     await request(app.getHttpServer())
       .post("/v1/forum/reports")
       .set(asUser())
@@ -987,6 +1014,8 @@ describe("forum zones (e2e)", () => {
       .set(asUser())
       .send({ targetType: "THREAD", targetId: threadId, reason: "SPAM" })
       .expect(201);
+
+    expect(await pollForumNotif(asAdmin(), `/community/${slug}/management`)).toBe(true);
 
     // Platform staff see it in the global queue; the zone queue shows it too.
     const globalQueue = await request(app.getHttpServer())

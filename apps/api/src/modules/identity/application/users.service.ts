@@ -209,6 +209,11 @@ export class UsersService {
     return user?.roles.includes(role) ?? false;
   }
 
+  /** Active accounts that hold any of `roles`, for alerts to staff. */
+  listIdsWithAnyRole(roles: readonly string[]): Promise<string[]> {
+    return this.usersRepo.listIdsWithAnyRole(roles);
+  }
+
   /** Idempotent. Takes effect on the caller's very next request — the guard re-reads the DB. */
   async addRole(userId: string, role: string): Promise<void> {
     await this.setRoles(userId, (roles) => (roles.includes(role) ? roles : [...roles, role]));
