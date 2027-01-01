@@ -11,6 +11,9 @@ describe("hasBlockedLanguage", () => {
     "orospuçocuğu",
     "Orospular",
     "amk ya",
+    "amkkk",
+    "ibneler",
+    "puştluk",
     "amına koyayım",
     "amina koyayim",
     "göt gibi",
@@ -32,6 +35,10 @@ describe("hasBlockedLanguage", () => {
     "Kitabı götürdüm, götürü usulü iş",
     "İbni Sina ve İbn Haldun",
     "Klasik eserlerde eksik kaldım",
+    "Vurun Kahpeye romanını kim yazdı?",
+    "27 Mayıs cuntası ve cuntacılar",
+    "Slutsky denklemi KPSS iktisatta çıkar mı?",
+    "İbnel Arabi, Puştunlar, AMKD sayı 12",
     "Moby Dick, got it, I am ready",
   ])("lets %s through", (text) => {
     expect(hasBlockedLanguage(text)).toBe(false);

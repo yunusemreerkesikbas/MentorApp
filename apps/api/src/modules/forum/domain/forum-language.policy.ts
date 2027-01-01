@@ -1,19 +1,21 @@
 /**
  * Swear words the community turns back (App Store guideline 1.2). Only terms that never show up in
  * ordinary study talk: "sikici" is "sıkıcı" typed without Turkish letters and "(aq)" is chemistry,
- * so neither is here. A trailing "*" also takes the suffixes Turkish adds. Pictures and disguised
- * spellings are left to member reports.
+ * so neither is here, nor is the "kahpe" of the novel Vurun Kahpeye. A trailing "*" also takes the
+ * suffixes Turkish adds; it is left out where a real word starts the same way (cunta, Slutsky,
+ * Puştun). Pictures and disguised spellings are left to member reports.
  * ponytail: a list in code; move it to the config registry once moderators edit it themselves.
  */
 const BLOCKED_TERMS = [
-  "amcık*", "amcığ*", "amcik*", "amına*", "amını*", "amina kod*", "amina koy*", "aminako*", "amk*",
+  "amcık*", "amcığ*", "amcik*", "amına*", "amını*", "amina kod*", "amina koy*", "aminako*", "amk", "amkk*",
   "dalyarak*", "gavat*",
   "göt", "götü", "götüm", "götün", "götüne", "götünü", "götlek*", "götoş*", "götveren*",
-  "ibne*", "kahpe*", "kaltak*", "orosbu*", "orospu*", "pezevenk*", "piç*", "puşt*",
+  "ibne", "ibneler*", "ibnelik*", "ibnesi*", "kaltak*", "orosbu*", "orospu*", "pezevenk*", "piç*",
+  "puşt", "puştlar*", "puştluk*",
   "sikece*", "siker*", "sikey*", "sikicem*", "sikik*", "sikim*", "sikiş*", "sikiyim*", "siktiğ*", "siktir*",
   "sürtük*", "şerefsiz*", "taşak*", "taşşak*", "yarak*", "yarağ*", "yarrak*", "yarrağ*", "yavşak*",
-  "asshole*", "bitch*", "bullshit*", "cunt*", "dickhead*", "faggot*", "fuck*", "motherfuck*",
-  "nigga*", "nigger*", "pussy", "shit", "shits", "shitty", "slut*", "whore*",
+  "asshole*", "bitch*", "bullshit*", "cunt", "cunts", "dickhead*", "faggot*", "fuck*", "motherfuck*",
+  "nigga*", "nigger*", "pussy", "shit", "shits", "shitty", "slut", "sluts", "slutty", "whore*",
 ];
 
 const WORD_CHARACTER = "[\\p{L}\\p{N}]";
