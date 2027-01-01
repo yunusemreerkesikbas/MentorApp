@@ -15,6 +15,7 @@ const repo = {
   activeTagCount: vi.fn(),
   replaceThreadTags: vi.fn(),
   updateThread: vi.fn(),
+  updatePost: vi.fn(),
   getFeaturedThread: vi.fn(),
   setFeaturedThread: vi.fn(),
   trendingTags: vi.fn(),
@@ -488,6 +489,23 @@ describe("ForumDiscoveryService mutations", () => {
         error.httpStatus === HttpStatus.CONFLICT,
     );
     expect(repo.updateThread).not.toHaveBeenCalled();
+  });
+
+  it("turns back an edit that adds a swear word", async () => {
+    const own = { id: "own", zoneId: "zone", authorId: "viewer", createdAt: new Date() };
+    threads.findById.mockResolvedValue(own);
+    posts.findById.mockResolvedValue(own);
+    repo.interactionCount.mockResolvedValue(0);
+    const blocked = { code: ErrorCode.FORUM_LANGUAGE_NOT_ALLOWED };
+
+    await expect(
+      service().updateThread("viewer", "own", { title: "Bu amk sorusu" }),
+    ).rejects.toMatchObject(blocked);
+    await expect(
+      service().updatePost("viewer", "own", { body: "siktir git" }),
+    ).rejects.toMatchObject(blocked);
+    expect(repo.updateThread).not.toHaveBeenCalled();
+    expect(repo.updatePost).not.toHaveBeenCalled();
   });
 
   it("updates an untouched owner thread and replaces only active, deduplicated tags", async () => {

@@ -144,6 +144,7 @@
   "FORUM_POLL_CLOSED": "This poll has ended.",
   "FORUM_POLL_ALREADY_VOTED": "You have already voted in this poll.",
   "FORUM_POLL_NOT_ALLOWED": "Polls can only be added to top-level chat and announcement posts.",
+  "FORUM_LANGUAGE_NOT_ALLOWED": "Your text has a word we don't allow in the community. Could you change it and try again?",
   "SOCIAL_CANNOT_FOLLOW_SELF": "You can't follow yourself.",
   "SOCIAL_BUDDY_SELF": "You can't buddy up with yourself.",
   "SOCIAL_BUDDY_REQUEST_EXISTS": "You already have a pending buddy request with this user.",

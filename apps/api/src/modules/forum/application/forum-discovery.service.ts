@@ -60,6 +60,7 @@ import {
 import { ForumPostRepository } from "../infrastructure/forum-post.repository";
 import { ForumThreadRepository } from "../infrastructure/forum-thread.repository";
 import { ForumZoneRepository } from "../infrastructure/forum-zone.repository";
+import { assertForumLanguage } from "./language.assert";
 import { threadRowToView } from "./forum.mappers";
 import { ForumService } from "./forum.service";
 import { ForumThreadService, type ThreadActor } from "./forum-thread.service";
@@ -448,6 +449,7 @@ export class ForumDiscoveryService {
       editWindowMinutes,
       interactionCount,
     });
+    assertForumLanguage(patch.body, patch.title);
     const tagIds = patch.tagIds ? uniqueForumTagIds(patch.tagIds) : undefined;
     if (tagIds) await this.assertActiveTags(tagIds);
     const textPatch = {
@@ -473,6 +475,7 @@ export class ForumDiscoveryService {
       editWindowMinutes,
       interactionCount,
     });
+    assertForumLanguage(patch.body);
     await this.repo.updatePost(postId, patch.body);
   }
 

@@ -54,6 +54,7 @@ import {
   FORUM_ORPHAN_SWEEP_BATCH,
 } from "../domain/attachment.constants";
 import { resolveForumAttachments } from "./attachment.resolve";
+import { assertForumLanguage } from "./language.assert";
 import { ForumMentionService } from "./forum-mention.service";
 import {
   canCommentInZone,
@@ -263,6 +264,7 @@ export class ForumThreadService {
         HttpStatus.BAD_REQUEST,
       );
     }
+    assertForumLanguage(dto.body, title, ...(dto.poll?.options ?? []));
     // Resolve/validate BEFORE inserting the thread so a bad attachment fails without leaving a post.
     // QA questions carry images too (Phase 2) — same path as chat/announcement.
     const toAttach = await resolveForumAttachments(
@@ -707,6 +709,7 @@ export class ForumThreadService {
     await this.assertEnabled();
     const thread = await this.requireThread(threadId, actor.id);
     await this.assertCommentableZone(thread.zoneId, actor);
+    assertForumLanguage(dto.body);
     const toAttach = await resolveForumAttachments(
       this.storage,
       actor.id,
@@ -752,6 +755,7 @@ export class ForumThreadService {
       actor,
       /* viaThread */ true,
     );
+    assertForumLanguage(dto.body);
     const toAttach = await resolveForumAttachments(
       this.storage,
       actor.id,
