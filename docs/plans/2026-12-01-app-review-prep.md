@@ -24,7 +24,7 @@ yayınlanır. Toplulukta kelime filtresi ve şikâyet bildirimi var; koşullar u
 | 1.2 Kullanıcı içeriği: şikâyet | ✅ | Gönderi/yanıt → Diğer işlemler → Şikâyet et; admin gizler, kullanıcıyı askıya alır/yasaklar. Yeni şikâyet odanın yöneticilerine ve ADMIN, SUPER_ADMIN, MODERATOR hesaplarına bildirim olarak düşer (2027-01-01, API deploy) |
 | 1.2 Kullanıcı içeriği: kullanıcı engelleme | ✅ (2026-12-01) | Gönderi/yanıt → Diğer işlemler → Kullanıcıyı engelle; Ayarlar → Engellenen kullanıcılar |
 | 1.2 Kötü içerik için kullanım koşulları | ✅ | Kullanım Koşulları: "Uygunsuz içeriğe ve taciz eden… kullanıcılara hiçbir hoşgörü gösterilmez" (2027-01-01, web deploy) |
-| 1.2 Kullanıcı içeriği: uygunsuz içerik filtresi | ✅ (2027-01-01, API deploy) | Küfür içeren gönderi, soru, cevap, yanıt ve anket şıkkı yayımlanmadan geri çevrilir (`forum-language.policy.ts`). Görselleri, profil ve çalışma odası adlarını, harfleri değiştirilmiş yazımları okumaz; onlar için şikâyet ve yönetici var. Apple'ın ret yazıları şikâyete 24 saatte müdahale bekliyor |
+| 1.2 Kullanıcı içeriği: uygunsuz içerik filtresi | ✅ (2027-01-01, API deploy) | Listedeki küfürlerden birini içeren gönderi, soru, cevap, yanıt ve anket şıkkı yayımlanmadan geri çevrilir (`forum-language.policy.ts`). Görselleri, profil ve çalışma odası adlarını, harfleri değiştirilmiş yazımları okumaz; onlar için şikâyet ve yönetici var. Apple'ın ret yazıları şikâyete 24 saatte müdahale bekliyor |
 | İzin metinleri | ✅ | Kamera, fotoğraf seçme ve fotoğraflara kaydetme; Türkçe + İngilizce (`app.config.ts`). Mikrofon ve konum istenmiyor |
 | Şifreleme beyanı | ✅ | `ITSAppUsesNonExemptEncryption: false` (her build'de soru sorulmaz) |
 | Reklam (AdMob) | ✅ İlk sürümde açık | Blog ve topluluk banner'ları; bugün ekranında isteğe bağlı ödüllü reklam → Coin. Premium, koç ve STAFF reklam görmez. Beyanlar: [`2026-12-03-ads-update-store-declarations.md`](./2026-12-03-ads-update-store-declarations.md) |
@@ -45,6 +45,11 @@ yayınlanır. Toplulukta kelime filtresi ve şikâyet bildirimi var; koşullar u
    `signup.pilot.enabled=false` yap, Render'da API'yi yeniden başlat (bayraklar süreç içinde önbellektedir, doğrudan SQL
    yazımı görünmez), `GET /v1/app/availability` → `signupWaitlist: false` gör. Web kaydı da aynı anda açılır. Önce
    geçerli `RESEND_API_KEY` girilir, yoksa doğrulama ve şifre sıfırlama postası gitmez.
+   Mobilde bot koruması bu sırada IP sınırı ve saatte 50 denemelik ortak şifreli kayıt tavanıdır
+   (`identity.auth_rate.mobile_signup_hourly_limit`, yeniden başlatınca geçerli olur). Tavan dolarsa gerçek kullanıcı da
+   bekler; Apple ve Google ile kayıt etkilenmez. Üretim build'lerinde App Check açık değil, bu yüzden
+   `MOBILE_ATTESTATION_MODE` `rate_limit_only` kalır: `enforced` mobilde girişi ve kaydı kapatır. İmzalı build'de
+   doğrulanınca geçilir (`docs/features/identity.md`, 2026-12-09).
 3. **Abonelik ürünü sürümle birlikte gönderilir.** İlk abonelik, uygulama sürümüyle aynı incelemeye girer:
    App Store Connect → sürüm sayfası → "In-App Purchases and Subscriptions" → `premium_monthly` seç.
 4. **Demo hesap (production).** Kayıt açık olsa da inceleme ekibine hazır bir öğrenci hesabı verilir: onboarding bitmiş,
@@ -80,8 +85,8 @@ AI: "Puhu" is an AI coach. Messages are sent to our AI provider to generate repl
 this is disclosed under the chat input with a link to the privacy policy.
 Email, phone, ID and payment details are masked before sending.
 
-Community (user-generated content): posts and replies that contain swearing are turned back before they are
-published. Each post and reply has "Diğer işlemler" (More actions) with "Şikâyet et" (Report) and
+Community (user-generated content): a word filter turns back posts and replies with common swear words before they
+are published. Each post and reply has "Diğer işlemler" (More actions) with "Şikâyet et" (Report) and
 "Kullanıcıyı engelle" (Block user). A report notifies our moderators, who hide content and suspend or ban users.
 A blocked member's posts and replies disappear for the blocker; blocks are listed and removable in
 Ayarlar → Engellenen kullanıcılar. Our Terms of Use, accepted at sign-up, state that there is no tolerance for
@@ -208,6 +213,7 @@ TestFlight'ta doğrulanacak. Mağazadaki iOS build 15 (`6dd354ce1`) aşağıdaki
 | Toplulukta kelime filtresi yoktu, şikâyet ekibe haber vermiyordu (1.2) | Küfürlü metin geri çevrilir; yeni şikâyet bildirim olarak düşer | API deploy; bildirimin telefonda şikâyet listesini açması yeni build |
 | Yanıtta çıkan iki cümlelik uyarı okunmadan kayboluyordu | Bildirim çubuğu metnin uzunluğu kadar kalır | Yeni iOS build |
 | Haftalık hikâyenin başlıklarında iOS harflerin üstünü kesiyordu | Satıra harfin sığacağı boşluk eklendi | Yeni iOS build |
+| Haftalık hikâyede ve analizdeki adım yolunda net noktayla yazılıyordu ("83.25") | Ortak biçimleyici, Türkçede virgül | Yeni iOS build + web deploy |
 | Web'de akıştan paylaşırken oda listesi masaüstünde tek satıra kırpılıyordu | Satır yalnız açılıp kapanırken kırpar | Web deploy |
 | Koşullarda uygunsuz içeriğe hoşgörü olmadığı yazmıyordu (1.2) | Cümle Türkçe ve İngilizce metne eklendi, sürüm 2027-01-01 | Web deploy, sonra API deploy |
 
