@@ -121,9 +121,18 @@ describe("SendEmailHandler", () => {
     const quota = new EmailQuotaExhaustedError(new Date("2026-12-30T00:00:00Z"));
     const { handler } = setup({ sendError: quota });
     const send = (graceUntil: string) =>
-      handler.handle({ to: "student@test.local", template: EmailTemplate.PAYMENT_DUNNING, variables: { graceUntil } });
+      handler.handle({ to: "student@test.local", template: EmailTemplate.PAYMENT_DUNNING, variables: { graceUntil } }, new Date("2026-12-29T12:00:00Z"));
     await expect(send("2026-12-30T05:59:00.000Z")).rejects.toBe(quota);
     await expect(send("2026-12-30T06:01:00.000Z")).rejects.toBeInstanceOf(RetryLaterError);
+  });
+
+  it("drops a failed-payment mail that a late worker picks up after its grace period", async () => {
+    const { handler, email } = setup();
+    const payload = { to: "student@test.local", template: EmailTemplate.PAYMENT_DUNNING, variables: { graceUntil: "2026-12-30T06:01:00.000Z" } };
+    await handler.handle(payload, new Date("2026-12-30T06:02:00Z"));
+    expect(email.sendTransactional).not.toHaveBeenCalled();
+    await handler.handle(payload, new Date("2026-12-30T06:00:00Z"));
+    expect(email.sendTransactional).toHaveBeenCalledOnce();
   });
 
   it("does not hold back mail that is useless the next day, or a failure that is not about the quota", async () => {

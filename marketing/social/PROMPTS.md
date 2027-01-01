@@ -67,5 +67,6 @@ to the right, completely bored.
 
 ---
 
-**Kurgu (ben yaparım):** `key-studio.mjs` ile zemin silinir, dosya `public/art/mz/` içindeki aynı adlı dosyanın yerine geçer,
+**Kurgu (ben yaparım):** `key-studio.mjs` ile zemin silinir, dosya `mz-` ön eki olmadan `public/art/mz/` içine konur
+(`mz-ogretmen.png` → `ogretmen.png`),
 kutusu `src/skits.ts` içindeki `MZ1_COSTUMES`te ayarlanır, `npm test` boyu ve ayak hizasını denetler, video yeniden üretilir.

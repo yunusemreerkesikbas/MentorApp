@@ -83,6 +83,9 @@ export class SendEmailHandler {
       followupDuePayloadSchema.parse(payload);
       return;
     }
+    const graceUntil = data.template === EmailTemplate.PAYMENT_DUNNING ? new Date(String(data.variables?.graceUntil)) : null;
+    // A failed-payment mail names the last day to pay, so it is wrong once that day has passed.
+    if (graceUntil && graceUntil <= now) return;
     const deliver = () => this.email.sendTransactional({
       to: data.to,
       template: data.template as EmailTemplate,
@@ -94,8 +97,7 @@ export class SendEmailHandler {
       await deliver().catch((error: unknown) => {
         if (!(error instanceof EmailQuotaExhaustedError) || !NEXT_DAY_TEMPLATES.has(data.template)) throw error;
         const retryAt = new Date(error.resetsAt.getTime() + MORNING_AFTER_RESET_MS);
-        // A failed-payment mail names the last day to pay, so it is wrong once that day has passed.
-        if (data.template === EmailTemplate.PAYMENT_DUNNING && new Date(String(data.variables?.graceUntil)) <= retryAt) throw error;
+        if (graceUntil && graceUntil <= retryAt) throw error;
         throw new RetryLaterError(error.message, retryAt);
       });
     }

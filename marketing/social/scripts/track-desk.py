@@ -61,7 +61,7 @@ for i, m in zip(ids, smooth):
         px, py = m @ (x, y, 1); assert -1 <= px <= 3841 and -1 <= py <= 2161, f"frame {i}: the crop leaves the picture at {px:.0f},{py:.0f}"
     cut = cv2.warpAffine(frames[i], m, (W, H), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
     enc.stdin.write(cv2.imencode(".jpg", cut, [cv2.IMWRITE_JPEG_QUALITY, 100])[1].tobytes())
-    if i % 6 == 0:
+    if (i - ids[0]) % 6 == 0:
         r, p = match(cut, x0 - o.left, y0 - o.top, min(W, x1 - o.left), min(H, y1 - o.top)); d = p - (r - (o.left, o.top)); d = d[np.linalg.norm(d, axis=1) < 15]
         drift.append(np.median(d, axis=0))
 enc.stdin.close(); assert enc.wait() == 0
