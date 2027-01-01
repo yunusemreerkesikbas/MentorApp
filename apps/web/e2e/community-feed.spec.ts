@@ -76,6 +76,22 @@ test("Akış: ?content=waiting çipi açık gelir, ?compose=question soru pencer
   await expect(page).not.toHaveURL(/compose=/);
 });
 
+test("Akış: paylaşırken açılan oda ve tür listeleri kırpılmadan görünür", async ({ page }) => {
+  // The row that grows open kept clipping afterwards, so on desktop the room list was one line tall.
+  await mockApi(page);
+  await page.route(/\/v1\/forum\/zones(\?|$)/, (route) =>
+    json(route, { items: [{ ...chatZone, myStatus: "ACTIVE" }, qaZone], page: 1, pageSize: 100, total: 2 }));
+  await page.goto("/topluluk/akis?compose=post");
+
+  await page.getByRole("button", { name: "Hedef kitle seç" }).click();
+  await expect(page.getByRole("listbox", { name: "Hedef kitle" })).toBeInViewport({ ratio: 0.99 });
+  await page.getByRole("option", { name: /Genel Sohbet/ }).click();
+  await expect(page.getByRole("button", { name: "Genel Sohbet", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Gönderi türü" }).click();
+  await expect(page.getByRole("listbox")).toBeInViewport({ ratio: 0.99 });
+});
+
 test("Gündem kalktı: eski bağlantı Akış'ın Popüler sekmesine kalıcı yönlenir", async ({ page }) => {
   const feedQueries = await mockApi(page);
   await page.goto("/topluluk/gundem");

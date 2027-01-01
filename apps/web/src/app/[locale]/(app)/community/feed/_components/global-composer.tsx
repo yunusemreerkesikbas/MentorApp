@@ -241,11 +241,11 @@ export function GlobalComposer({ onCreated }: { onCreated: () => void }) {
               {presentation.showAudience && presentation.showTypeSelector ? (
                 <motion.div
                   key="composer-options"
-                  initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
+                  // Clips only while it grows or shrinks: the room and type lists open out of this row.
+                  initial={reduceMotion ? false : { height: 0, opacity: 0, overflow: "hidden" }}
+                  animate={{ height: "auto", opacity: 1, transitionEnd: { overflow: "visible" } }}
+                  exit={{ height: 0, opacity: 0, overflow: "hidden" }}
                   transition={{ duration: reduceMotion ? 0 : 0.15, ease: [0.22, 1, 0.36, 1] }}
-                  className="overflow-hidden"
                 >
                   <div className="flex flex-wrap items-center gap-2 pb-1">
                     <AudienceSelector

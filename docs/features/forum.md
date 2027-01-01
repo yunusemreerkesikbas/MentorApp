@@ -76,6 +76,10 @@
   now returns the newest threads and reports `effectiveSort: recent`; the web note for that case says the last days were
   quiet instead of "nothing is trending". Later pages keep the sort their cursor started with.
 
+- **2027-01-01 — The room list in the web feed composer opens whole again.** On screens wider than a phone it was cut to
+  one line, because the row that grows open kept clipping afterwards. `global-composer.tsx` now clips only while the row
+  moves; `e2e/community-feed.spec.ts` measures both lists.
+
 - **2026-12-03 — APP-142 Community smoke test follow-up.** Android Community → Discover shows up to three
   recent unanswered questions. Open a row for its question or choose **Lend a hand** to open the existing
   unanswered feed. The card stays hidden when the list is empty. On web, use a post or reply action to
