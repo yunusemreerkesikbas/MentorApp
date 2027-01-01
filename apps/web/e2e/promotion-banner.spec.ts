@@ -466,7 +466,7 @@ test("süreli kampanya geçerlilik damgasını gösterir", async ({ page }) => {
           ...DISCOUNTED_OFFERS.offers["premium-monthly"]!.promotion!,
           id: "promo-dated",
           // This year: the stamp names the year only when the campaign ends in another one.
-          endsAt: `${new Date().getFullYear()}-10-31T20:59:59.000Z`,
+          endsAt: `${new Date().getUTCFullYear()}-10-31T20:59:59.000Z`,
         },
       },
     },
