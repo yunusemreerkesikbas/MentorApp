@@ -78,6 +78,12 @@ export class ForumModerationService {
   async report(actor: ThreadActor, dto: CreateReport): Promise<void> {
     await this.assertEnabled();
     const zoneId = await this.targetZoneVisible(dto.targetType, dto.targetId, actor.id);
+    // Read first: a repeated report tells nobody, so a failed read must not leave one saved.
+    const [slug, zoneModerators, staff] = await Promise.all([
+      this.zones.zoneSlug(zoneId),
+      this.zones.listOwnerAndMods(zoneId),
+      this.users.listIdsWithAnyRole(REPORT_ALERT_ROLES),
+    ]);
     const reportId = await this.reports.create({
       targetType: dto.targetType,
       targetId: dto.targetId,
@@ -86,13 +92,7 @@ export class ForumModerationService {
       reason: dto.reason,
       note: dto.note,
     });
-    if (!reportId) return;
-    const [slug, zoneModerators, staff] = await Promise.all([
-      this.zones.zoneSlug(zoneId),
-      this.zones.listOwnerAndMods(zoneId),
-      this.users.listIdsWithAnyRole(REPORT_ALERT_ROLES),
-    ]);
-    if (!slug) return;
+    if (!reportId || !slug) return;
     const event: ContentReported = {
       reportId,
       slug,

@@ -109,6 +109,18 @@ describe("ForumModerationService", () => {
     expect(events.emit).not.toHaveBeenCalled();
   });
 
+  it("saves nothing when the people to tell cannot be read, so the member can try again", async () => {
+    users.listIdsWithAnyRole.mockRejectedValueOnce(new Error("lookup failed"));
+    await expect(
+      svc(null).report(actor("u1"), {
+        targetType: ModerationTargetType.POST,
+        targetId: "p1",
+        reason: ReportReason.SPAM,
+      }),
+    ).rejects.toThrow("lookup failed");
+    expect(reports.create).not.toHaveBeenCalled();
+  });
+
   it("a non-moderator cannot read the zone queue", async () => {
     await expect(
       svc(ZoneRole.MEMBER).listZoneReports(actor("u1"), "z1", { page: 1, pageSize: 20 }),

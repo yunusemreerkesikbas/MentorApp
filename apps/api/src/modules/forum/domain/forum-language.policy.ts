@@ -3,7 +3,7 @@
  * ordinary study talk: "sikici" is "sıkıcı" typed without Turkish letters and "(aq)" is chemistry,
  * so neither is here, nor is the "kahpe" of the novel Vurun Kahpeye. A trailing "*" also takes the
  * suffixes Turkish adds; it is left out where a real word starts the same way (cunta, Slutsky,
- * Puştun). Pictures and disguised spellings are left to member reports.
+ * Puştun, niggardly). Pictures and disguised spellings are left to member reports.
  * ponytail: a list in code; move it to the config registry once moderators edit it themselves.
  */
 const BLOCKED_TERMS = [
@@ -12,11 +12,14 @@ const BLOCKED_TERMS = [
   "göt", "götü", "götüm", "götün", "götüne", "götünü", "götlek*", "götoş*", "götveren*",
   "ibne", "ibneler*", "ibnelik*", "ibnesi*", "kaltak*", "orosbu*", "orospu*", "pezevenk*", "piç*",
   "puşt", "puştlar*", "puştluk*",
-  "sikece*", "siker*", "sikey*", "sikicem*", "sikik*", "sikim*", "sikiş*", "sikiyim*", "siktiğ*", "siktir*",
+  "sikece*", "siker*", "sikey*", "sikicem*", "sikik*", "sikiş*", "sikiyim*", "siktiğ*", "siktir*",
   "sürtük*", "şerefsiz*", "taşak*", "taşşak*", "yarak*", "yarağ*", "yarrak*", "yarrağ*", "yavşak*",
   "asshole*", "bitch*", "bullshit*", "cunt", "cunts", "dickhead*", "faggot*", "fuck*", "motherfuck*",
-  "nigga*", "nigger*", "pussy", "shit", "shits", "shitty", "slut", "sluts", "slutty", "whore*",
+  "nigga", "niggas", "niggaz", "nigger*", "pussy", "shit", "shits", "shitty", "slut", "sluts", "slutty", "whore*",
 ];
+
+/** In capitals these are also everyday words ("SIKIM" is "sıkım"), so only Turkish lowercase reads them. */
+const TURKISH_CASE_ONLY = ["sikim*", "siktim", "siktin"];
 
 const WORD_CHARACTER = "[\\p{L}\\p{N}]";
 
@@ -27,7 +30,7 @@ function matcher(terms: string[]): RegExp {
   return new RegExp(`(?<!${WORD_CHARACTER})(?:${patterns.join("|")})`, "u");
 }
 
-const IN_TURKISH_CASE = matcher(BLOCKED_TERMS);
+const IN_TURKISH_CASE = matcher([...BLOCKED_TERMS, ...TURKISH_CASE_ONLY]);
 const IN_PLAIN_CASE = matcher(BLOCKED_TERMS.filter((term) => /^[a-z *]+$/.test(term)));
 
 /**
