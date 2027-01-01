@@ -11,7 +11,10 @@ export type PieceId =
   | "IR1"
   | "K1" | "K2"
   | "WS1" | "WS2" | "WS3" | "WR1"
-  | "DRP" | "DRK" | "DRH" | "DRY";
+  | "DRP" | "DRK" | "DRH" | "DRY"
+  | "TP1" | "MA1" | "KA1" | "TP2" | "TP3" | "KA2"
+  | "TP5" | "MA2" | "KA3" | "TP6" | "MA3" | "TP4"
+  | "MZ1";
 
 export type Format = "feed" | "story" | "reel" | "landscape";
 
@@ -23,6 +26,7 @@ export const SIZES: Record<Format, { width: number; height: number }> = {
 };
 
 // music: the bed baked into the mp4 (Igloo for the everyday reels, Balkan brass for Premium).
+// endCardFrom = durationInFrames: the video has no end card.
 export type Video = { fps: 30; durationInFrames: number; endCardFrom: number; coverFrame: number; music?: "reelIgloo" | "reelBalkan" };
 
 export type Piece = { id: PieceId; format: Format; title: string; cards?: number; video?: Video };
@@ -86,6 +90,20 @@ export const PIECES: Piece[] = [
   { id: "DRK", format: "reel", title: "Kendi dünyası · Kariyer Puhu'ları reel", video: { fps: 30, durationInFrames: 240, endCardFrom: 180, coverFrame: 150 } },
   { id: "DRH", format: "reel", title: "Kendi dünyası · Haftalık hikâye reel", video: { fps: 30, durationInFrames: 360, endCardFrom: 300, coverFrame: 240 } },
   { id: "DRY", format: "reel", title: "Kendi dünyası · Yanlış Defterim reel", video: { fps: 30, durationInFrames: 360, endCardFrom: 300, coverFrame: 240 } },
+  // "Puhu oynuyor" skits (spec docs/plans/2026-12-24-social-espri-series-design.md; beats in skits.ts). TP reaction, MA real desk, KA carousel.
+  { id: "TP1", format: "reel", title: "Tepki · Annem kapıyı açınca ben", video: { fps: 30, durationInFrames: 216, endCardFrom: 216, coverFrame: 12 } },
+  { id: "MA1", format: "reel", title: "Masa · Sen çözerken ben", video: { fps: 30, durationInFrames: 192, endCardFrom: 192, coverFrame: 70 } },
+  { id: "KA1", format: "feed", title: "Kaydırmalı · Bu 5 kişi", cards: 7 },
+  { id: "TP2", format: "reel", title: "Tepki · 1 Ocak'ta ben", video: { fps: 30, durationInFrames: 236, endCardFrom: 236, coverFrame: 62 } },
+  { id: "TP3", format: "reel", title: "Tepki · Molam 5 dakikaydı", video: { fps: 30, durationInFrames: 194, endCardFrom: 194, coverFrame: 156 } },
+  { id: "KA2", format: "feed", title: "Kaydırmalı · Başlamamak için 5 sebep", cards: 7 },
+  { id: "TP5", format: "reel", title: "Tepki · Anlaşıldı mı?", video: { fps: 30, durationInFrames: 190, endCardFrom: 190, coverFrame: 40 } },
+  { id: "MA2", format: "reel", title: "Masa · Yeni defterin ilk sayfası", video: { fps: 30, durationInFrames: 216, endCardFrom: 216, coverFrame: 60 } },
+  { id: "KA3", format: "feed", title: "Kaydırmalı · Öğrenci dili sözlüğü", cards: 7 },
+  { id: "TP6", format: "reel", title: "Tepki · Kütüphanede cips açan ben", video: { fps: 30, durationInFrames: 204, endCardFrom: 204, coverFrame: 40 } },
+  { id: "MA3", format: "reel", title: "Masa · Cevabından eminken", video: { fps: 30, durationInFrames: 206, endCardFrom: 206, coverFrame: 80 } },
+  { id: "TP4", format: "reel", title: "Tepki · Deneme sonucu açılırken ben", video: { fps: 30, durationInFrames: 238, endCardFrom: 238, coverFrame: 84 } },
+  { id: "MZ1", format: "reel", title: "Mezun 1 · Evde çalışan mezunun günü", video: { fps: 30, durationInFrames: 234, endCardFrom: 234, coverFrame: 100 } },
 ];
 
 export const compositionIds = (p: Piece): string[] =>
@@ -97,7 +115,7 @@ export type GuideProps = { guides: boolean; safe: boolean };
 export const EXPORT_PROPS: GuideProps = { guides: false, safe: false };
 export const STUDIO_PROPS: GuideProps = { guides: true, safe: false };
 
-// What every piece component receives. Carousel cards (F4, K1, K2) also get `card` (1-based).
+// What every piece component receives. Carousel cards (F4, K1, K2, KA1–KA3) also get `card` (1-based).
 export type PieceProps = GuideProps & { card?: number };
 
 // Sticker guides are a Studio preview aid; a render never shows them.

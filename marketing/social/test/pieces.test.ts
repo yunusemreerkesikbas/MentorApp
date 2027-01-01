@@ -4,13 +4,16 @@ import { BEAT, compositionIds, EXPORT_PROPS, guideVisible, PIECES, SIZES, STUDIO
 
 const byId = (id: PieceId) => PIECES.find((p) => p.id === id)!;
 
-it("lists the 15 launch pieces in posting-plan order, then the 6 Premium pieces, T1, then the feature ads (wave 1, then the wave 2 reels)", () => {
+it("lists the 15 launch pieces in posting-plan order, then the 6 Premium pieces, T1, then the feature ads (wave 1, then the wave 2 reels), then the skits", () => {
   expect(PIECES.map((p) => p.id)).toEqual([
     "F1", "F2", "F3", "F4", "F5", "F6", "S1", "S2", "S3", "S4", "R1", "R2", "R3", "X1", "L1",
     "PF1", "PF2", "PS1", "PS2", "PR1", "PR2", "T1", "T1P",
     "IF1", "IF2", "IF3", "IF4", "IF5", "IF6", "IS1", "IS2", "IS3", "IS4", "IS5", "IS6", "IR1",
     "K1", "K2", "WS1", "WS2", "WS3", "WR1",
     "DRP", "DRK", "DRH", "DRY",
+    "TP1", "MA1", "KA1", "TP2", "TP3", "KA2",
+    "TP5", "MA2", "KA3", "TP6", "MA3", "TP4",
+    "MZ1",
   ]);
 });
 
@@ -61,8 +64,11 @@ it("pins the reel timings", () => {
 it("holds every end card for 2 s on the beat grid, with the cover inside the video", () => {
   for (const p of PIECES.filter((x) => x.video)) {
     const v = p.video!;
-    expect(v.durationInFrames - v.endCardFrom, p.id).toBeGreaterThanOrEqual(60);
-    expect(v.endCardFrom % BEAT, p.id).toBe(0);
+    // endCardFrom at the very end = no end card (the skits).
+    if (v.endCardFrom !== v.durationInFrames) {
+      expect(v.durationInFrames - v.endCardFrom, p.id).toBeGreaterThanOrEqual(60);
+      expect(v.endCardFrom % BEAT, p.id).toBe(0);
+    }
     expect(v.coverFrame, p.id).toBeGreaterThanOrEqual(0);
     expect(v.coverFrame, p.id).toBeLessThan(v.durationInFrames);
   }

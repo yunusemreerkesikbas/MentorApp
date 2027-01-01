@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDatabase } from "../src/database/drizzle";
 import { ResendBudgetService } from "../src/shared/adapters/email/resend-budget.service";
 import { EmailTemplate } from "../src/shared/notifications/constants";
+import { EmailQuotaExhaustedError } from "../src/shared/ports/email.port";
 import { assertLocalTestDatabase } from "./database-target";
 
 describe("daily Resend capacity across workers", () => {
@@ -50,5 +51,21 @@ describe("daily Resend capacity across workers", () => {
     await expect(budget.reserve(EmailTemplate.SIGNUP_INVITATION)).rejects.toThrow("budget exhausted");
     await budget.reserve(EmailTemplate.RESET_PASSWORD);
     await expect(budget.reserve(EmailTemplate.RESET_PASSWORD)).rejects.toThrow("budget exhausted");
+  });
+
+  it("says when the next UTC day starts, both for a pause and for a used-up day", async () => {
+    await pool.query("truncate notification_resend_daily_usage");
+    const refuse = () => budget.reserve(EmailTemplate.SIGNUP_INVITATION).catch((error: unknown) => error);
+    limit = 1;
+    reserve = 0;
+    await budget.reserve(EmailTemplate.SIGNUP_INVITATION);
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T23:59:59.990Z") });
+    const usedUp = await refuse();
+    limit = 0;
+    const paused = await refuse().finally(() => vi.useRealTimers());
+    for (const error of [paused, usedUp]) {
+      expect(error).toBeInstanceOf(EmailQuotaExhaustedError);
+      expect((error as EmailQuotaExhaustedError).resetsAt).toEqual(new Date("2027-01-01T00:00:00Z"));
+    }
   });
 });

@@ -26,6 +26,19 @@ export const ART = {
   night: "art/puhu-night.png",
   host: "art/puhu-host.png",
   wave: "art/puhu-wave.png",
+  // Skits: the app's 1024 px poses. All share one box and one foot line (body x 90–934, y 58–928), so swapping never jumps.
+  motionRest: "art/motion/rest.png",
+  motionGazeLeft: "art/motion/gaze-left.png",
+  motionGazeRight: "art/motion/gaze-right.png",
+  motionLookDown: "art/motion/look-down.png",
+  motionBlink: "art/motion/blink.png",
+  motionTalkClosed: "art/motion/talk-closed.png",
+  // The promo film's empty study room (941x1672, the owner's ChatGPT start frame for clip K5).
+  roomStudy: "art/room-study.webp",
+  // MZ1's costumes. New art keeps these names; its box is set in skits.ts (MZ1_COSTUMES).
+  mzTeacher: "art/mz/ogretmen.png",
+  mzHandyman: "art/mz/tamirci.png",
+  mzDoctor: "art/mz/doktor.png",
   // Feature ads ("Puhu iş başında"): Higgsfield renders, keyed with art-source.local/social/tools.
   koruma: "art/b1-koruma.png",
   navigasyon: "art/b2-navigasyon.png",
@@ -107,6 +120,12 @@ export type ArtKey = keyof typeof ART;
 
 // Video clips under public/, kept apart from ART because sharp can't read them.
 export const CLIPS = {
+  // Mixkit 4533, Mixkit Stock Video Free License (README "Stock clips"): 1080x1920 cut from the 4K file, 6,6 s, tripod.
+  ma1Desk: "art/ma/desk-mixkit-4533.mp4",
+  // Mixkit 99888, same licence: 155 frames, camera movement taken out by scripts/track-desk.py. The pen lifts at 134.
+  ma2Desk: "art/ma/desk-mixkit-99888.mp4",
+  // A later stretch of 4533 (16,5–21,0 s): the hand writes, then pulls back at frame 117.
+  ma3Desk: "art/ma/desk-mixkit-4533-b.mp4",
   // 121 frames at 24 fps (5.04 s), seamless, KlingAI mark already cropped. Ground #020B26.
   premiumFlight: "art/puhu-premium-flight-loop.mp4",
   // Owner's Kling clip, 720x1280, 121 frames at 24 fps: crouch, jump out the top, hero landing (~2.2 s), pose.
@@ -125,6 +144,9 @@ export const CLIPS = {
 
 // Audio under public/: T1's music, the Igloo cut (120 BPM, 62 s; source and bar map in the spec).
 export const SOUND = {
+  // The app's own study-room sounds (Pixabay Content License, sources in apps/web/public/audio/README.md): rain, lo-fi.
+  homeAmbience: "audio/home-ambience.mp3",
+  homeMusic: "audio/home-music.mp3",
   t1Music: "audio/t1-music.mp3",
   // Reel beds: the T1 120 BPM cuts (Pixabay Content License, no Content ID). Drop at 8,0 s in both.
   reelIgloo: "audio/reel-igloo.mp3", // NickPanek "Dirty Igloo" (pixabay 318363)

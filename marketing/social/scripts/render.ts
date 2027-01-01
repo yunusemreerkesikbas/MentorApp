@@ -37,8 +37,12 @@ try {
       if (!composition) continue;
       const common = { composition, serveUrl, inputProps, puppeteerInstance: browser };
       if (piece.video) {
-        await renderMedia({ ...common, codec: "h264", outputLocation: path.join(dir, `${piece.id}.mp4`) });
+        // The defaults (JPEG quality 80, crf 18) cost about half of the fine detail in a filmed background.
+        await renderMedia({ ...common, codec: "h264", crf: 12, jpegQuality: 100, colorSpace: "bt709", outputLocation: path.join(dir, `${piece.id}.mp4`) });
         await renderStill({ ...common, frame: piece.video.coverFrame, output: path.join(dir, `${piece.id}-cover.png`) });
+      } else if (piece.cards) {
+        // TikTok refuses PNG in photo posts.
+        await renderStill({ ...common, imageFormat: "jpeg", jpegQuality: 95, output: path.join(dir, `${composition.id}.jpg`) });
       } else {
         await renderStill({ ...common, output: path.join(dir, `${composition.id}.png`) });
       }

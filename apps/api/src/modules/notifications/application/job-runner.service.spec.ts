@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { JobStatus, JobName } from "../../../shared/notifications/constants";
+import { RetryLaterError } from "../domain/job-handler";
 import { JobRunnerService } from "./job-runner.service";
 import type { JobRow } from "../infrastructure/job.repository";
 
@@ -48,6 +49,27 @@ describe("JobRunnerService", () => {
     expect(result.processed).toBe(1);
     expect(result.completed).toBe(1);
     expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["the time a handler asked for", new RetryLaterError("quota used up", new Date("2026-12-30T06:00:00Z")), new Date("2026-12-30T06:00:00Z")],
+    ["the normal backoff after any other error", new Error("provider down"), undefined],
+  ])("retries at %s", async (_case, error, retryAt) => {
+    const job = makeJob();
+    const jobs = {
+      quarantineInterrupted: vi.fn().mockResolvedValue([]),
+      claimBatch: vi.fn().mockResolvedValueOnce([job]).mockResolvedValue([]),
+      markFailed: vi.fn().mockResolvedValue(true),
+    };
+    const db = {
+      transaction: async <T>(cb: (tx: unknown) => Promise<T>) =>
+        cb({ execute: async () => undefined }),
+    } as never;
+    const runner = new JobRunnerService(db, jobs as never, config as never);
+    runner.registerHandler(JobName.SEND_EMAIL, vi.fn().mockRejectedValue(error));
+
+    expect((await runner.processBatch(10)).failed).toBe(1);
+    expect(jobs.markFailed).toHaveBeenCalledWith(expect.anything(), job, error.message, retryAt);
   });
 
   it("marks unknown job names as dead", async () => {

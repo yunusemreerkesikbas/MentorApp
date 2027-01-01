@@ -5,6 +5,10 @@ export type Caption = { text: string; alt: string | string[]; tags?: string; ad?
 export const HASHTAGS = "#kpss #yks #lgs #ales #dgs #sınavahazırlık #dersçalış #puhukoç";
 // Feature ads are YKS-heavy (owner, 2026-11-10).
 export const SERIES_TAGS = "#yks #tyt #ayt #sınavahazırlık #dersçalış #puhukoç";
+// The skits: five tags at most, YKS first (spec 2026-12-24).
+export const SKIT_TAGS = "#yks #tyt #dersçalışma #sınavahazırlık #puhukoç";
+// "Puhu mezuna kaldı". Never #mezuntayfa or #mezuniyet: those are high-school graduation parties.
+export const MZ_TAGS = "#yks #yks27 #yksmezun #mezunsenesi #puhukoç";
 // Meta's limit for the headline under an ad creative.
 export const AD_HEADLINE_MAX = 40;
 const AD_BUTTON = "Daha Fazla Bilgi";
@@ -246,6 +250,95 @@ export const CAPTIONS: Partial<Record<PieceId, Caption>> = {
   WR1: {
     text: "Bir pencere hâlâ karanlık: seninki. 🌙\nIşığı yak, yerin hazır: puhukoc.com",
     alt: "Karanlık bir pencere ve \"Bir pencere hâlâ karanlık.\" yazısı. Işık yanıyor: pencerede elinde fenerle zıplayan Puhu görünüyor, \"Işığı yak. Yerin hazır!\" yazısı damgalanıyor. Sonda el sallayan Puhu, PuhuKoç logosu ve puhukoc.com.",
+  },
+  TP1: {
+    text: "Bu odada yalnızca ders çalışılıyor. 📖\nSen yakalanınca ne yapıyorsun?",
+    alt: "\"Annem kapıyı açınca ben\" yazısı. Puhu çalışma masasında telefona bakıp kahkaha atıyor. Kapı kolu dönünce telefonu fırlatıp kitabın arkasına geçiyor. Kapıda elinde meyve tabağıyla annesi: \"Meyve getirdim.\" Sonra: \"Kitabın ters.\" Puhu gözünü kırpıp kitabı düzeltiyor.",
+    tags: SKIT_TAGS,
+  },
+  MA1: {
+    text: "Bir tuş daha bastı, saydım. 🧮\nEli hesap makinesine giden arkadaşını etiketle.",
+    alt: "\"Sen çözerken ben\" yazısı. Gerçek bir masada bir el hesap makinesine basıyor. Masanın üstünde duran Puhu: \"Şey… Sınavda hesap makinesi yok.\" El bir tuşa daha basıyor, sonra kâğıda dönüp elle yazmaya başlıyor.",
+    tags: SKIT_TAGS,
+  },
+  KA1: {
+    text: "4 numara şu an uyanık. 🌙\nGrubunu etiketle, herkes numarasını yazsın.",
+    alt: [
+      "Mavi zeminde \"Her çalışma grubunda bu 5 kişi var\" yazısı. Altında dedektif, koruma, kaptan, uykusuz ve kahkaha atan beş Puhu.",
+      "1. Dedektif: \"Yanlışın hangi satırda başladığını bulur.\" Büyüteçli Puhu ve mesajı: \"3. satırda eksi kaybolmuş.\"",
+      "2. Koruma: \"Telefonları toplar, kendi telefonu cebinde.\" Takım elbiseli Puhu elini kaldırmış, mesajı: \"Telefonlar masaya!\" Altında \"telefondan gönderildi\" yazıyor.",
+      "3. Kaptan: \"Programı yapar, ilk gün kendisi geç kalır.\" Haritalı Puhu ve iki mesajı: dün 21.40'ta \"9’da herkes masada!\", bugün 09.35'te \"5 dakikaya oradayım.\"",
+      "4. Gece vardiyası: \"Grup uyurken soru atar.\" Takkeli, kahveli Puhu ve 02.14'te attığı mesaj: \"Şu soruya bakan var mı?\"",
+      "5. Neşe kaynağı: \"Molayı uzatır, kimse kızamaz.\" Kahkaha atan Puhu ve mesajı: \"Son bir video izletiyorum.\" Altında \"4. kez\" yazıyor.",
+      "Sarı zeminde \"Sen hangisisin?\" sorusu ve beş kişinin numaralı listesi. Altta \"Numaranı yaz, 4 numarayı etiketle.\" ve PuhuKoç logosu.",
+    ],
+    tags: SKIT_TAGS,
+  },
+  TP2: {
+    text: "Liste hazır, çerçeveletiyorum. 🖼️\nSenin listende tek madde kalsa hangisi kalırdı?",
+    alt: "\"1 Ocak'ta ben\" yazısı. Kaptan şapkalı Puhu uzayıp giden listesini gösteriyor: 05.00 uyanış, 400 soru, 3 deneme, telefon yok. \"2 Ocak'ta ben\": uykulu Puhu elinde kahveyle duruyor, liste altın çerçevede: \"Liste çok güzel olmuştu.\" \"3 Ocak'ta ben\": küçük bir kâğıtta tek satır, \"25 dakika\". Yanına tik geliyor, Puhu zıplıyor: \"Bu oldu!\"",
+    tags: SKIT_TAGS,
+  },
+  TP3: {
+    text: "Saat bana bakıyor, ben ona bakmıyorum. 🙈\nSenin en uzun 5 dakikan kaç dakikaydı?",
+    alt: "\"Molam 5 dakikaydı\" yazısı. Puhu loş odada masadaki kırmızı rakamlı mola saatine bakıyor. Saat 5 dakikadan hızla ilerliyor. Puhu gözlerini kapatıyor: \"Bakmazsam geçmez.\" Tek gözünü açtığı an saat 47 dakika oluyor. Puhu gözünü hemen geri kapatıyor.",
+    tags: SKIT_TAGS,
+  },
+  KA2: {
+    text: "Altıncı sebebi arıyorum. 🔍\nSeninkini yorumlara yaz.",
+    alt: [
+      "Sarı zeminde \"Bugün başlamamak için 5 sebep\" yazısı. Lacivert ceketli Puhu elindeki çubukla yazıyı gösteriyor.",
+      "1. sebep: \"Saat 14.07. Tam saat değil.\" Puhu gözlüğünün üstünden bakıyor, yanında 14.07'yi gösteren kırmızı rakamlı bir saat var.",
+      "2. sebep: \"Masamı topladım. Bozmaya kıyamadım.\" Takım elbiseli Puhu tertemiz masanın arkasında elini kaldırmış, kimseyi yaklaştırmıyor.",
+      "3. sebep: \"Kalemleri renk sırasına dizdim. Yoruldum.\" Gökkuşağı sırasında dizilmiş kalemlerin arkasında Puhu yorgun yorgun yüzünü tutuyor.",
+      "4. sebep: \"Önce bir motivasyon videosu. Sonra bir tane daha.\" Gözleri parlayan Puhu'nun arkasında üst üste açılmış video pencereleri.",
+      "5. sebep: \"Yarın pazartesi.\" Puhu, üstünde PAZARTESİ yazan takvim yaprağının arkasından göz kırpıyor.",
+      "Mavi zeminde \"Sebep kalmadı. 25 dakikaya var mısın?\" yazısı. Düdüklü Puhu seni gösteriyor. Altta PuhuKoç logosu.",
+    ],
+    tags: SKIT_TAGS,
+  },
+  TP5: {
+    text: "Kafamı salladım, artık geri dönüş yok. 🫡\nYanında oturan arkadaşını etiketle.",
+    alt: "\"Anlaşıldı mı?\" yazısı. Formüllerle dolu bir tahtanın önünde Puhu ve sıra arkadaşı kendinden emin kafa sallıyor: \"Anlaşıldı!\" Bir saniye sessizlik oluyor, gözleri birbirine kayıyor. Puhu soruyor: \"Ne anladık?\"",
+    tags: SKIT_TAGS,
+  },
+  MA2: {
+    text: "Defterin 1 sayfası kullanıldı, tertemiz. 📓\nKaç yarım defterin var?",
+    alt: "\"Yeni defterin ilk sayfası\" yazısı. Gerçek bir el spiralli deftere özenle yazıyor. Defterin üstünde duran Puhu nefesini tutuyor: \"Nefes alma.\" Kalem kâğıttan kalkıyor. Puhu: \"Bir harf kaydı. Yeni defter alıyoruz.\"",
+    tags: SKIT_TAGS,
+  },
+  KA3: {
+    text: "Sözlüğün ilk baskısı. 📚\nBir kelime de sen ekle.",
+    alt: [
+      "Mavi zeminde \"Öğrenci dili sözlüğü\" yazısı. Papyonlu Puhu kollarını açmış, sözlüğü tanıtıyor.",
+      "\"Hiç çalışmadım.\" Anlamı: Konuyu iki kere bitirdim. Puhu üst üste duran kitapların arkasından göz kırpıyor.",
+      "\"Beş dakikaya başlıyorum.\" Anlamı: Önce duş, sonra çay, sonra bakarız. Takkeli Puhu elinde kupasıyla duruyor.",
+      "\"Not var mı?\" Anlamı: Defterim var, içi boş. Dedektif Puhu büyütecini kaldırmış, önünde bomboş bir defter duruyor.",
+      "\"Kolaydı.\" Anlamı: Son soruyu hâlâ düşünüyorum. Puhu'nun gözlüğü başından fırlamış, gözleri kocaman açık.",
+      "\"Yarın erken kalkıyoruz.\" Anlamı: Alarm kurmak bedava. Kaptan şapkalı Puhu'nun yanında 05.00'i gösteren kırmızı rakamlı bir saat var.",
+      "Sarı zeminde \"Bir kelime de sen ekle.\" yazısı ve boş bırakılmış bir sözlük satırı. Puhu elindeki çubukla boş satırı gösteriyor. Altta PuhuKoç logosu.",
+    ],
+    tags: SKIT_TAGS,
+  },
+  TP6: {
+    text: "Paket hâlâ açılıyor. 🤫\nKütüphaneye birlikte gittiğin arkadaşını etiketle.",
+    alt: "\"Kütüphanede cips açan ben\" yazısı. Puhu karanlık kütüphanede cips paketini açıyor, ekranda kocaman \"HIŞIRRR\" yazıyor. Sessizlikte raflardan çift çift gözler açılıyor, hepsi ona bakıyor. Puhu cipsi gagasına koyuyor: \"Ağzımda eriyene kadar bekleyeceğim.\"",
+    tags: SKIT_TAGS,
+  },
+  MA3: {
+    text: "Sormasam olmazdı. 👀\nDoğru cevabı değiştirdiğin oldu mu?",
+    alt: "\"Cevabından eminken\" yazısı. Gerçek bir el kâğıda cevabını yazıyor. Masanın üstünde duran Puhu soruyor: \"Emin misin?\" El kalemi kaldırıp geri çekiliyor. Puhu: \"Ben de değilim, sadece sordum.\"",
+    tags: SKIT_TAGS,
+  },
+  TP4: {
+    text: "Çay demlendi, hâlâ bakmadım. 🫖\nSonuca ilk kim bakıyor: sen mi, arkadaşın mı?",
+    alt: "\"Deneme sonucu açılırken ben\" yazısı. Puhu'nun gözleri sıkıca kapalı: \"Söyleme.\" Yanındaki ekranda \"Sonuç hazır\" yazınca tek gözünü açıyor: \"Dur, söyle.\" Sonra yine kapatıyor: \"Yok, önce çay.\" Son karede Puhu elinde kupasıyla duruyor, sonuç hâlâ açılmamış.",
+    tags: SKIT_TAGS,
+  },
+  MZ1: {
+    text: "Bugün üç meslek yaptım, paragraf hâlâ duruyor. 🧰\n\"Evdesin ya\" diye başlayan en son cümleyi yaz.",
+    alt: "\"Puhu mezuna kaldı · 1\" etiketi ve \"Evde çalışan mezunun günü\" yazısı. Puhu masasında boş bir soru kâğıdına başlamak üzere. Evden bir ses geliyor: \"Evdesin ya, kardeşine ders anlat.\" Puhu bir anda tahtalı öğretmen oluyor. \"Şu rafı da tak.\": baretli tamirci, raf başının üstünde sallanıyor. \"Tansiyonumu da ölç.\": beyaz önlüklü doktor. Akşam masasına dönüyor, kâğıt hâlâ boş: \"Nerede kalmıştım?\" Ses yine geliyor: \"Evdesin ya…\" Puhu kameraya bakakalıyor, arkasında taktığı raf düşüyor.",
+    tags: MZ_TAGS,
   },
 };
 CAPTIONS.T1P = CAPTIONS.T1; // the post cut of the same film
