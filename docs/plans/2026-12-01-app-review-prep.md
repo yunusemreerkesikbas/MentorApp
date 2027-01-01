@@ -214,7 +214,8 @@ TestFlight'ta doğrulanacak. Mağazadaki iOS build 15 (`6dd354ce1`) aşağıdaki
 `app.config.ts` değiştiği için runtime fingerprint iki platformda da değişir: OTA eski build'lere ulaşmaz.
 
 **Build 16 ile iPhone'da bakılacaklar:** haftalık hikâye, seans kartı ve hedef panosunda "Görüntüyü Kaydet";
-karşılama videosu; Apple ve Google ile giriş; sandbox satın alma ve geri yükleme; ödüllü reklam.
+haftalık hikâyede başlıkların üstü kesilmiyor mu; karşılama videosu; Apple ve Google ile giriş; sandbox satın alma ve
+geri yükleme; ödüllü reklam.
 
 **Göndermeden önce sahibin kapatacakları:**
 
@@ -223,6 +224,9 @@ karşılama videosu; Apple ve Google ile giriş; sandbox satın alma ve geri yü
 2. **Deploy.** Önce web, sonra API (§2.5).
 3. **Moderasyon hesabı.** Şikâyeti görüp içeriği gizlemek için production'da ADMIN, SUPER_ADMIN veya MODERATOR rolünde bir
    hesap gerekir; telefona bildirim için o hesapla uygulamada bildirimler açılır. Apple şikâyete 24 saatte müdahale bekliyor.
-4. **App Store Connect.** Açıklamadan "KOÇUNLA BAĞLAN" bölümünü sil (ASO belgesi), §3'teki yeni review notunu yapıştır,
-   taslaktaki eski build yerine düzeltmeleri taşıyan yeni build'i ekle, "Manually release this version" seç.
+4. **App Store Connect.** Sekiz yeni ekran görüntüsü 2027-01-01'de yüklendi; 1.0 sürümü bunun için taslak gönderimden
+   çıkarıldı, Premium Aylık ve grubu taslakta duruyor. Açıklamadan "KOÇUNLA BAĞLAN" bölümünü sil (ASO belgesi), §3'teki
+   yeni review notunu yapıştır, sürümdeki build 11 yerine düzeltmeleri taşıyan yeni build'i ekle, "Manually release this
+   version" seç.
 5. **Kayıt.** Gönderimden hemen önce aç (§2.2).
+6. **Gönderim.** "Add for Review" ile sürümü aynı taslağa al ve gönder.
