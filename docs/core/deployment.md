@@ -28,6 +28,21 @@ incidents. A new release still cannot start without a database. An existing manu
 Render service does not automatically inherit Blueprint changes. Do not use `/` or `/tr` for web
 probes: each SSR document otherwise performs fresh availability and coach-status API reads.
 
+### Cloudflare cache rule for resized images
+
+Set by hand under Caching > Cache Rules (added 2026-12-29); it is not in the repository. Without it every
+`/_next/image` request reaches the 512 MB web service, where a burst of resizes can use up the memory.
+
+- **Name:** `Cache optimized images`
+- **Match:** `(http.host eq "puhukoc.com" and http.request.uri.path eq "/_next/image" and any(http.request.headers["accept"][*] contains "image/webp"))`
+- **Then:** Eligible for cache; Browser TTL: Respect origin TTL.
+
+Keep the `accept` condition: the same URL returns JPEG or PNG to clients without WebP, and only the WebP
+version may be cached. Without the Browser TTL setting, Cloudflare tells browsers to keep a 404 for four hours.
+Give a replaced image a new file name. A reused path can show the old picture for several hours: Cloudflare,
+Next.js and the browser each keep a copy for up to four, and a Cloudflare purge clears only its own.
+Check: request an image twice with `Accept: image/webp`; the second answer has `cf-cache-status: HIT`.
+
 ### Database quota (Neon Free)
 
 Neon Free gives 100 CU-hours a month. At our fixed 0.25 CU that is 400 awake hours, and the database sleeps
