@@ -50,6 +50,8 @@ context helpers (`withUserContext` / `withServiceContext`).
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2027-01-01 Mobile signup entries.** In invite-only mode the waitlist shows "I have an invite" only when Apple or Google sign-in is available on the phone, because an invite is redeemed with one of them. The coach entry on the welcome screen and in the signup form follows `availability.coachSignup`, as on the web. Until the four `APPLE_*` variables are set on Render, iPhone offers neither provider. See `useSocialProviders` in `social-auth-buttons.tsx`, `waitlist.tsx`, `welcome.tsx` and `signup.tsx`.
+
 - **2026-12-15 Mobile startup.** On app launch, one centered, labeled loading indicator appears while the entry route restores the session and checks availability. A failed session restore still offers a retry. See `apps/mobile/src/app/index.tsx` and `apps/mobile/src/app/_layout.tsx`.
 
 - **2026-12-13 Study Room authentication return.** Open a table invitation while signed out and sign in with email or Google to resume the invite. Google sign-in accepts the localized invitation path with a valid room code and carries it back to sign-in if authentication fails. Registration availability and onboarding still apply. See `google-auth.service.ts`, `auth.controller.ts`, and `post-auth-destination.ts`.

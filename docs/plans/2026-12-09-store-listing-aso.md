@@ -70,9 +70,6 @@ Hedef şehrini, bölümünü ve fotoğraflarını panoya as. Panoyu kilit ekran�
 TOPLULUK
 Takıldığın soruyu sor, başkalarının sorusuna el uzat.
 
-KOÇUNLA BAĞLAN
-Bir koçla çalışıyorsan davet koduyla bağlan. Koçun planını ve haftalık raporunu görür.
-
 PUHU PREMIUM
 • 7/24 yapay zekâ koçun Puhu ve anında geri bildirim
 • Her güne, ruh haline ve seansa özel Puhu notu
@@ -132,7 +129,10 @@ metinde doğal geçiyor; ayrıca tekrar eklenmedi (Play anahtar kelime yığın�
 1. ~~Alt başlık~~: A seçildi (2026-12-09).
 2. ~~Açıklamadaki her özellik ilk sürümde açık mı~~: hepsi açık (2026-12-09).
    Liste: Puhu ile haftalık plan, zaman çizelgesi, çalışma masası, Yanlış Defterim tekrar günü, deneme ekleme ve
-   analiz, haftalık hikâye, hedef panosu ve kilit ekranı, topluluk, koç davet kodu.
+   analiz, haftalık hikâye, hedef panosu ve kilit ekranı, topluluk.
+   **2027-01-01, sahip kararı:** canlıda insan koçluğu kapalı (`/v1/app/availability` → `humanCoaching: false`), bu yüzden
+   "KOÇUNLA BAĞLAN" bölümü açıklamadan çıktı (2.3). App Store Connect'teki metinden de silinir. Koçluk açılınca
+   TOPLULUK'tan sonra geri gelir: "Bir koçla çalışıyorsan davet koduyla bağlan. Koçun planını ve haftalık raporunu görür."
 3. Ücretsiz deneme: 7 gün (2026-12-09). Konsoldan doğrulanacak, yukarıdaki kontrol notuna bak.
    2026-12-09 kontrol: App Store Connect'te tek abonelik var (`premium_monthly`, Ready for Review) ve **tanıtım
    teklifi yok**. Aynı gün kuruldu: `premium_monthly` için tanıtım teklifi, ücretsiz 1 hafta, 9 Ara 2026'dan

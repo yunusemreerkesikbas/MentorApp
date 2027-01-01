@@ -53,6 +53,8 @@
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2027-01-01 · Free trial on iOS only for eligible buyers.** The App Store lists the introductory offer for everyone, also for someone who already used it and would pay at once. `loadStorePackages` now asks RevenueCat and drops the trial unless the buyer is confirmed eligible; a failed check shows the plain price. Google Play already filters its offers. See `confirmedTrialsOnly` in `store-purchase-view.ts`.
+
 - **2026-12-15 · Mobile settings.** The Premium link now shows the star directly on the card in `components/settings/premium-card.tsx`. Tap the row as before. Store availability and subscription visibility are unchanged.
 
 - **2026-12-13 | Student Premium copy.** Open Premium from web or mobile to see the same five default benefits as the welcome email. The web landing page reuses the paywall labels and also describes the weekly story. Chat has a usage cap, and Premium notebooks still have a maximum page count per notebook. Update the TR/EN catalogs together and verify them with `apps/web/src/lib/paywall-benefits.spec.ts`. The display order lives in `packages/core/src/premium-benefits.ts`.
