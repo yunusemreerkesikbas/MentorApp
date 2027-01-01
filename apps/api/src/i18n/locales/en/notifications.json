@@ -39,7 +39,7 @@
     "planCompleted": {
       "register": "puhu",
       "title": "Today's plan is done",
-      "body": "{count} tasks finished. You took good care of yourself today."
+      "body": "Tasks finished: {count}. You took good care of yourself today."
     },
     "planEventCreated": {
       "register": "companion",
