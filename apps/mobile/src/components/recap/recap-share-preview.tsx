@@ -9,6 +9,7 @@ import { useTranslations } from "../../providers/i18n-provider.js";
 import { AppText } from "../ui/text.js";
 import { Shade } from "./recap-character-video.js";
 import { RECAP } from "./recap-colors.js";
+import { tightType } from "./recap-flow.js";
 import { useRecapPuhu } from "./recap-kit.js";
 
 /**
@@ -144,8 +145,7 @@ const styles = StyleSheet.create({
   heroTitle: {
     marginTop: 4,
     color: "#ffffff",
-    fontSize: 30,
-    lineHeight: 30,
+    ...tightType(30, 30),
     fontWeight: "900",
     letterSpacing: -0.9,
   },
@@ -157,8 +157,7 @@ const styles = StyleSheet.create({
   title: {
     maxWidth: 256,
     color: ink,
-    fontSize: 20,
-    lineHeight: 21,
+    ...tightType(20, 21),
     fontWeight: "900",
     letterSpacing: -0.6,
   },
@@ -171,8 +170,7 @@ const styles = StyleSheet.create({
   },
   leadValue: {
     color: ink,
-    fontSize: 40,
-    lineHeight: 42,
+    ...tightType(40, 42),
     fontWeight: "900",
     letterSpacing: -1.6,
   },
@@ -195,8 +193,7 @@ const styles = StyleSheet.create({
   },
   statValue: {
     color: ink,
-    fontSize: 22,
-    lineHeight: 24,
+    ...tightType(22, 24),
     fontWeight: "900",
     letterSpacing: -0.66,
   },
@@ -222,8 +219,7 @@ const styles = StyleSheet.create({
   subjectValue: {
     marginTop: 4,
     color: ink,
-    fontSize: 22,
-    lineHeight: 23,
+    ...tightType(22, 23),
     fontWeight: "900",
     letterSpacing: -0.55,
   },

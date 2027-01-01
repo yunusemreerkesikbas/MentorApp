@@ -66,6 +66,16 @@ export function headlineScale(windowWidth: number): number {
 }
 
 /**
+ * Type set tighter than Nunito's own line (1.364 em). iOS keeps the line's descent and cuts its top, so
+ * dots and accents went missing. The text gets the lost room as padding and hands it back outside its
+ * box: nothing around it moves. 1.31 em = the tallest letters (Ğ, Â: 0.957) + the descent (0.353).
+ */
+export function tightType(fontSize: number, lineHeight: number) {
+  const room = Math.max(0, Math.ceil(fontSize * 1.31 - lineHeight));
+  return { fontSize, lineHeight, paddingTop: room, top: -room, marginBottom: -room };
+}
+
+/**
  * ponytail: expo-video's Android `currentTime` getter blocks on the UI thread, so a clip checks its
  * drift once a second of story time, not on every 50 ms clock tick. Tighter sync = timeUpdate events.
  */
