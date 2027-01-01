@@ -111,7 +111,7 @@ export function AppHeader() {
 
         <View style={styles.actions}>
           {!coachRole && economyEnabled && balance ? (
-            <View accessibilityLabel={t("earned_rights_label")} style={[styles.pills, compact && { flexDirection: "column", alignItems: "flex-end", gap: 2 }]}>
+            <View accessibilityLabel={t("earned_rights_label")} style={[styles.pills, compact && styles.pillsCompact]}>
               {showCoin ? (
                 <Pill
                   value={balance.coinConfirmed}
@@ -248,6 +248,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+  },
+  // Left of Puhu on the lamp, who would cover the lower pill.
+  pillsCompact: {
+    flexDirection: "column",
+    alignItems: "flex-end",
+    gap: 2,
+    marginRight: 26,
   },
   pill: {
     flexDirection: "row",

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Linking, Pressable, Share, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircleIcon } from "@solar-icons/react-native/bold/check-circle";
 import { EyeClosedIcon } from "@solar-icons/react-native/bold/eye-closed";
 import { IPhoneIcon } from "@solar-icons/react-native/linear/i-phone";
@@ -130,6 +130,7 @@ export function AppSupportCard() {
   const t = useTranslations("settings");
   const router = useRouter();
   const { locale, setLocale } = useLocale();
+  const queryClient = useQueryClient();
   const { palette, preference, setThemePreference } = useThemeTokens();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
@@ -137,13 +138,16 @@ export function AppSupportCard() {
   return (
     <SettingsCard title={t("support_title")}>
       <SettingsRow label={t("support_language")} chevron={false} trailing={(
-        <SlidingTabs compact size="small" accessibilityLabel={t("support_language")} value={locale} onChange={setLocale}
+        <SlidingTabs compact size="small" accessibilityLabel={t("support_language")} value={locale}
+          // The server writes some texts (quests, Puhu's line) in the request language: read them again.
+          onChange={(next) => { setLocale(next); void queryClient.invalidateQueries(); }}
           items={[{ id: "tr", label: "TR" }, { id: "en", label: "EN" }]} style={{ width: 98 }} />
       )} />
       <SettingsRow label={t("support_theme")} detail={t(`support_theme_${preference}`)} onPress={() => setAppearanceOpen(true)} />
       <SettingsRow label={t("support_recommend")} chevron={false}
         onPress={() => void Share.share({ message: `${t("support_share_text")} ${SITE_URL}` }).catch(() => undefined)} />
       <SettingsRow label={t("support_help")} onPress={() => router.push("/(app)/knowledge" as never)} />
+      <SettingsRow label={t("support_contact")} onPress={() => openInApp(`${SITE_URL}${locale === "en" ? "/en/support" : "/destek"}`)} />
       {FEEDBACK_URL ? <SettingsRow label={t("support_feedback")} onPress={() => openInApp(FEEDBACK_URL)} /> : null}
       <SettingsRow label={t("legal_title")} onPress={() => setLegalOpen(true)} />
       {legalOpen ? <LegalLinks onClose={() => setLegalOpen(false)} /> : null}

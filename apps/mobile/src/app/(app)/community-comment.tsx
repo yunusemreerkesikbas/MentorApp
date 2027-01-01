@@ -28,6 +28,7 @@ export default function CommunityCommentScreen() {
   const { availability } = useAppAvailability();
   const { palette, space } = useThemeTokens();
   const t = useTranslations("community");
+  const common = useTranslations("common");
   const copy = useCommunityCopy();
   const newest = useShowNewest();
   const postId = typeof id === "string" ? id.trim() : "";
@@ -64,7 +65,7 @@ export default function CommunityCommentScreen() {
       ) : detail.isError || !comment ? (
         <View style={{ padding: space.lg }}>
           <StateView tone="error" title={t("error_title")}
-            body={detail.error instanceof ApiClientError ? detail.error.message : t("soon_desc")}
+            body={detail.error instanceof ApiClientError ? detail.error.message : common("error_body")}
             actionLabel={t("retry")} onAction={() => void detail.refetch()} />
         </View>
       ) : (

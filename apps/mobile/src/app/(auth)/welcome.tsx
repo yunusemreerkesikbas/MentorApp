@@ -13,7 +13,8 @@ export default function WelcomeScreen() {
     <WelcomeCarousel
       onSignup={() => router.push((waitlist ? "/(auth)/waitlist" : "/(auth)/signup") as never)}
       onLogin={() => router.push("/(auth)/login" as never)}
-      onCoach={STUDENT_CORE_ONLY ? undefined : () =>
+      // Same rule as the web: no coach entry while coach signup is closed, its form would always be refused.
+      onCoach={STUDENT_CORE_ONLY || !(waitlist || availability?.coachSignup) ? undefined : () =>
         router.push((waitlist ? "/(auth)/waitlist?role=coach" : "/(auth)/signup?role=coach") as never)}
     />
   );

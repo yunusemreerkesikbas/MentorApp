@@ -110,6 +110,21 @@ function admobAppIds(isProd: boolean): { ios: string; android: string } {
 // EAS project `@yemredevs-team/puhukoc`; the id is public, not a credential.
 const EAS_PROJECT_ID = process.env["EXPO_PUBLIC_EAS_PROJECT_ID"] ?? "3f80d24f-79fd-44cc-a9ab-4e84b0dc6e40";
 
+// Why the app asks for the camera and photos. The iOS share sheet offers "Save Image" for every card we
+// share (weekly story, session, vision board); iOS closes an app that saves without the "add" text.
+const PERMISSION_TEXTS = {
+  tr: {
+    NSCameraUsageDescription: "Defterine, hedef panona veya topluluk gönderine eklemek için fotoğraf çek.",
+    NSPhotoLibraryUsageDescription: "Defterine, hedef panona, profiline veya topluluk gönderine ekleyeceğin fotoğrafı seç.",
+    NSPhotoLibraryAddUsageDescription: "Haftalık hikâyeni, seans kartını veya hedef panonu fotoğraflarına kaydet.",
+  },
+  en: {
+    NSCameraUsageDescription: "Take a photo to add to your notebook, goal board or community post.",
+    NSPhotoLibraryUsageDescription: "Choose a photo to add to your notebook, goal board, profile or community post.",
+    NSPhotoLibraryAddUsageDescription: "Save your weekly story, session card or goal board to your photos.",
+  },
+};
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const appEnv = process.env["APP_ENV"] ?? "development";
   const isProd = appEnv === "production";
@@ -145,6 +160,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     orientation: "portrait",
     scheme: "puhukoc",
     userInterfaceStyle: "automatic",
+    // Permission texts in the phone's language. Without these iOS also counts the app as English only,
+    // and the App Store page lists no Turkish.
+    locales: { tr: { ios: PERMISSION_TEXTS.tr }, en: { ios: PERMISSION_TEXTS.en } },
     // OTA updates reach only builds with the same native layer (owner decision 2026-12-06); publish
     // with `pnpm --filter @mentor/mobile update:<channel>`, which sets APP_ENV (scripts/eas-update.mjs).
     runtimeVersion: { policy: "fingerprint" },
@@ -162,6 +180,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
         CFBundleDisplayName: displayName,
+        NSPhotoLibraryAddUsageDescription: PERMISSION_TEXTS.tr.NSPhotoLibraryAddUsageDescription,
       },
       // Invite links (puhukoc.com/davet/KOD) open the app; the web serves the matching
       // /.well-known files for the production app only.
@@ -220,8 +239,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // needs a foreground service declaration on Google Play and a real background feature on the App Store.
       ["expo-audio", { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false }],
       ["expo-image-picker", {
-        photosPermission: "Defterine veya hedef panona ekleyeceğin fotoğrafı seç.",
-        cameraPermission: "Defterine veya hedef panona eklemek için fotoğraf çek.",
+        photosPermission: PERMISSION_TEXTS.tr.NSPhotoLibraryUsageDescription,
+        cameraPermission: PERMISSION_TEXTS.tr.NSCameraUsageDescription,
         microphonePermission: false,
       }],
       // No NSUserTrackingUsageDescription: ads are non-personalized, so no ATT prompt.

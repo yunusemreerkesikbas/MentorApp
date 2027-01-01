@@ -2,6 +2,7 @@ import { Linking, Platform } from "react-native";
 import Purchases, { type PurchasesPackage } from "react-native-purchases";
 import { http } from "@mentor/api-client";
 import type { SubscriptionView } from "@mentor/types";
+import { confirmedTrialsOnly } from "./store-purchase-view.js";
 
 /**
  * App Store / Google Play through RevenueCat. The store only sells: Premium is what the backend's
@@ -43,7 +44,13 @@ async function identify(userId: string): Promise<void> {
 export async function loadStorePackages(userId: string): Promise<PurchasesPackage[]> {
   await identify(userId);
   const offerings = await Purchases.getOfferings();
-  return offerings.current?.availablePackages ?? [];
+  const packages = offerings.current?.availablePackages ?? [];
+  // Google Play already leaves out the offers this buyer cannot use; the eligibility check is iOS only.
+  if (Platform.OS !== "ios" || packages.length === 0) return packages;
+  const eligibility = await Purchases.checkTrialOrIntroductoryPriceEligibility(
+    packages.map((pkg) => pkg.product.identifier),
+  ).catch(() => ({}));
+  return confirmedTrialsOnly(packages, eligibility);
 }
 
 export async function buyStorePackage(userId: string, pkg: PurchasesPackage): Promise<void> {
