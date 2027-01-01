@@ -205,7 +205,10 @@ TestFlight'ta doğrulanacak. Mağazadaki iOS build 15 (`6dd354ce1`) aşağıdaki
 | Uygulama içinde iletişim yolu yoktu (1.2) | Ayarlar → Bize yaz, `/destek` açar | Yeni iOS build |
 | 375 pt genişlikte Puhu, XP rozetini örtüyordu | Rozetler Puhu'nun soluna alındı | Yeni iOS build |
 | Topluluk akışı tek yeni gönderide eskileri gizliyordu | Popüler akış ilk sayfayı doldurmazsa en yeniler gelir | API deploy + web deploy (not metni) |
-| Toplulukta kelime filtresi yoktu, şikâyet ekibe haber vermiyordu (1.2) | Küfürlü metin geri çevrilir; yeni şikâyet bildirim olarak düşer | API deploy; bildirimin telefonda yönetim sayfasını açması yeni build |
+| Toplulukta kelime filtresi yoktu, şikâyet ekibe haber vermiyordu (1.2) | Küfürlü metin geri çevrilir; yeni şikâyet bildirim olarak düşer | API deploy; bildirimin telefonda şikâyet listesini açması yeni build |
+| Yanıtta çıkan iki cümlelik uyarı okunmadan kayboluyordu | Bildirim çubuğu metnin uzunluğu kadar kalır | Yeni iOS build |
+| Haftalık hikâyenin başlıklarında iOS harflerin üstünü kesiyordu | Satıra harfin sığacağı boşluk eklendi | Yeni iOS build |
+| Web'de akıştan paylaşırken oda listesi masaüstünde tek satıra kırpılıyordu | Satır yalnız açılıp kapanırken kırpar | Web deploy |
 | Koşullarda uygunsuz içeriğe hoşgörü olmadığı yazmıyordu (1.2) | Cümle Türkçe ve İngilizce metne eklendi, sürüm 2027-01-01 | Web deploy, sonra API deploy |
 
 `app.config.ts` değiştiği için runtime fingerprint iki platformda da değişir: OTA eski build'lere ulaşmaz.
