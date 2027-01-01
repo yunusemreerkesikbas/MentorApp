@@ -144,7 +144,7 @@ describe("toLedgerEntryView", () => {
       description: "XP landed on your account.",
     });
     expect(toLedgerEntryView(row("quest.weekly.effort-allowance", Currency.COIN), tEn)).toMatchObject({
-      title: "Quest right",
+      title: "Quest Coin",
       description: "Weekly active-day goal",
     });
     expect(toLedgerEntryView(row("quest.weekly.focus-sessions"), tEn)).toMatchObject({

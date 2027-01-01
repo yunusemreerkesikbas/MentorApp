@@ -175,11 +175,11 @@ export class ForumDiscoveryService {
         weights: settings.weights,
       });
     let rows = await list(sort);
-    // ponytail: trending is a hard time window, so a quiet community (nothing active in the last
-    // `trending_window_hours`) would show an empty feed and hide the panel card while rooms are
-    // full. The first page falls back to recent; a decayed score would remove the cliff, add it if
-    // a mostly-recent "Öne çıkan" ever reads wrong.
-    if (rows.length === 0 && sort === "trending" && !cursor) {
+    // ponytail: trending is a hard time window, so in a quiet community (less than a page active in
+    // the last `trending_window_hours`) one new post would hide every older one. The first page falls
+    // back to recent; a decayed score would remove the cliff, add it if a mostly-recent "Öne çıkan"
+    // ever reads wrong.
+    if (rows.length <= query.limit && sort === "trending" && !cursor) {
       sort = "recent";
       rows = await list(sort);
     }

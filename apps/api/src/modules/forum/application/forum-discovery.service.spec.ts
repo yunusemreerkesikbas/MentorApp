@@ -196,6 +196,26 @@ describe("ForumDiscoveryService mutations", () => {
     expect(feed.effectiveSort).toBe("recent");
   });
 
+  it("falls back to recent when the trending window cannot fill the first page", async () => {
+    users.getDiscoveryProfile.mockResolvedValue({ examType: "KPSS" });
+    // One new post in a quiet community: trending alone would hide every older post.
+    repo.listDiscoveryThreads
+      .mockResolvedValueOnce([{ id: "new", authorId: "viewer", body: "", createdAt: new Date(), lastActivityAt: new Date() }])
+      .mockResolvedValue([]);
+
+    const feed = await service().getFeed(
+      { id: "viewer", roles: ["STUDENT"] },
+      { scope: "relevant", sort: "trending", limit: 20 },
+      "tr",
+    );
+
+    expect(repo.listDiscoveryThreads.mock.calls.map(([opts]) => opts.sort)).toEqual([
+      "trending",
+      "recent",
+    ]);
+    expect(feed.effectiveSort).toBe("recent");
+  });
+
   it("keeps the requested sort when it is not trending or a page is already open", async () => {
     users.getDiscoveryProfile.mockResolvedValue({ examType: "KPSS" });
     repo.listDiscoveryThreads.mockResolvedValue([]);
