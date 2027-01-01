@@ -14,20 +14,29 @@ test("tab icon keeps the artwork within a 10 KiB budget", async ({ page }) => {
   await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveCount(0);
 });
 
-test("only existing city images receive four-hour shared caching", async ({ request }) => {
-  for (const format of ["avif", "webp"]) {
-    for (const layer of ["far", "mid", "front", "facade", "far-mobile", "mid-mobile", "front-mobile"]) {
-      const response = await request.get(`/visuals/landing/city-${layer}.${format}`);
-      expect(response.status()).toBe(200);
-      expect(response.headers()["cache-control"]).toBe("public, max-age=14400, s-maxage=14400");
-      expect(response.headers()["x-content-type-options"]).toBe("nosniff");
-    }
-  }
-  for (const path of ["/visuals/landing/city-facade-mobile.avif", "/visuals/landing/city-missing.webp", "/visuals/landing/room-puhu.webp", "/sw.js"]) {
+test("public media gets four-hour shared caching, missing files and code do not", async ({ request }) => {
+  const shared = "public, max-age=14400, s-maxage=14400";
+  for (const path of [
+    "/achievements/puhu/first_hello.webp", "/animation/coin.json", "/audio/mixkit-discover-587.mp3", "/img/balanced.png", "/lottie/confetti.lottie",
+    "/mascot/career/saglik.png", "/video/puhu-fire.mp4", "/visuals/landing/careers.avif", "/visuals/landing/city-far.avif",
+  ]) {
     const response = await request.get(path);
-    expect(response.status()).toBe(path.includes("missing") || path.includes("facade-mobile") ? 404 : 200);
-    expect(response.headers()["cache-control"] ?? "").not.toContain("s-maxage=14400");
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()["cache-control"], path).toBe(shared);
+    expect(response.headers()["x-content-type-options"], path).toBe("nosniff");
   }
+  const seek = await request.get("/video/puhu-fire.mp4", { headers: { Range: "bytes=0-1023" } });
+  expect(seek.status()).toBe(206);
+  expect(seek.headers()["cache-control"]).toBe(shared);
+
+  // A cached 404 would keep hiding a file that the next deploy adds.
+  for (const path of ["/mascot/missing.png", "/video/missing.mp4", "/visuals/landing/city-missing.webp", "/mascot", "/mascot/blog"]) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(404);
+    expect(response.headers()["cache-control"], path).toContain("no-store");
+  }
+  // The service worker must update at once.
+  expect((await request.get("/sw.js")).headers()["cache-control"]).not.toContain("s-maxage");
 });
 
 test("localized documents retain fresh nonces and no-store", async ({ request }) => {
