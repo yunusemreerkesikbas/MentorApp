@@ -180,7 +180,7 @@ Kullanıcı doğru bilgi vermek, giriş bilgilerini korumak ve hesabındaki faal
 
 ## Hizmetin Kullanımı
 
-PuhuKoç bir sınava hazırlık yoldaşlığı ve çalışma organizasyonu hizmetidir; başarı, yerleşme veya belirli bir sonuç garanti etmez. Kullanıcı hukuka aykırı, yanıltıcı, taciz edici, başkasının hakkını ihlal eden içerik paylaşamaz; hizmeti otomatik kötüye kullanamaz, güvenliğini aşamaz veya başka kullanıcıların verilerine erişmeye çalışamaz. Topluluk ve koçluk alanlarında saygılı iletişim esastır.
+PuhuKoç bir sınava hazırlık yoldaşlığı ve çalışma organizasyonu hizmetidir; başarı, yerleşme veya belirli bir sonuç garanti etmez. Kullanıcı hukuka aykırı, yanıltıcı, taciz edici, başkasının hakkını ihlal eden içerik paylaşamaz; hizmeti otomatik kötüye kullanamaz, güvenliğini aşamaz veya başka kullanıcıların verilerine erişmeye çalışamaz. Topluluk ve koçluk alanlarında saygılı iletişim esastır. Uygunsuz içeriğe ve taciz eden, tehdit eden veya zorbalık yapan kullanıcılara hiçbir hoşgörü gösterilmez: bu içerik kaldırılır, paylaşan hesap askıya alınabilir veya kapatılabilir.
 
 Ücretsiz kullanım reklamlarla desteklenir. Bu aşamada Türkiye'deki uygun anonim ve Free ziyaretçilere blog yazısı sonunda tek bir kişiselleştirilmemiş reklam otomatik gösterilebilir. Premium ve STAFF reklamsızdır. Analitik tercihi reklam gösterimini değiştirmez; veri işleme ayrıntıları Gizlilik Politikası ve KVKK Aydınlatma Metni'nde açıklanır.
 
@@ -205,7 +205,7 @@ These Terms are between service provider Yunus Emre Erkesikbaş and the PuhuKoç
 
 ## Account and Acceptable Use
 
-Users must provide accurate information, protect credentials, and remain responsible for account activity. Accounts are not transferable. Users may not submit unlawful, deceptive, harassing, or rights-infringing content; automate abuse; bypass security; or access another person's data.
+Users must provide accurate information, protect credentials, and remain responsible for account activity. Accounts are not transferable. Users may not submit unlawful, deceptive, harassing, or rights-infringing content; automate abuse; bypass security; or access another person's data. There is no tolerance for objectionable content or abusive users: such content is removed, and the account behind it may be suspended or closed.
 
 Free access is supported by advertising. At this stage, eligible anonymous and Free visitors in Turkey may automatically see one non-personalized ad at the end of a blog article. Premium and STAFF stay ad-free. Analytics choices do not change ad delivery; processing details are explained in the Privacy Policy and KVKK Notice.
 
@@ -367,17 +367,17 @@ export const LEGAL_DOCUMENTS: Record<LegalSlug, LegalDoc> = {
   "kullanim-kosullari": {
     slug: "kullanim-kosullari",
     status: "FINAL",
-    updatedAt: "2026-10-28",
+    updatedAt: "2027-01-01",
     tr: {
       title: "Kullanım Koşulları",
       description:
-        "PuhuKoç kullanım koşulları: üyelik, davetli pilot erişimi, topluluk kuralları, yapay zekâ koç sınırları ve fikri mülkiyet hükümleri.",
+        "PuhuKoç kullanım koşulları: üyelik, topluluk kuralları, yapay zekâ koç sınırları ve fikri mülkiyet hükümleri.",
       body: LEGAL_COPY.terms.tr,
     },
     en: {
       title: "Terms of Use",
       description:
-        "PuhuKoç terms of use: account eligibility, invite-only pilot access, community standards, AI coach boundaries and intellectual property.",
+        "PuhuKoç terms of use: account eligibility, community standards, AI coach boundaries and intellectual property.",
       body: LEGAL_COPY.terms.en,
     },
   },
