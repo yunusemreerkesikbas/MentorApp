@@ -3,6 +3,12 @@ import { useTranslations } from "next-intl";
 import { useMentorToast } from "@/lib/mentor-toast";
 
 /**
+ * Shared by every window: one that is closed and opened again while a save is under way must read and
+ * write after it, or an old "remember" could land on top of a newer "do not".
+ */
+let writes: Promise<unknown> = Promise.resolve();
+
+/**
  * Data whose choices save on tap: a choice shows at once, quick taps are sent one after another, and
  * a failed one goes back to what the server last had without undoing a later tap.
  *
@@ -24,12 +30,12 @@ export function useSavedChoices<Data, Patch>({
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const saved = useRef<Data | null>(null);
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const waiting = useRef(0);
 
   const fetchData = useCallback(
     () =>
-      load()
+      writes
+        .then(load)
         .then((next) => {
           saved.current = next;
           setData(next);
@@ -50,7 +56,7 @@ export function useSavedChoices<Data, Patch>({
   function choose(patch: Patch): Promise<boolean> {
     setData((now) => now && apply(now, patch));
     waiting.current += 1;
-    const result = queue.current.then(async () => {
+    const result = writes.then(async () => {
       try {
         await save(patch);
         if (saved.current) saved.current = apply(saved.current, patch);
@@ -65,7 +71,7 @@ export function useSavedChoices<Data, Patch>({
         if (waiting.current === 0) setData(saved.current);
       }
     });
-    queue.current = result;
+    writes = result;
     return result;
   }
 

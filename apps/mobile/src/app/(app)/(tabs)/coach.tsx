@@ -22,6 +22,7 @@ import {
 } from "../../../lib/coach-api.js";
 import { afterConversationDelete, communityPlanTarget, mergeCoachPages, openCoachChat, restoreDraft, settleAfterReply, type CoachChatRoute } from "../../../lib/coach-chat-state.js";
 import { coachGate, messagesLeft } from "../../../lib/coach-composer-access.js";
+import { dropKeptCoachChat, keepCoachChat, startCoachChat } from "../../../lib/coach-kept-chat.js";
 import { coachConversationList, coachMessageHistory } from "../../../lib/coach-message-history.js";
 import { getForumCoachBridge } from "../../../lib/forum-api.js";
 import { haptics } from "../../../lib/haptics.js";
@@ -52,7 +53,8 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   const tCommon = useTranslations("common");
   const tPuhu = useTranslations("puhu");
 
-  const [chat, setChat] = useState(() => openCoachChat(entry));
+  const [chat, setChat] = useState(() => startCoachChat(queryClient, entry));
+  useEffect(() => dropKeptCoachChat(queryClient), [queryClient]);
   const [sending, setSending] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<CoachRefusal | null>(null);
@@ -154,8 +156,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
         conversationId: resolvedConversationId ?? undefined,
         ...chat.context,
       }, (delta) => setLive((current) => current && { ...current, coach: current.coach + delta }));
-      await settleReply(reply.conversationId);
-      setChat(openCoachChat({}, reply.conversationId));
+      await settleReply(reply.conversationId, () => setChat(openCoachChat({}, reply.conversationId)));
       setEphemeralFollowUps(reply.followUps ?? []);
       haptics.success();
     } catch (err) {
@@ -187,14 +188,15 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   };
 
   // The saved rows are in the cache before the live bubble goes, so the reply never blinks out.
-  const settleReply = (conversationId: string) => settleAfterReply(
+  const settleReply = (conversationId: string, openSaved?: () => void) => settleAfterReply(
     async () => {
       const history = coachMessageHistory(conversationId);
       await queryClient.cancelQueries({ queryKey: history.queryKey, exact: true });
       await queryClient.fetchInfiniteQuery({ ...history, staleTime: 0 });
-      // The saved reply is on screen now: the live bubbles would show the same turn twice until the rest refreshes.
-      setLive(null);
     },
+    // In one step: the live bubbles would show the same turn twice until the rest refreshes, and a new
+    // chat without them or its id would fall back to the welcome view.
+    async () => { setLive(null); openSaved?.(); },
     () => refreshCoach(),
   );
 
@@ -304,6 +306,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
       <CoachHistorySheet visible={historyOpen} selectedId={resolvedConversationId}
         onSelect={selectConversation} onDeleted={handleDeleted} onClose={() => setHistoryOpen(false)} />
       <CoachUnlockSheet refusal={refusal} onClose={() => setRefusal(null)}
+        onLeaveTab={() => keepCoachChat(queryClient, { ...chat, conversationId: resolvedConversationId })}
         onSend={(attempt) => void (attempt === "send" ? handleSend() : handleRegenerate())} />
     </View>
   );

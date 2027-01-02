@@ -1100,6 +1100,31 @@ test("art arda iki kayıt da düşerse kayıtlı seçim geri gelir", async ({ pa
   await expect(settings.getByRole("tab", { name: "Dengeli" })).toHaveAttribute("aria-selected", "true");
 });
 
+test("kayıt sürerken kapatılıp açılan ayarlar son seçimi gösterir", async ({ page }) => {
+  const api = await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [], profileSaveDelay: 1_000 });
+  await page.goto("/koc/sohbet");
+  const settings = await openSettings(page);
+  await settings.getByRole("tab", { name: "Yumuşak" }).click();
+  await settings.getByRole("tab", { name: "Net" }).click();
+  await settings.getByRole("switch").click();
+  await settings.getByRole("button", { name: "Kapat" }).click();
+  await expect(settings).toHaveCount(0);
+
+  const entry = page.getByRole("button", { name: "Puhu’nun ayarları" });
+  if (!(await entry.first().isVisible())) await openHistory(page);
+  await entry.filter({ visible: true }).click();
+  await expect(settings.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  await expect(settings.getByRole("tab", { name: "Net" })).toHaveAttribute("aria-selected", "true");
+  // The next choice goes after the ones the first window left behind.
+  await settings.getByRole("switch").click();
+  await expect.poll(() => api.profilePatches).toEqual([
+    { directnessPreference: "GENTLE" },
+    { directnessPreference: "DIRECT" },
+    { memoryConsent: "DECLINED" },
+    { memoryConsent: "GRANTED" },
+  ]);
+});
+
 test("ayarlar yüklenemezse bilinenler yine görünür", async ({ page }) => {
   const api = await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [studyTime], profileBlocked: true });
   await page.goto("/koc/sohbet");
@@ -1232,6 +1257,8 @@ interface MockCoachOptions {
   profile?: CoachProfileDto;
   profileBlocked?: boolean;
   profileSaveFailures?: number;
+  /** Milliseconds one profile save takes. */
+  profileSaveDelay?: number;
   memories?: CoachMemoryFactDto[];
   messages?: CoachMessageDto[];
   conversationFailures?: number;
@@ -1351,7 +1378,7 @@ async function mockCoachApi(page: Page, options: MockCoachOptions) {
       }
       if (method === "PATCH") {
         profilePatches.push(request.postDataJSON());
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await new Promise((resolve) => setTimeout(resolve, options.profileSaveDelay ?? 300));
         if (profileSaveFailures > 0) {
           profileSaveFailures -= 1;
           return unavailable(route, "Kaydedilemedi.");

@@ -31,9 +31,11 @@ const TITLES = { coin: "title", premium: "title", spent: "title_spent", quota: "
  * Opens over the chat when the API refuses a message, with the next step to take right there.
  * The one place near the chat where Coin may appear (AGENTS.md §4 #3).
  */
-export function CoachUnlockSheet({ refusal, onSend, onClose }: {
+export function CoachUnlockSheet({ refusal, onSend, onLeaveTab, onClose }: {
   refusal: CoachRefusal | null;
   onSend: (attempt: CoachRefusal["attempt"]) => void;
+  /** Just before a quest opens another tab, which ends the chat screen. */
+  onLeaveTab: () => void;
   onClose: () => void;
 }) {
   const t = useTranslations("coachUnlock");
@@ -55,8 +57,9 @@ export function CoachUnlockSheet({ refusal, onSend, onClose }: {
   };
   const startSession = () => router.push("/(app)/study-session" as never);
   const goFromQuest = (destination: QuestDestination) => {
-    if (destination === "study-session") startSession();
-    else router.replace((destination === "plan" ? "/plan" : "/settings") as never);
+    if (destination === "study-session") return startSession();
+    onLeaveTab();
+    router.replace((destination === "plan" ? "/plan" : "/settings") as never);
   };
 
   return (

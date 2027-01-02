@@ -50,6 +50,8 @@ context helpers (`withUserContext` / `withServiceContext`).
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2027-01-02 Google links to an existing account by itself.** A student who signed up with a password can sign in with Google without the linking step, on the web and in the app, when our account's email is verified and Google both verified the address and hosts the mailbox (`@gmail.com`, or a Workspace domain in `hd`). Any other match still answers `AUTH_GOOGLE_LINK_REQUIRED`: the student verifies the email first, or links Google on the web with the current password. An account that already has another Google profile answers `AUTH_GOOGLE_LINK_CONFLICT`. Apple keeps its own verified-email rule. See `google-auth.service.ts` and `google-oauth.ts`.
+
 - **2027-01-01 Mobile signup entries.** In invite-only mode the waitlist shows "I have an invite" only when Apple or Google sign-in is available on the phone, because an invite is redeemed with one of them. The coach entry on the welcome screen and in the signup form follows `availability.coachSignup`, as on the web. A coach form that is already open keeps its link back to student sign-up. Until the four `APPLE_*` variables are set on Render, iPhone offers neither provider. See `useSocialProviders` in `social-auth-buttons.tsx`, `waitlist.tsx`, `welcome.tsx` and `signup.tsx`.
 
 - **2026-12-15 Mobile startup.** On app launch, one centered, labeled loading indicator appears while the entry route restores the session and checks availability. A failed session restore still offers a retry. See `apps/mobile/src/app/index.tsx` and `apps/mobile/src/app/_layout.tsx`.
