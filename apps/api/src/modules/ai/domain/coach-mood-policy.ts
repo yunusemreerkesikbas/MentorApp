@@ -5,7 +5,8 @@ const OWN_MOOD_TR =
 const OWN_MOOD_EN =
   /\b(?:my (?:mood|energy|feelings|anxiety)|i (?:feel|felt|am feeling|m feeling) (?:good|bad|better|worse|low|down|sad|tired|lonely|anxious|worried|overwhelmed|unmotivated)|i (?:am|m) (?:worried|anxious|sad|scared|overwhelmed|struggling emotionally))\b/;
 
-function foldTopic(message: string): string {
+/** Lower case, no Turkish diacritics, no punctuation: many students type without them on a phone. */
+export function foldTopic(message: string): string {
   return message
     .normalize("NFKD")
     .toLowerCase()
