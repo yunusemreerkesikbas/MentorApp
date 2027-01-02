@@ -66,9 +66,11 @@ export class CoachConversationRepository {
     pageSize: number,
   ): Promise<Paginated<CoachConversationDto>> {
     return withUserContext(this.db, { userId }, async (tx) => {
+      // eq() keeps the table names: Drizzle drops them from columns written straight into a selected
+      // sql`` of a one-table query, and the count then compared two columns of coach_messages.
       const messageCount = sql<number>`(
         select count(*)::int from ${coachMessages}
-        where ${coachMessages.conversationId} = ${coachConversations.id}
+        where ${eq(coachMessages.conversationId, coachConversations.id)}
       )`;
       const visible = and(
         eq(coachConversations.userId, userId),

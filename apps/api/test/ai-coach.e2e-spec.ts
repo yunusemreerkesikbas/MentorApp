@@ -773,6 +773,44 @@ describe("ai coach chat (e2e)", () => {
       .set({ Authorization: `Bearer ${premiumToken}` });
     expect(history.status).toBe(404);
   });
+  it("counts each conversation's own messages in the list", async () => {
+    const client = await pool.connect();
+    const ids: string[] = [];
+    try {
+      await client.query("begin");
+      await client.query("select set_config('app.role','SERVICE',true)");
+      for (const messages of [1, 3]) {
+        const inserted = await client.query<{ id: string }>(
+          "insert into coach_conversations (user_id, title) values ($1, $2) returning id",
+          [premiumId, `Counted thread ${messages}`],
+        );
+        ids.push(inserted.rows[0]!.id);
+        await client.query(
+          `insert into coach_messages (user_id, conversation_id, role, content)
+           select $1, $2, 'USER', 'Merhaba' from generate_series(1, $3::int)`,
+          [premiumId, inserted.rows[0]!.id, messages],
+        );
+      }
+      await client.query("commit");
+
+      const conversations = await request(app.getHttpServer())
+        .get("/v1/coach/conversations?page=1&pageSize=20")
+        .set({ Authorization: `Bearer ${premiumToken}` });
+      expect(conversations.status).toBe(200);
+      const counts = ids.map(
+        (id) =>
+          conversations.body.items.find((conversation: { id: string }) => conversation.id === id)
+            ?.messageCount,
+      );
+      expect(counts).toEqual([1, 3]);
+    } finally {
+      await client.query("begin");
+      await client.query("select set_config('app.role','SERVICE',true)");
+      await client.query("delete from coach_conversations where id = any($1::uuid[])", [ids]);
+      await client.query("commit");
+      client.release();
+    }
+  });
   it("regenerate replaces the last coach reply in place (SSE; count stable, feedback reset)", async () => {
     const first = await chat(premiumToken);
     expect(first.status).toBe(201);
