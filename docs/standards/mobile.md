@@ -60,7 +60,8 @@
      `production` profile is one), or from the commit before it.
   2. Ship the new build in both stores and wait until it is available to everyone, not to a part of a staged rollout.
   3. Admin → Ayarlar: set each number to the first build that must keep working. A running API picks it up at once.
-  4. Undo: set it back to 0. A signed-out phone recovers when the app comes to the foreground.
+  4. Undo: set it back to 0. A signed-out phone recovers on the next app start, or when the app comes back to the
+     foreground at least 60 seconds after its last availability check (`staleTime`).
 
   Each step needs the owner's OK. A `preview` build that talks to the production API has its own, lower numbers, so it
   shows the screen too. Rule: `src/lib/app-update.ts`; screen: `src/components/update-app-screen.tsx`.
