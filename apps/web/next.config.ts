@@ -12,8 +12,10 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: webSecurityHeaders(process.env.NODE_ENV === "production") },
       {
-        // Stable public art: version replacement URLs for immediate updates; no immutable caching.
-        source: "/visuals/landing/:file(city-far|city-mid|city-front|city-facade|city-far-mobile|city-mid-mobile|city-front-mobile).:format(avif|webp)",
+        // Without this Next.js sends max-age=0 and Cloudflare asks this server again for every picture, clip and
+        // sound. A replaced file needs a new name: the old one can be served for hours. Only paths with an
+        // extension match: Next.js answers a missing file with no-store, but keeps this header on other 404s.
+        source: "/:folder(achievements|animation|audio|img|lottie|mascot|video|visuals)/:file(.+\\.\\w+)",
         headers: [{ key: "Cache-Control", value: "public, max-age=14400, s-maxage=14400" }],
       },
     ];

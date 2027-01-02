@@ -46,7 +46,7 @@ const each = (scene: SceneId, label: string, sound: SfxKey, events: string[], mi
 const steps = (scene: SceneId, label: string, sound: SfxKey, event: string, n: number, gap: number, mix: number): Cue[] =>
   Array.from({ length: n }, (_, i) => one(scene, `${label} ${i + 1}`, sound, event, mix, i * gap));
 
-// PROMPTS §6 "Efektler", on the beats the scenes animate. Big words stamp, chips and cards pop.
+// Effects on the beats the scenes animate. Big words stamp, chips and cards pop.
 export const CUES: Cue[] = [
   one("01", "dedin. damga", "t1SfxStamp", "hookB", 0.7),
   one("02", "Bildirim", "t1SfxPing", "notif", 0.6),

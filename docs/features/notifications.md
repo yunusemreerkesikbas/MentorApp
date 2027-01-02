@@ -41,6 +41,12 @@
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2027-01-01 — Important mail waits out a used-up Resend quota.** The normal retries end within the same day, so mail that met an empty daily quota was lost.
+  - **What was done:** `SIGNUP_INVITATION`, `PAYMENT_DUNNING` and `SUBSCRIPTION_WELCOME` are retried at 09:00 Turkey time the next day (the quota resets at 03:00), within the job's normal five attempts, so for up to four mornings. Failed-payment mail is never sent after `graceUntil` and is not held when the next morning is already past it.
+  - **Usage:** add a template to `NEXT_DAY_TEMPLATES` only if the mail is still true a day later. Verification links and reminders are not. Any job handler can throw `RetryLaterError(message, retryAt)` to pick its own retry time.
+  - **Gotchas:** a payment made on the day the quota ran out does not cancel the held failed-payment mail.
+  - **Related files:** `application/handlers/send-email.handler.ts`, `application/job-runner.service.ts`, `domain/job-handler.ts`, `infrastructure/job.repository.ts`, `apps/api/src/shared/ports/email.port.ts`.
+
 - **2026-12-23 — The queue and the bell let the database sleep.** Neon Free ran out on day 17 because the 10-second job poll, the health probe and open tabs never let it idle.
   - **What was done:** `JobRunnerService` checks every 2 s for 30 s after a job is added (3 min after startup), then sleeps until the earliest `run_at`. New mail starts within about 2 s (was up to 10 s); reminders, retries and push receipts keep their times. The stream heartbeat no longer queries: the login session is validated when an event is delivered, and a revoked one gets nothing and is closed. The web bell and the study-table polls stop while the tab is hidden and catch up on return.
   - **Usage:** `queue.enqueue(...)` is enough; it wakes the runner, also inside your transaction. A row written to `jobs` any other way waits for the next check (up to 6 h). For repeated web requests use `pollWhileVisible`. Do not add a timer that queries the database more often than every few hours.

@@ -55,6 +55,8 @@ export const CONFIG_HINTS: Record<string, string> = {
     "signup.enabled": "Kayıt modunu belirler (signup.pilot.enabled ile birlikte). Açık: true/false · Davetli: true/true · Kapalı: false/–. Davetli ve kapalı modda web bekleme listesi formunu gösterir.",
     "signup.pilot.enabled": "Davetli mod. signup.enabled açıkken true ise yalnız Bekleme listesinden davet edilen e-postalar kayıt olur. Açık: true/false · Davetli: true/true · Kapalı: false/–.",
     "signup.pilot.max_invited_emails": "Kayıt olmamış açık davet tavanı. Yalnız yeni davetleri durdurur, davetli olanların kaydını kapatmaz.",
+    "mobile.min_build.ios": "Desteklenen en eski iPhone build numarası. Daha eskiler güncelleme ekranını görür: giriş yapmamış kişi geçemez, giriş yapmış kişi kapatabilir. 0 = kapalı. Yeni build App Store'da herkese açılmadan yükseltme.",
+    "mobile.min_build.android": "Desteklenen en eski Android build numarası (sürüm kodu). iPhone ayarıyla aynı çalışır. 0 = kapalı. Yeni build Google Play'de herkese açılmadan yükseltme.",
     "coaching.preference_simulation.enabled": "Ücretsiz YKS 3D kampüs ve tercih karşılaştırması betasını açar.",
     "coaching.study_rooms.enabled": "Seans ekranındaki davet kodlu çalışma masalarını açar.",
     "mentorship.enabled": "İnsan koç yüzeyini açar: kadro, davet kodu, eşleme. Kapalıyken W8 uçları 403 döner.",

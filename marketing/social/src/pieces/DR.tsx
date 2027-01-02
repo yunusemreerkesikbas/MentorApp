@@ -7,12 +7,13 @@ import { Easing, Img, interpolate, Sequence, staticFile, useCurrentFrame, useVid
 import { ART, SOUND, type ArtKey } from "../art";
 import { C } from "../brand";
 import { COPY } from "../copy";
+import { Cues } from "../components/Cues";
 import { EndCard } from "../components/EndCard";
 import { Frame } from "../components/Frame";
 import { caveat } from "../fonts";
 import { DR_CUES, DR_MUSIC, type DrId } from "../dr-sfx";
 import { pop, shake, slam } from "../motion";
-import { levelGain, MUSIC_VOLUME, SFX } from "../t1/sfx";
+import { MUSIC_VOLUME } from "../t1/sfx";
 import { PIECES, type PieceId, type PieceProps } from "../pieces";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -26,14 +27,7 @@ const End = ({ id, ground, ink }: { id: DrId; ground: string; ink: string }) => 
     <div style={{ position: "absolute", inset: 0, zIndex: 10 }}>
       <EndCard ground={ground} ink={ink} enter={endAt(id)} tag={null} />
     </div>
-    <Sequence name="Efektler" layout="none">
-      {DR_CUES[id].map((c) => (
-        // ponytail: every trimmed effect fits in 2 s, as in T1
-        <Sequence key={`${c.sound}-${c.at}`} from={c.at - SFX[c.sound].hit} durationInFrames={60} layout="none">
-          <Audio src={staticFile(SOUND[c.sound])} volume={c.mix * levelGain(c.sound)} trimBefore={SFX[c.sound].trim} />
-        </Sequence>
-      ))}
-    </Sequence>
+    <Cues cues={DR_CUES[id]} />
   </>
 );
 

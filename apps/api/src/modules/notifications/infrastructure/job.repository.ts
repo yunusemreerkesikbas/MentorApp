@@ -116,10 +116,12 @@ export class JobRepository {
     return updated.length === 1;
   }
 
+  /** Try again at `retryAt`, or after a growing delay when it is not given; DEAD after the last attempt. */
   async markFailed(
     tx: DatabaseTx,
     row: JobRow,
     error: string,
+    retryAt?: Date,
   ): Promise<boolean> {
     const exhausted = row.attempts >= row.maxAttempts;
     if (!exhausted) {
@@ -129,7 +131,7 @@ export class JobRepository {
         .set({
           status: JobStatus.PENDING,
           lastError: error.slice(0, 2000),
-          runAt: sql`now() + (${delaySec} * interval '1 second')`,
+          runAt: retryAt ?? sql`now() + (${delaySec} * interval '1 second')`,
           updatedAt: sql`now()`,
         })
         .where(and(eq(jobs.id, row.id), eq(jobs.status, JobStatus.RUNNING), eq(jobs.attempts, row.attempts)))

@@ -10,7 +10,7 @@ import { ConfigRegistryService } from "../../../common/config/config-registry.se
 import { DRIZZLE } from "../../../database/database.constants";
 import type { Database } from "../../../database/drizzle";
 import { withServiceContext } from "../../../database/rls";
-import type { JobHandler } from "../domain/job-handler";
+import { RetryLaterError, type JobHandler } from "../domain/job-handler";
 import { INTERRUPTED_JOB_REASON, JobRepository, type JobRow } from "../infrastructure/job.repository";
 
 export interface ProcessJobsResult {
@@ -204,7 +204,8 @@ export class JobRunnerService implements OnApplicationBootstrap, OnModuleDestroy
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Job ${job.name} (${job.id}) failed: ${message}`);
       const exhausted = job.attempts >= job.maxAttempts;
-      const updated = await withServiceContext(this.db, (tx) => this.jobs.markFailed(tx, job, message));
+      const retryAt = err instanceof RetryLaterError ? err.retryAt : undefined;
+      const updated = await withServiceContext(this.db, (tx) => this.jobs.markFailed(tx, job, message, retryAt));
       if (!updated) return this.lostExecution(job);
       if (exhausted) this.captureDeadJob(job, message);
       return exhausted ? "dead" : "failed";

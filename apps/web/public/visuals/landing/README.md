@@ -24,7 +24,8 @@ Chromium, with each photo first cut to its slot, then encoded with sharp. To cha
 re-bake it the same way; the slot geometry is `templateSlots("collage")`.
 
 Every file ships twice: `.webp` and an `.avif` of the same name (about half the bytes). The scene
-asks for AVIF first; swap both when replacing art. Encoded with sharp:
+asks for AVIF first; swap both when replacing art, under a new file name (browsers and Cloudflare keep
+the old one for hours). Encoded with sharp:
 `sharp(file).avif({ quality: 55, effort: 7 })`.
 
 Pipeline: generated on flat `#FF00FF`, keyed like `scripts/key-alpha.mjs` (edge-only despill), WebP.

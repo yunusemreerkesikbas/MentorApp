@@ -465,7 +465,8 @@ test("süreli kampanya geçerlilik damgasını gösterir", async ({ page }) => {
         promotion: {
           ...DISCOUNTED_OFFERS.offers["premium-monthly"]!.promotion!,
           id: "promo-dated",
-          endsAt: "2026-10-31T20:59:59.000Z",
+          // This year: the stamp names the year only when the campaign ends in another one.
+          endsAt: `${new Date().getUTCFullYear()}-10-31T20:59:59.000Z`,
         },
       },
     },

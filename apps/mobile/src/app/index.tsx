@@ -1,28 +1,16 @@
-import { ActivityIndicator, View } from "react-native";
 import { Redirect } from "expo-router";
 import { availableAppDestination, hasCompletedOnboarding, homePathForUser } from "@mentor/core";
 import { useAppAvailability } from "../providers/availability-provider.js";
 import { useAuth } from "../providers/auth-provider.js";
-import { useTranslations } from "../providers/i18n-provider.js";
-import { useThemeTokens } from "../providers/theme-provider.js";
 
 /**
  * Cold-start state gate (`appllama-app-design-skill` Navigation Law 5):
- * Never flashes Login before resolving session state; routes one-way via `<Redirect>`.
+ * The root layout opens no screen before the session and availability are known, so Login never
+ * flashes; routes one-way via `<Redirect>`.
  */
 export default function EntryGateScreen() {
   const { status, user } = useAuth();
-  const { availability, isLoading: availabilityLoading } = useAppAvailability();
-  const { palette } = useThemeTokens();
-  const t = useTranslations("common");
-
-  if (status === "loading" || (availabilityLoading && !availability)) {
-    return (
-      <View style={{ flex: 1, backgroundColor: palette.bg, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator size="small" color={palette.secondary} accessibilityLabel={t("loading")} />
-      </View>
-    );
-  }
+  const { availability } = useAppAvailability();
 
   if (status === "anonymous" || !user) {
     return <Redirect href="/(auth)/welcome" />;
