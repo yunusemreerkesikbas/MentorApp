@@ -48,7 +48,7 @@ describe("production logger boundary", () => {
     expect(entries.at(-1)).toMatchObject({ req: { path: "/v1/storage/uploads/:ticket" } });
   });
 
-  it("keeps AdMob SSV outcome events and drops look-alike event names", () => {
+  it("keeps AdMob SSV and App Check outcome events and drops look-alike event names", () => {
     let output = "";
     const stream = new Writable({ write(chunk, _encoding, done) { output += String(chunk); done(); } });
     const options = buildLoggerConfig("production").pinoHttp;
@@ -57,8 +57,13 @@ describe("production logger boundary", () => {
     logger.warn({ event: "ads.ssv.refused.unit_not_allowed" });
     logger.info({ event: "ads.ssv.ignored_foreign" });
     logger.warn({ event: "ads.ssv.refused.user-secret@x" });
+    logger.warn({ event: "app_check.refused.app_check_token_expired" });
+    logger.warn({ event: "app_check.refused.user-secret@x" });
     const events = output.trim().split("\n").map((line) => (JSON.parse(line) as { event?: string }).event);
-    expect(events).toEqual(["ads.ssv.refused.unit_not_allowed", "ads.ssv.ignored_foreign", undefined]);
+    expect(events).toEqual([
+      "ads.ssv.refused.unit_not_allowed", "ads.ssv.ignored_foreign", undefined,
+      "app_check.refused.app_check_token_expired", undefined,
+    ]);
   });
 
   it.each(["injected-secret\nforged log", "a".repeat(10_000), [REQUEST_ID, "secret"], undefined])("replaces invalid or ambiguous request ids", (id) => {

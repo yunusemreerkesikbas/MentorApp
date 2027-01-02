@@ -4,6 +4,8 @@ const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIO
 const EVENTS = new Set(["http.exception", "turnstile.verify_failed", "database.idle_client_error"]);
 /** AdMob SSV outcomes: `ads.ssv.ignored_foreign` and `ads.ssv.refused.<reason>` (fixed code-side names). */
 const ADS_SSV_EVENT = /^ads\.ssv\.(?:ignored_foreign|refused\.[a-z_]{1,32})$/;
+/** Why a phone's App Check proof was refused: `missing`, `replayed`, `wrong_app`, `unavailable` or Firebase's error code. */
+const APP_CHECK_EVENT = /^app_check\.refused\.[a-z_]{1,32}$/;
 
 const STORAGE_EVENT = /^storage\.(put|copy|read|list|delete)\.(AccessDenied|InvalidAccessKeyId|SignatureDoesNotMatch|NoSuchBucket|ExpiredToken|InvalidToken|RequestTimeTooSkewed|SlowDown|TimeoutError|Unknown)$/;
 
@@ -59,7 +61,8 @@ export function safeLogRecord(value: unknown): Record<string, unknown> {
   if (status) result.statusCode = status;
   if (typeof record.responseTime === "number" && Number.isFinite(record.responseTime) && record.responseTime >= 0) result.responseTime = record.responseTime;
   if (typeof record.context === "string" && /^[A-Za-z][A-Za-z0-9]{0,79}$/.test(record.context)) result.context = record.context;
-  if (typeof record.event === "string" && (EVENTS.has(record.event) || STORAGE_EVENT.test(record.event) || ADS_SSV_EVENT.test(record.event))) {
+  if (typeof record.event === "string" && (EVENTS.has(record.event) || STORAGE_EVENT.test(record.event) || ADS_SSV_EVENT.test(record.event) ||
+    APP_CHECK_EVENT.test(record.event))) {
     result.event = record.event;
   }
   return result;

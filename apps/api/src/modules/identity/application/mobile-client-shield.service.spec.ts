@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import type { ConfigService } from "@nestjs/config";
 import type { Request } from "express";
 import { describe, expect, it, vi } from "vitest";
@@ -117,6 +118,15 @@ describe("MobileClientShieldService", () => {
       httpStatus: 429,
       details: { retryAfter: 42 },
     });
+  });
+
+  it("logs a phone without a proof when it is refused, and only then", async () => {
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    await makeShield().shield.verifyForTurnstileBypass(CLEAN_MOBILE_REQ, "login");
+    expect(warn).not.toHaveBeenCalled();
+    await expect(makeShield({ mode: "enforced" }).shield.verifyForTurnstileBypass(CLEAN_MOBILE_REQ, "login")).rejects.toThrow();
+    expect(warn.mock.calls).toEqual([[{ event: "app_check.refused.missing" }]]);
+    warn.mockRestore();
   });
 
   it("fails closed in enforced attestation mode without header or valid verifier", async () => {

@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Request } from "express";
 import { isStrictMobileRequest } from "../../../common/auth/mobile-request";
@@ -21,6 +21,8 @@ export interface MobileAttestationVerifier {
  */
 @Injectable()
 export class MobileClientShieldService {
+  private readonly logger = new Logger(MobileClientShieldService.name);
+
   constructor(
     private readonly rates: AuthRateLimitService,
     private readonly config: ConfigService<Env, true>,
@@ -41,6 +43,7 @@ export class MobileClientShieldService {
     const mode = this.config.get("MOBILE_ATTESTATION_MODE", { infer: true });
     if (mode === "enforced") {
       const token = req.headers["x-firebase-appcheck"];
+      if (!token) this.logger.warn({ event: "app_check.refused.missing" });
       if (typeof token !== "string" || !token || token.length > 8192 || !this.verifier || !(await this.verifier.verify(req, bucket))) {
         throw new DomainError(ErrorCode.AUTH_TURNSTILE_FAILED, HttpStatus.BAD_REQUEST);
       }
