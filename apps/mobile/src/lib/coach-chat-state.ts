@@ -1,18 +1,18 @@
-import type { CoachConversationMessagesDto, CoachMessageDto } from "@mentor/types";
+import type { CoachConversationMessagesDto } from "@mentor/types";
 
-export function nextCoachMessagePage({ page, pageSize, total }: CoachConversationMessagesDto) {
+export function nextCoachPage({ page, pageSize, total }: { page: number; pageSize: number; total: number }) {
   return page * pageSize < total ? page + 1 : undefined;
 }
 
-/** A new message on another device can shift a row onto the next offset-based page. */
-export function mergeCoachMessagePages(pages: CoachConversationMessagesDto[]): CoachMessageDto[] {
-  const messages = new Map<string, CoachMessageDto>();
+/** A new message or chat on another device can shift a row onto the next offset-based page. */
+export function mergeCoachPages<T extends { id: string }>(pages: readonly { items: T[] }[]): T[] {
+  const rows = new Map<string, T>();
   for (const { items } of pages) {
     for (const item of items) {
-      if (!messages.has(item.id)) messages.set(item.id, item);
+      if (!rows.has(item.id)) rows.set(item.id, item);
     }
   }
-  return [...messages.values()];
+  return [...rows.values()];
 }
 
 export type CoachChatRoute = {
@@ -54,7 +54,7 @@ export function afterConversationDelete(deletedId: string, openId: string | null
   return deletedId === openId ? "reset" : "keep";
 }
 
-/** Web `coach-memory-dialog` choices; keys not listed here take free text. */
+/** Same choices as the web `coach-settings-facts`; keys not listed here take free text. */
 export const MEMORY_OPTIONS: Partial<Record<string, readonly string[]>> = {
   STUDY_TIME: ["MORNING", "AFTERNOON", "EVENING", "LATE_NIGHT"],
   RESPONSE_PREFERENCE: ["SHORT", "BALANCED", "DETAILED"],

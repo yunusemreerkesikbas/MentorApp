@@ -1142,8 +1142,7 @@
       "chips_label": "Önerilen başlangıçlar",
       "history_open": "Geçmiş sohbetleri aç",
       "history_collapse": "Geçmiş sohbetleri gizle",
-      "history_title": "Sohbetlerin",
-      "history_empty": "Sohbet henüz uyanmadı. İlk cümleyi sen at."
+      "history_title": "Sohbetlerin"
     },
     "memory": {
       "title": "Puhu seni nasıl tanıyor",
@@ -1151,16 +1150,26 @@
       "reset": "Sıfırla"
     },
     "conversations": {
-      "title": "Son sohbetler",
       "menu_aria": "\"{title}\" sohbet seçenekleri",
-      "delete_aria": "\"{title}\" sohbetini sil",
       "delete_confirm_title": "Sohbet silinsin mi?",
       "delete_confirm_message": "\"{title}\" sohbeti ve içindeki tüm mesajlar kalıcı olarak silinecek.",
       "delete_confirm_yes": "Sil",
       "delete_confirm_no": "Vazgeç",
       "loading": "Sohbetlerin yükleniyor…",
       "load_error": "Sohbetlerin şimdi yüklenemedi.",
-      "retry": "Tekrar dene"
+      "retry": "Tekrar dene",
+      "group_today": "Bugün",
+      "group_yesterday": "Dün",
+      "group_week": "Son 7 gün",
+      "messages": "{count} mesaj",
+      "open_now": "Şu an açık",
+      "from_community": "Topluluktan",
+      "older": "Daha eskileri göster",
+      "older_error": "Daha eski sohbetler yüklenemedi.",
+      "empty_title": "Henüz sohbetin yok",
+      "empty_body": "İlk mesajını yazınca burada görürsün.",
+      "delete": "Sohbeti sil",
+      "delete_failed": "Sohbet silinemedi. Biraz sonra bir daha deneyelim."
     },
     "chat": {
       "empty_hint": "İlk cümleyi sen at. Buradayım.",
@@ -3001,23 +3010,20 @@
       "error": "Tercihlerin şimdi kaydolmadı. Biraz sonra bir daha deneyelim."
     },
     "memory": {
-      "trigger": "Puhu’nun bildikleri",
       "title": "Puhu’nun bildikleri",
-      "description": "Sohbetler arasında kullanmama izin verdiğin yapılandırılmış çalışma tercihleri. Ham mesajların burada saklanmaz.",
       "close": "Kapat",
       "loading": "Puhu’nun hafızası yükleniyor",
-      "remembering": "Sohbetler arası hatırlama",
-      "on": "Yeni açık tercihleri öğrenebilir ve bunları sonraki sohbetlerde kullanabilir.",
-      "off": "Yeni bilgi öğrenmez ve mevcut bilgileri cevaplarda kullanmaz.",
+      "remembering": "Tercihlerini hatırlayayım mı?",
+      "on": "Yalnız çalışma tercihlerini saklarım. Mesajların hafızama kopyalanmaz.",
+      "off": "Yeni bir şey öğrenmem, kayıtlı olanları da cevaplarımda kullanmam.",
       "empty": "Puhu henüz bir çalışma tercihi kaydetmedi.",
-      "edit": "Düzelt",
       "forget": "Unut",
       "save": "Kaydet",
       "clear_all": "Tümünü temizle",
       "clear_confirm": "Evet, tümünü sil",
       "error": "Puhu’nun hafızası şu anda güncellenemedi.",
       "keys": {
-        "STUDY_TIME": "Tercih edilen çalışma zamanı",
+        "STUDY_TIME": "Çalışma zamanı",
         "RESPONSE_PREFERENCE": "Cevap tercihi",
         "CHALLENGE_CATEGORY": "Şu anki zorluk alanı",
         "PRIORITY_SUBJECT": "Öncelikli ders"
@@ -3041,7 +3047,12 @@
           "CONSISTENCY": "Düzenli devam etme",
           "PLANNING": "Planlama"
         }
-      }
+      },
+      "settings_title": "Puhu’nun ayarları",
+      "settings_error": "Puhu’nun ayarları şimdi yüklenemedi.",
+      "facts_error": "Puhu’nun bildikleri şimdi yüklenemedi.",
+      "clear_title": "Bildiklerimin hepsi silinsin mi?",
+      "clear_text": "Kayıtlı tüm çalışma tercihlerin silinir. Sohbetlerin durur."
     }
   },
   "countdown": {

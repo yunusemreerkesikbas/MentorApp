@@ -112,14 +112,10 @@ export function PremiumPaywallBenefits({
             className={`flex items-center gap-3 text-left transition-colors px-1 py-1`}
           >
             <span
-              className={`grid size-8 shrink-0 place-items-center rounded-lg border ${
-                isHighlighted
-                  ? "border-white/25 bg-white/[0.14]"
-                  : "border-white/10 bg-white/[0.06]"
-              }`}
-              style={{ color: "var(--color-main)" }}
+              className="grid size-8 shrink-0 place-items-center"
+              style={{ color: isHighlighted ? "var(--color-main)" : "var(--color-secondary)" }}
             >
-              <Icon size={18} aria-hidden />
+              <Icon size={22} aria-hidden />
             </span>
             <span
               className="min-w-0 text-[15px] font-semibold leading-snug"

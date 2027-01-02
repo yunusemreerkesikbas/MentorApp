@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type {
   CoachDirectnessPreference,
@@ -12,7 +12,14 @@ import { PuhuImage } from "@/components/puhu-image";
 import { fetchCoachProfile, patchCoachProfile } from "@/lib/coach";
 
 /** First-visit chat preferences. `children` (the landing's big Puhu) shows whenever the card does not. */
-export function CoachCalibrationCard({ children }: { children?: ReactNode }) {
+export function CoachCalibrationCard({
+  profileVersion,
+  children,
+}: {
+  /** Goes up when Puhu's settings saved a choice. */
+  profileVersion: number;
+  children?: ReactNode;
+}) {
   const t = useTranslations("coach_chat.calibration");
   const [visible, setVisible] = useState(false);
   const [support, setSupport] = useState<CoachSupportPreference | null>(null);
@@ -21,16 +28,19 @@ export function CoachCalibrationCard({ children }: { children?: ReactNode }) {
   const [memory, setMemory] = useState<CoachMemoryConsent | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  // An answer asked for before the save still says "not started" and would open the card again.
+  const answered = useRef(false);
 
   useEffect(() => {
     let active = true;
     fetchCoachProfile()
       .then((profile) => {
-        if (!active) return;
-        setSupport(profile.supportPreference);
-        setDirectness(profile.directnessPreference);
-        setMemory(
-          profile.memoryConsent === "PENDING" ? null : profile.memoryConsent,
+        if (!active || answered.current) return;
+        // A saved choice wins; where nothing is saved yet, an unsaved pick stays.
+        setSupport((now) => profile.supportPreference ?? now);
+        setDirectness((now) => profile.directnessPreference ?? now);
+        setMemory((now) =>
+          profile.memoryConsent === "PENDING" ? now : profile.memoryConsent,
         );
         setVisible(
           profile.calibrationStatus === "NOT_STARTED" ||
@@ -41,13 +51,14 @@ export function CoachCalibrationCard({ children }: { children?: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [profileVersion]);
 
   if (!visible) return children ?? null;
 
   async function save(skip = false) {
     setBusy(true);
     setError(false);
+    answered.current = true;
     try {
       await patchCoachProfile(
         skip
@@ -61,6 +72,7 @@ export function CoachCalibrationCard({ children }: { children?: ReactNode }) {
       );
       setVisible(false);
     } catch {
+      answered.current = false;
       setError(true);
     } finally {
       setBusy(false);

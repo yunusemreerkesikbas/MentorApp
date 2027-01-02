@@ -149,57 +149,88 @@ describe("Google OAuth status", () => {
 });
 
 describe("Google OAuth linking", () => {
-  it("rejects when the email account is already linked to another Google subject", async () => {
+  const LOGIN: GoogleOAuthState = { ...STATE, mode: "login", kvkkAccepted: false, termsAccepted: false, ageEligibilityConfirmed: false };
+
+  function makeExisting(over: { emailVerifiedAt?: Date | null; status?: UserStatus; payload?: Record<string, unknown> } = {}) {
     const user = {
       id: "user-1",
-      email: "student@test.local",
+      email: "student@gmail.com",
       displayName: "Student",
       roles: ["STUDENT"],
-      status: UserStatus.ACTIVE,
+      status: over.status ?? UserStatus.ACTIVE,
       organizationId: null,
-      emailVerifiedAt: new Date(),
-      examType: null,
-      examDate: null,
-      avatarStorageKey: null,
-      username: null,
-      kvkkAcceptedAt: new Date(),
+      emailVerifiedAt: over.emailVerifiedAt === undefined ? new Date() : over.emailVerifiedAt,
       createdAt: new Date(),
-      updatedAt: new Date(),
     };
-    const unique = Object.assign(new Error("unique"), { code: "23505" });
+    const authAccounts = {
+      findByProviderSubject: vi.fn(async () => undefined),
+      findByUserProvider: vi.fn(async () => undefined as unknown),
+      create: vi.fn(async () => undefined as unknown),
+    };
+    const tokens = { issue: vi.fn(async () => ({ accessToken: "a" })) };
     const service = new GoogleAuthService(
       { get: () => "configured" } as never,
       { get: async () => true } as never,
-      { findByEmailService: vi.fn(async () => user) } as never,
-      {
-        findByProviderSubject: vi.fn(async () => undefined),
-        findByUserProvider: vi.fn(async () => ({
-          userId: user.id,
-          provider: AuthProvider.GOOGLE,
-          providerSubject: "other-sub",
-        })),
-        create: vi.fn(async () => {
-          throw unique;
-        }),
-      } as never,
-      { issue: vi.fn() } as never,
+      { findByEmailService: vi.fn(async () => user), findByIdService: vi.fn(async () => user) } as never,
+      authAccounts as never,
+      tokens as never,
+      { getPublicUrl: vi.fn() } as never,
       {} as never,
       {} as never,
     );
-    (
-      service as unknown as {
-        exchangeCode: (code: string) => Promise<GoogleOAuthProfile>;
-      }
-    ).exchangeCode = async () => ({
-      sub: "new-sub",
-      email: user.email,
-      emailVerified: true,
-      displayName: user.displayName,
+    (service as unknown as { client: unknown }).client = () => ({
+      getToken: async () => ({ tokens: { id_token: "t" } }),
+      verifyIdToken: async () => ({
+        getPayload: () => ({ sub: "new-sub", email: user.email, email_verified: true, name: "Student", ...over.payload }),
+      }),
+    });
+    return { service, authAccounts, tokens, user };
+  }
+
+  it("links a verified Gmail address to its existing account and signs in", async () => {
+    const { service, authAccounts, tokens, user } = makeExisting();
+
+    await expect(service.callback("code", LOGIN)).resolves.toMatchObject({ user: { id: user.id } });
+    expect(authAccounts.create).toHaveBeenCalledWith({
+      userId: user.id, provider: AuthProvider.GOOGLE, providerSubject: "new-sub", providerEmail: user.email,
+    });
+    expect(tokens.issue).toHaveBeenCalledOnce();
+  });
+
+  it("links a Workspace address, which Google hosts too", async () => {
+    const { service, authAccounts } = makeExisting({ payload: { email: "student@okul.test", hd: "okul.test" } });
+
+    await expect(service.callback("code", LOGIN)).resolves.toBeDefined();
+    expect(authAccounts.create).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["our account never verified its email", { emailVerifiedAt: null }],
+    ["Google does not host the address", { payload: { email: "student@outlook.test" } }],
+  ])("asks for the password when %s", async (_why, over) => {
+    const { service, authAccounts, tokens } = makeExisting(over);
+
+    await expect(service.callback("code", LOGIN)).rejects.toMatchObject({ code: ErrorCode.AUTH_GOOGLE_LINK_REQUIRED });
+    expect(authAccounts.create).not.toHaveBeenCalled();
+    expect(tokens.issue).not.toHaveBeenCalled();
+  });
+
+  it("does not link a suspended account", async () => {
+    const { service, authAccounts } = makeExisting({ status: UserStatus.SUSPENDED });
+
+    await expect(service.callback("code", LOGIN)).rejects.toMatchObject({ code: ErrorCode.AUTH_ACCOUNT_SUSPENDED });
+    expect(authAccounts.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects when the email account is already linked to another Google subject", async () => {
+    const { service, authAccounts, tokens, user } = makeExisting();
+    authAccounts.create.mockRejectedValue(Object.assign(new Error("unique"), { code: "23505" }));
+    authAccounts.findByUserProvider.mockResolvedValue({
+      userId: user.id, provider: AuthProvider.GOOGLE, providerSubject: "other-sub",
     });
 
-    await expect(service.callback("code", STATE)).rejects.toMatchObject({
-      code: ErrorCode.AUTH_GOOGLE_LINK_REQUIRED,
-    });
+    await expect(service.callback("code", LOGIN)).rejects.toMatchObject({ code: ErrorCode.AUTH_GOOGLE_LINK_CONFLICT });
+    expect(tokens.issue).not.toHaveBeenCalled();
   });
 });
 

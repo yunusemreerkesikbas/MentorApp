@@ -169,7 +169,7 @@ Atmospheric stages lock their own palette regardless of the user's light/dark to
 - **Visual Bans:**
   - Never use generic stock photos of stressed students or red alarm clocks.
   - Never invent fake strikethrough prices or fake social proof counters.
-  - Never place Coin balances or upsell banners inside the `/koc/sohbet` conversation viewport.
+  - Never place Coin balances or upsell banners inside the `/koc/sohbet` conversation viewport. The mobile sheet that opens over the chat after a refused send (`CoachUnlockSheet`) is the one place that shows them.
 - **Landing Page (`/` — "Işıklı şehir"):**
   1. **Night City Stage (`#sehir`):** Parallax 3-layer city (`city-far/mid/front.webp`) with interactive lit windows (Career, Masa, Sabah, Plan with `puhu-hero-magic-loop.mp4`, Topluluk) and taped Caveat paper notes that flutter in the breeze (`paper-flutter.ts` SVG displacement filter).
   2. **Sabah Masası (`#sabah`):** Daylight desk walkthrough of daily ritual & plan tasks.

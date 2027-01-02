@@ -297,6 +297,7 @@ function mentorEvalPrompt(input: {
             ? "HIGH"
             : "MEDIUM",
     },
+    preferences: null,
   };
   return {
     system: buildMentorV2Prompt({

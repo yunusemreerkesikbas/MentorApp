@@ -152,7 +152,7 @@ export const createAnalysisPlanTaskSchema = planTaskFieldsSchema
   .omit({ subject: true, topic: true })
   .extend({
     examId: z.string().uuid(),
-    baselineMockExamId: z.string().uuid(),
+    baselineMockExamId: z.guid(),
     expectedSubjectRef: z.string().trim().min(1).max(120),
     expectedTopicRef: z.string().trim().min(1).max(120).nullish(),
   })
@@ -1084,7 +1084,7 @@ export const createNotebookEntrySchema = z.object({
   source: z.enum(NOTEBOOK_SOURCES).default("OWN"),
   /** Set when the entry starts from a community question the user also could not solve. */
   communityThreadId: z.string().uuid().nullish(),
-  mockExamId: z.string().uuid().nullish(),
+  mockExamId: z.guid().nullish(),
   storageKey: notebookStorageKeySchema.nullish(),
   subjectRef: z.string().trim().min(1).max(120).nullish(),
   topicRef: z.string().trim().min(1).max(120).nullish(),
@@ -1124,7 +1124,7 @@ export type UpdateNotebookEntryInput = z.infer<
  */
 export const listNotebookEntriesQuerySchema = paginationQuerySchema.extend({
   examId: z.string().uuid().optional(),
-  mockExamId: z.string().uuid().optional(),
+  mockExamId: z.guid().optional(),
   subjectRef: z.string().trim().min(1).max(120).optional(),
   topicRef: z.string().trim().min(1).max(120).optional(),
   errorType: z.enum(NOTEBOOK_ERROR_TYPES).optional(),

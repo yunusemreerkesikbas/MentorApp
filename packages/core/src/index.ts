@@ -107,6 +107,7 @@ export function deriveLevel(xp: number): CommunityLevelView {
   };
 }
 
+export * from "./chat-history.js";
 export * from "./coach-surface.js";
 export * from "./feature-routes.js";
 export * from "./navigation.js";

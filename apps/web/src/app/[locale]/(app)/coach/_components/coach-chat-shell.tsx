@@ -26,8 +26,9 @@ import { useCoachSession } from "./coach-session-context";
 import { CoachComposer } from "./coach-composer";
 import { CoachEmptyLanding } from "./coach-empty-landing";
 import { CoachFollowUpChips } from "./coach-follow-up-chips";
-import { CoachHistoryDrawer } from "./coach-history-drawer";
 import { CoachHistoryPanel } from "./coach-history-panel";
+import { CoachHistorySheet } from "./coach-history-sheet";
+import { CoachSettingsWindow } from "./coach-settings-window";
 import { CoachStarterChips } from "./coach-starter-chips";
 import { CoachQuotaHint } from "./coach-quota-hint";
 import { CoachTranscript, type ChatMessage } from "./coach-transcript";
@@ -74,7 +75,10 @@ export function CoachChatShell() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  /** Desktop history rail — open by default; mobile uses the drawer instead. */
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  /** Counts saves from the settings window, so the landing's preference card asks again. */
+  const [profileVersion, setProfileVersion] = useState(0);
+  /** Desktop history rail — open by default; phones use the bottom sheet instead. */
   const [railOpen, setRailOpen] = useState(true);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
   // Message COUNT only — never coin amounts inside the chat zone (§4 #3). Decremented locally.
@@ -481,11 +485,6 @@ export function CoachChatShell() {
     ? { duration: 0 }
     : { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const };
 
-  function handleRailNewChat() {
-    startNewChat();
-    router.replace("/coach/chat");
-  }
-
   const railIconBtn =
     "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] transition-colors hover:bg-[color-mix(in_srgb,var(--color-main)_5%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] motion-reduce:transition-none";
 
@@ -533,7 +532,7 @@ export function CoachChatShell() {
           </button>
           <button
             type="button"
-            onClick={handleRailNewChat}
+            onClick={handleNewChat}
             className={railIconBtn}
             aria-label={tHub("new_chat")}
             data-testid="coach-history-rail-new-chat"
@@ -571,7 +570,11 @@ export function CoachChatShell() {
           }}
           aria-hidden={!railOpen}
         >
-          <CoachHistoryPanel onCollapse={() => setRailOpen(false)} />
+          <CoachHistoryPanel
+            onCollapse={() => setRailOpen(false)}
+            onNewChat={handleNewChat}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
         </div>
       </motion.aside>
 
@@ -606,7 +609,7 @@ export function CoachChatShell() {
             messages={messages}
             busy={busy}
             error={chatError}
-            emptyContent={<CoachEmptyLanding />}
+            emptyContent={<CoachEmptyLanding profileVersion={profileVersion} />}
             onFeedback={rateMessage}
             onRegenerate={
               activeConversationId ? () => void regenerate() : undefined
@@ -686,10 +689,24 @@ export function CoachChatShell() {
         </div>
       </div>
 
-      <CoachHistoryDrawer
-        open={historyOpen}
-        onClose={() => setHistoryOpen(false)}
-      />
+      {/* Here, not inside the rail or the sheet: their blur and transform would trap a fixed child. */}
+      <AnimatePresence>
+        {historyOpen ? (
+          <CoachHistorySheet
+            key="history"
+            onClose={() => setHistoryOpen(false)}
+            onNewChat={handleNewChat}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
+        ) : null}
+        {settingsOpen ? (
+          <CoachSettingsWindow
+            key="settings"
+            onClose={() => setSettingsOpen(false)}
+            onProfileSaved={() => setProfileVersion((version) => version + 1)}
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

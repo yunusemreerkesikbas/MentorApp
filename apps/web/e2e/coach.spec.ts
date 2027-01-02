@@ -3,13 +3,16 @@ import {
   test,
   type Locator,
   type Page,
+  type Request,
   type Route,
 } from "@playwright/test";
 import type {
   AuthUser,
   CoachAccessDto,
   CoachConversationDto,
+  CoachMemoryFactDto,
   CoachMessageDto,
+  CoachProfileDto,
   TodayPanelResponse,
 } from "@mentor/types";
 import { IDLE_STREAK } from "./streak.fixture";
@@ -40,18 +43,26 @@ const user: AuthUser = {
 /**
  * Returns the history surface for the current viewport and makes sure it is open.
  *
- * Both surfaces are always mounted (the rail is `hidden lg:flex`, the drawer is `lg:hidden`), so
- * conversation titles and history errors match twice in the DOM — assertions MUST be scoped to the
- * returned locator or they hit a strict-mode violation. Desktop needs no click: the rail starts
- * expanded.
+ * The rail is always mounted (`hidden lg:flex`), so on a phone conversation titles and history
+ * errors match twice in the DOM while the sheet is open — assertions MUST be scoped to the returned
+ * locator or they hit a strict-mode violation. Desktop needs no click: the rail starts expanded.
  */
 async function openHistory(page: Page): Promise<Locator> {
   if ((page.viewportSize()?.width ?? 0) >= 1024) {
     return page.getByTestId("coach-history-rail");
   }
   await page.getByTestId("coach-history-open").click();
-  return page.getByTestId("coach-history-drawer");
+  return page.getByTestId("coach-history-sheet");
 }
+
+/** Opens "Puhu’nun ayarları" from the history surface of the current viewport. */
+async function openSettings(page: Page): Promise<Locator> {
+  const history = await openHistory(page);
+  await history.getByRole("button", { name: "Puhu’nun ayarları" }).click();
+  return page.getByRole("dialog", { name: "Puhu’nun ayarları" });
+}
+
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 1024;
 
 const accessNone: CoachAccessDto = {
   canChat: false,
@@ -799,6 +810,464 @@ test("Puhu’yla değerlendir coin öğrencide yalnız mesajı doldurur", async 
   await expect(page.locator('img[src*="puhu-premium-hero"]')).toHaveCount(0);
 });
 
+/* ── Sohbetlerin ─────────────────────────────────────────────────────────────────────────────── */
+
+const premiumChat: Pick<MockCoachOptions, "today" | "access"> = {
+  today: pendingToday,
+  access: { canChat: true, mode: "PREMIUM", dailyMessagesRemaining: 10 },
+};
+
+function chat(title: string, lastMessageAt: string, more: Partial<CoachConversationDto> = {}): CoachConversationDto {
+  const index = (chat.count += 1);
+  return {
+    id: `70000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+    title,
+    lastMessageAt,
+    messageCount: 2,
+    origin: null,
+    ...more,
+  };
+}
+chat.count = 0;
+
+/** One full page of chats, newest first, all on 2 January 2027 before 14:00 in Istanbul. */
+const fullPage = () =>
+  Array.from({ length: 20 }, (_, index) =>
+    chat(`Sohbet ${index + 1}`, `2027-01-02T09:${String(59 - index).padStart(2, "0")}:00.000Z`));
+
+test("geçmiş, sohbetleri güne göre gruplar", async ({ page }) => {
+  await page.clock.setFixedTime("2027-01-02T11:00:00Z");
+  await mockCoachApi(page, {
+    ...premiumChat,
+    conversations: [
+      chat("Bu haftaya küçük bir plan", "2027-01-02T10:42:00.000Z", { messageCount: 6 }),
+      chat("Bugün tek adım ne olsun?", "2027-01-02T06:15:00.000Z", { id: conversationId, messageCount: 4 }),
+      chat("Dün akşamki sohbet", "2027-01-01T18:08:00.000Z", { messageCount: 12 }),
+      chat("Paragrafta süre yetmiyor", "2026-12-30T12:00:00.000Z", { messageCount: 8 }),
+      chat("Türevde hangi sırayla gitsem", "2026-12-18T12:00:00.000Z", {
+        messageCount: 6,
+        origin: { type: "COMMUNITY_THREAD", refId: taskId, meta: { intent: "STUDY_METHOD", tagSlug: "matematik" } },
+      }),
+    ],
+  });
+  await page.goto(`/koc/sohbet?c=${conversationId}`);
+  const history = await openHistory(page);
+
+  await expect(history.getByRole("heading", { level: 3 })).toHaveText(["Bugün", "Dün", "Son 7 gün", "Aralık 2026"]);
+  const row = (title: string) => history.getByRole("link", { name: new RegExp(title) });
+  await expect(row("Bugün tek adım")).toHaveAttribute("aria-current", "true");
+  if (isPhone(page)) {
+    await expect(row("Bu haftaya")).toContainText("13:42 · 6 mesaj");
+    await expect(row("Bugün tek adım")).toContainText("Şu an açık · 4 mesaj");
+    await expect(row("Paragrafta")).toContainText("30 Ara Çar · 8 mesaj");
+    await expect(row("Türevde")).toContainText("18 Ara · Topluluktan · 6 mesaj");
+  } else {
+    await expect(row("Bu haftaya")).toContainText("13:42");
+    await expect(row("Paragrafta")).toContainText("30 Ara");
+    await expect(row("Paragrafta")).not.toContainText("mesaj");
+    await expect(row("Türevde")).toContainText("18 Ara");
+  }
+});
+
+test("daha eski sohbetler yüklenemezse satırlar kalır, sonra gelir", async ({ page }) => {
+  await mockCoachApi(page, {
+    ...premiumChat,
+    conversationPages: { 1: fullPage(), 2: [chat("En eski sohbet", "2026-10-05T09:00:00.000Z")] },
+    olderConversationFailures: 1,
+  });
+  await page.goto("/koc/sohbet");
+  const history = await openHistory(page);
+  const older = history.getByRole("button", { name: "Daha eskileri göster" });
+
+  await older.click();
+  await expect(history.getByText("Daha eski sohbetler yüklenemedi.")).toBeVisible();
+  await expect(history.getByRole("link", { name: /^Sohbet / })).toHaveCount(20);
+  await older.click();
+  await expect(history.getByRole("link", { name: /En eski sohbet/ })).toBeVisible();
+  await expect(older).toHaveCount(0);
+  await expect(history.getByText("Daha eski sohbetler yüklenemedi.")).toHaveCount(0);
+});
+
+test("sayfalar kaydığında daha eski sohbet yine gelir", async ({ page }) => {
+  const first = fullPage();
+  await mockCoachApi(page, {
+    ...premiumChat,
+    conversationPages: { 1: first, 2: first, 3: [chat("En eski sohbet", "2026-10-05T09:00:00.000Z")] },
+    conversationTotal: 41,
+  });
+  await page.goto("/koc/sohbet");
+  const history = await openHistory(page);
+  await history.getByRole("button", { name: "Daha eskileri göster" }).click();
+  await expect(history.getByRole("link", { name: /En eski sohbet/ })).toBeVisible();
+  await expect(history.getByRole("link")).toHaveCount(21);
+});
+
+test("silinemeyen sohbet listede kalır", async ({ page }) => {
+  await mockCoachApi(page, {
+    ...premiumChat,
+    conversations: [chat("Kalan sohbet", "2027-01-02T09:00:00.000Z")],
+    deleteFailures: 1,
+  });
+  await page.goto("/koc/sohbet");
+  const history = await openHistory(page);
+  await deleteChat(page, history, "Kalan sohbet");
+  await expect(page.getByText("Sohbet şu an silinemedi.")).toBeVisible();
+  await expect(history.getByRole("link", { name: /Kalan sohbet/ })).toBeVisible();
+});
+
+test("açık sohbet silinince yeni sohbet yazmaya hazır", async ({ page }) => {
+  await mockCoachApi(page, {
+    ...premiumChat,
+    conversations: [
+      chat("Silinen sohbet", "2027-01-02T09:00:00.000Z", { id: conversationId }),
+      chat("Öteki sohbet", "2027-01-02T08:00:00.000Z"),
+    ],
+  });
+  await page.goto(`/koc/sohbet?c=${conversationId}`);
+  const history = await openHistory(page);
+  await deleteChat(page, history, "Silinen sohbet");
+  await expect(history.getByRole("link", { name: /Silinen sohbet/ })).toHaveCount(0);
+  await expect(history.getByRole("link", { name: /Öteki sohbet/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/koc\/sohbet$/);
+  await expect(page.getByLabel("Puhu’ya mesaj yaz")).toBeEnabled();
+});
+
+test("silme sorusunda Escape yalnız soruyu kapatır", async ({ page }) => {
+  test.skip(!isPhone(page), "Masaüstünde liste bir pencere değil.");
+  await mockCoachApi(page, {
+    ...premiumChat,
+    conversations: [chat("Kalan sohbet", "2027-01-02T09:00:00.000Z")],
+  });
+  await page.goto("/koc/sohbet");
+  const history = await openHistory(page);
+  await history.getByRole("button", { name: '"Kalan sohbet" sohbet seçenekleri' }).click();
+  await page.getByRole("menuitem", { name: "Sohbeti sil" }).click();
+  const question = page.getByRole("dialog", { name: "Sohbet silinsin mi?" });
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(history).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(history).toHaveCount(0);
+});
+
+test("sohbet yalnız klavyeyle silinir", async ({ page }) => {
+  await mockCoachApi(page, {
+    ...premiumChat,
+    conversations: [
+      chat("Silinen sohbet", "2027-01-02T09:00:00.000Z"),
+      chat("Öteki sohbet", "2027-01-02T08:00:00.000Z"),
+    ],
+  });
+  await page.goto("/koc/sohbet");
+  const history = await openHistory(page);
+  const more = history.getByRole("button", { name: '"Silinen sohbet" sohbet seçenekleri' });
+  const remove = page.getByRole("menuitem", { name: "Sohbeti sil" });
+
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(remove).toBeFocused();
+  // Outside the modal sheet a screen reader would not find it.
+  if (isPhone(page)) await expect(history.getByRole("menuitem", { name: "Sohbeti sil" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(remove).toHaveCount(0);
+  await expect(more).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(remove).toBeFocused();
+  await page.keyboard.press("Enter");
+  const question = page.getByRole("dialog", { name: "Sohbet silinsin mi?" });
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(more).toBeFocused();
+});
+
+test("bilinmeyen mesaj sayısı 0 diye yazılmaz", async ({ page }) => {
+  test.skip(!isPhone(page), "Masaüstünde satırda mesaj sayısı yok.");
+  await page.clock.setFixedTime("2027-01-02T11:00:00Z");
+  await mockCoachApi(page, {
+    ...premiumChat,
+    conversations: [chat("Sayısı gelmeyen sohbet", "2027-01-02T10:42:00.000Z", { messageCount: 0 })],
+  });
+  await page.goto("/koc/sohbet");
+  const row = (await openHistory(page)).getByRole("link", { name: /Sayısı gelmeyen/ });
+  await expect(row).toContainText("13:42");
+  await expect(row).not.toContainText("mesaj");
+});
+
+test("boş geçmişte yeni sohbet başlatılır", async ({ page }) => {
+  await mockCoachApi(page, { ...premiumChat, conversations: [] });
+  await page.goto("/koc/sohbet");
+  const history = await openHistory(page);
+  await expect(history.getByText("Henüz sohbetin yok")).toBeVisible();
+  // On a phone the click also proves that the sheet covers the bottom tabs.
+  await history.getByRole("button", { name: "Yeni sohbet" }).click();
+  if (isPhone(page)) await expect(history).toHaveCount(0);
+});
+
+test.describe("yatay tablet", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1180, height: 820 } });
+
+  test("sohbet seçenekleri üzerine gelmeden görünür", async ({ page }) => {
+    await mockCoachApi(page, {
+      ...premiumChat,
+      conversations: [chat("Kalan sohbet", "2027-01-02T09:00:00.000Z")],
+    });
+    await page.goto("/koc/sohbet");
+    const history = await openHistory(page);
+    const more = history.getByRole("button", { name: '"Kalan sohbet" sohbet seçenekleri' });
+    await expect(more).toHaveCSS("opacity", "1");
+    expect((await more.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+  });
+});
+
+/** ⋯ → "Sohbeti sil" → "Sil". On desktop ⋯ shows while the pointer is over the row. */
+async function deleteChat(page: Page, history: Locator, title: string) {
+  await history.getByRole("link", { name: new RegExp(title) }).hover();
+  await history.getByRole("button", { name: `"${title}" sohbet seçenekleri` }).click();
+  await page.getByRole("menuitem", { name: "Sohbeti sil" }).click();
+  await page
+    .getByRole("dialog", { name: "Sohbet silinsin mi?" })
+    .getByRole("button", { name: "Sil", exact: true })
+    .click();
+}
+
+/* ── Puhu’nun ayarları ───────────────────────────────────────────────────────────────────────── */
+
+const savedProfile: CoachProfileDto = {
+  calibrationStatus: "COMPLETED",
+  memoryConsent: "GRANTED",
+  supportPreference: null,
+  directnessPreference: "BALANCED",
+  updatedAt: "2027-01-01T10:00:00.000Z",
+};
+const studyTime: CoachMemoryFactDto = {
+  id: "80000000-0000-4000-8000-000000000001",
+  key: "STUDY_TIME",
+  value: "MORNING",
+  source: "CHAT",
+  expiresAt: null,
+  createdAt: "2027-01-01T10:00:00.000Z",
+  updatedAt: "2027-01-01T10:00:00.000Z",
+};
+const notSaved = "Tercihlerin şimdi kaydolmadı. Biraz sonra bir daha deneyelim.";
+
+test("Puhu’nun ayarları seçimi hemen kaydeder", async ({ page }) => {
+  const api = await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [] });
+  await page.goto("/koc/sohbet");
+  const settings = await openSettings(page);
+  // Nothing chosen yet reads as balanced, because that is how the chat treats it.
+  await expect(settings.getByRole("tab", { name: "Dengele" })).toHaveAttribute("aria-selected", "true");
+  await settings.getByRole("tab", { name: "Aksiyona geçir" }).click();
+  await expect(settings.getByRole("tab", { name: "Aksiyona geçir" })).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => api.profilePatches).toEqual([{ supportPreference: "ACTION" }]);
+
+  const memory = settings.getByRole("switch", { name: "Tercihlerini hatırlayayım mı?" });
+  await expect(memory).toHaveAttribute("aria-checked", "true");
+  await memory.click();
+  await expect(memory).toHaveAttribute("aria-checked", "false");
+  await expect(settings.getByText("Yeni bir şey öğrenmem, kayıtlı olanları da cevaplarımda kullanmam.")).toBeVisible();
+  await expect.poll(() => api.profilePatches.at(-1)).toEqual({ memoryConsent: "DECLINED" });
+});
+
+test("kaydolmayan ayar geri döner", async ({ page }) => {
+  await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [], profileSaveFailures: 1 });
+  await page.goto("/koc/sohbet");
+  const settings = await openSettings(page);
+  await settings.getByRole("tab", { name: "Net" }).click();
+  await expect(page.getByText(notSaved)).toBeVisible();
+  await expect(settings.getByRole("tab", { name: "Dengeli" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("hızlı iki seçimde son seçim kalır", async ({ page }) => {
+  const api = await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [], profileSaveFailures: 1 });
+  await page.goto("/koc/sohbet");
+  const settings = await openSettings(page);
+  await settings.getByRole("tab", { name: "Önce sakinleştir" }).click();
+  await settings.getByRole("tab", { name: "Aksiyona geçir" }).click();
+  await expect(page.getByText(notSaved)).toBeVisible();
+  await expect.poll(() => api.profilePatches).toEqual([{ supportPreference: "EMOTIONAL" }, { supportPreference: "ACTION" }]);
+  await expect(settings.getByRole("tab", { name: "Aksiyona geçir" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("art arda iki kayıt da düşerse kayıtlı seçim geri gelir", async ({ page }) => {
+  const api = await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [], profileSaveFailures: 2 });
+  await page.goto("/koc/sohbet");
+  const settings = await openSettings(page);
+  await settings.getByRole("tab", { name: "Yumuşak" }).click();
+  await settings.getByRole("tab", { name: "Net" }).click();
+  await expect.poll(() => api.profilePatches.length).toBe(2);
+  await expect(settings.getByRole("tab", { name: "Dengeli" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("kayıt sürerken kapatılıp açılan ayarlar son seçimi gösterir", async ({ page }) => {
+  const api = await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [], profileSaveDelay: 1_000 });
+  await page.goto("/koc/sohbet");
+  const settings = await openSettings(page);
+  await settings.getByRole("tab", { name: "Yumuşak" }).click();
+  await settings.getByRole("tab", { name: "Net" }).click();
+  await settings.getByRole("switch").click();
+  await settings.getByRole("button", { name: "Kapat" }).click();
+  await expect(settings).toHaveCount(0);
+
+  const entry = page.getByRole("button", { name: "Puhu’nun ayarları" });
+  if (!(await entry.first().isVisible())) await openHistory(page);
+  await entry.filter({ visible: true }).click();
+  await expect(settings.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  await expect(settings.getByRole("tab", { name: "Net" })).toHaveAttribute("aria-selected", "true");
+  // The next choice goes after the ones the first window left behind.
+  await settings.getByRole("switch").click();
+  await expect.poll(() => api.profilePatches).toEqual([
+    { directnessPreference: "GENTLE" },
+    { directnessPreference: "DIRECT" },
+    { memoryConsent: "DECLINED" },
+    { memoryConsent: "GRANTED" },
+  ]);
+});
+
+test("ayarlar yüklenemezse bilinenler yine görünür", async ({ page }) => {
+  const api = await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [studyTime], profileBlocked: true });
+  await page.goto("/koc/sohbet");
+  const settings = await openSettings(page);
+  await expect(settings.getByText("Puhu’nun ayarları şimdi yüklenemedi.")).toBeVisible();
+  await expect(settings.getByRole("button", { name: /Çalışma zamanı/ })).toContainText("Sabah");
+  await expect(settings.getByRole("switch")).toHaveCount(0);
+  await expect(settings.getByRole("tablist")).toHaveCount(0);
+  api.allowProfile();
+  await settings.getByRole("button", { name: "Tekrar dene" }).click();
+  await expect(settings.getByRole("switch")).toBeVisible();
+  await expect(settings.getByRole("tablist")).toHaveCount(2);
+});
+
+test("bir bilgi tek dokunuşla düzelir, unutulur ve hepsi silinir", async ({ page }) => {
+  const subject: CoachMemoryFactDto = { ...studyTime, id: "80000000-0000-4000-8000-000000000002", key: "PRIORITY_SUBJECT", value: "Matematik" };
+  const reply: CoachMemoryFactDto = { ...studyTime, id: "80000000-0000-4000-8000-000000000003", key: "RESPONSE_PREFERENCE", value: "SHORT" };
+  await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [studyTime, subject, reply] });
+  await page.goto("/koc/sohbet");
+  const settings = await openSettings(page);
+  const row = settings.getByRole("button", { name: /Çalışma zamanı/ });
+
+  await row.click();
+  await settings.getByRole("button", { name: "Akşam" }).click();
+  await expect(settings.getByRole("button", { name: "Akşam" })).toHaveAttribute("aria-pressed", "true");
+  await row.click();
+  await expect(row).toContainText("Akşam");
+
+  const subjectRow = settings.getByRole("button", { name: /Öncelikli ders/ });
+  await subjectRow.click();
+  await settings.getByRole("textbox", { name: "Öncelikli ders" }).fill("fizik");
+  await settings.getByRole("button", { name: "Kaydet" }).click();
+  await expect(subjectRow).toContainText("Fizik");
+
+  await subjectRow.click();
+  await settings.getByRole("button", { name: "Unut" }).click();
+  await expect(subjectRow).toHaveCount(0);
+
+  await settings.getByRole("button", { name: "Tümünü temizle" }).click();
+  const question = page.getByRole("dialog", { name: "Bildiklerimin hepsi silinsin mi?" });
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(row).toBeVisible();
+  await settings.getByRole("button", { name: "Tümünü temizle" }).click();
+  await question.getByRole("button", { name: "Evet, tümünü sil" }).click();
+  await expect(settings.getByText("Puhu henüz bir çalışma tercihi kaydetmedi.")).toBeVisible();
+});
+
+test("aynı seçimin ilk kaydı düşerse son seçim ekranda kalır", async ({ page }) => {
+  await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [], profileSaveFailures: 1, profileSaveDelay: 1_000 });
+  await page.goto("/koc/sohbet");
+  const settings = await openSettings(page);
+  for (const name of ["Yumuşak", "Net", "Yumuşak"]) await settings.getByRole("tab", { name }).click();
+  await expect(page.getByText(notSaved)).toBeVisible();
+  // Read once: the saves behind it would put the right value back a moment later.
+  expect(await settings.getByRole("tab", { name: "Yumuşak" }).getAttribute("aria-selected")).toBe("true");
+});
+
+test("atlanan tercih kartı geç gelen yanıtla geri açılmaz", async ({ page }) => {
+  await mockCoachApi(page, {
+    ...premiumChat,
+    profile: { ...savedProfile, calibrationStatus: "NOT_STARTED" },
+    memories: [],
+    profileReadDelay: 2_500,
+  });
+  await page.goto("/koc/sohbet");
+  const card = page.locator("[data-coach-calibration]");
+  await expect(card).toBeVisible();
+  const settings = await openSettings(page);
+  const isRead = (request: Request) => request.method() === "GET" && request.url().endsWith("/v1/coach/profile");
+  await expect(settings.getByRole("tab", { name: "Net" })).toBeVisible();
+  const asked = page.waitForRequest(isRead);
+  await settings.getByRole("tab", { name: "Net" }).click();
+  await asked;
+  const answered = page.waitForResponse((response) => isRead(response.request()));
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  // On a phone the chat list is still open under the settings.
+  if (isPhone(page)) await page.keyboard.press("Escape");
+  await card.getByRole("button", { name: "Şimdilik atla" }).click();
+  await expect(card).toHaveCount(0);
+  await answered;
+  await page.waitForTimeout(200);
+  await expect(card).toHaveCount(0);
+});
+
+test("tercih kartı ayarlardaki seçimi gösterir", async ({ page }) => {
+  await mockCoachApi(page, {
+    ...premiumChat,
+    profile: { ...savedProfile, calibrationStatus: "NOT_STARTED", memoryConsent: "PENDING", directnessPreference: null },
+    memories: [],
+  });
+  await page.goto("/koc/sohbet");
+  const card = page.locator("[data-coach-calibration]");
+  await card.getByRole("button", { name: "Dengele" }).click();
+  const settings = await openSettings(page);
+  await settings.getByRole("tab", { name: "Net" }).click();
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Net" })).toHaveAttribute("aria-pressed", "true");
+  // A pick that is not saved yet stays.
+  await expect(card.getByRole("button", { name: "Dengele" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("ayar penceresi ekrana sığar", async ({ page }) => {
+  const phone = isPhone(page);
+  const size = phone ? { width: 360, height: 640 } : { width: 1280, height: 600 };
+  await page.setViewportSize(size);
+  await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [studyTime] });
+  await page.goto("/koc/sohbet");
+  const settings = await openSettings(page);
+  const tabs = settings.getByRole("tablist");
+  await expect(tabs).toHaveCount(2);
+  await expect
+    .poll(async () => {
+      const box = (await settings.boundingBox())!;
+      return box.y >= 0 && box.y + box.height <= size.height + 1;
+    })
+    .toBe(true);
+  for (const list of await tabs.all()) {
+    expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  await settings.getByRole("button", { name: "Kapat" }).click();
+  await expect(settings).toHaveCount(0);
+  const surface = page.getByTestId(phone ? "coach-history-sheet" : "coach-history-rail");
+  await expect(surface.getByRole("button", { name: "Puhu’nun ayarları" })).toBeFocused();
+});
+
+test("ayar seçenekleri İngilizcede de sığar", async ({ page }) => {
+  test.skip(!isPhone(page), "Yalnız dar ekranda sıkışır.");
+  await page.setViewportSize({ width: 360, height: 640 });
+  await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [] });
+  await page.goto("/en/coach/chat");
+  await page.getByTestId("coach-history-open").click();
+  await page.getByTestId("coach-history-sheet").getByRole("button", { name: "Puhu’s settings" }).click();
+  const tabs = page.getByRole("dialog", { name: "Puhu’s settings" }).getByRole("tablist");
+  await expect(tabs).toHaveCount(2);
+  for (const list of await tabs.all()) {
+    expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
 function makeRecentMessages(): CoachMessageDto[] {
   return Array.from(
     { length: 30 },
@@ -820,6 +1289,18 @@ interface MockCoachOptions {
   access?: CoachAccessDto;
   accessDelayMs?: number;
   conversations?: CoachConversationDto[];
+  conversationPages?: Record<number, CoachConversationDto[]>;
+  conversationTotal?: number;
+  olderConversationFailures?: number;
+  deleteFailures?: number;
+  profile?: CoachProfileDto;
+  profileBlocked?: boolean;
+  profileSaveFailures?: number;
+  /** Milliseconds one profile save takes. */
+  profileSaveDelay?: number;
+  /** Milliseconds between reading the profile and answering with it. */
+  profileReadDelay?: number;
+  memories?: CoachMemoryFactDto[];
   messages?: CoachMessageDto[];
   conversationFailures?: number;
   messageFailures?: number;
@@ -845,6 +1326,14 @@ async function mockCoachApi(page: Page, options: MockCoachOptions) {
   let conversationsBlocked = (options.conversationFailures ?? 0) > 0;
   let messageFailures = options.messageFailures ?? 0;
   let olderMessageFailures = options.olderMessageFailures ?? 0;
+  let olderConversationFailures = options.olderConversationFailures ?? 0;
+  let deleteFailures = options.deleteFailures ?? 0;
+  let profile = options.profile;
+  let profileBlocked = options.profileBlocked ?? false;
+  let profileSaveFailures = options.profileSaveFailures ?? 0;
+  let memories = options.memories;
+  const deletedIds = new Set<string>();
+  const profilePatches: unknown[] = [];
   const streamBodies: unknown[] = [];
 
   await page.addInitScript(() => {
@@ -924,11 +1413,53 @@ async function mockCoachApi(page: Page, options: MockCoachOptions) {
     }
     if (method === "GET" && path === "/v1/coach/memory")
       return json(route, null);
-    if (
-      method === "GET" &&
-      path === "/v1/coach/conversations?page=1&pageSize=20"
-    ) {
+    if (profile && url.pathname === "/v1/coach/profile") {
+      if (method === "GET") {
+        const read = profile;
+        await new Promise((resolve) => setTimeout(resolve, options.profileReadDelay ?? 0));
+        return profileBlocked ? unavailable(route, "Ayarlar şu an yüklenemedi.") : json(route, read);
+      }
+      if (method === "PATCH") {
+        profilePatches.push(request.postDataJSON());
+        await new Promise((resolve) => setTimeout(resolve, options.profileSaveDelay ?? 300));
+        if (profileSaveFailures > 0) {
+          profileSaveFailures -= 1;
+          return unavailable(route, "Kaydedilemedi.");
+        }
+        profile = { ...profile, ...request.postDataJSON() } as CoachProfileDto;
+        return json(route, profile);
+      }
+    }
+    if (memories && url.pathname.startsWith("/v1/coach/memories")) {
+      const id = url.pathname.split("/")[4];
+      if (method === "GET") return json(route, { items: memories, total: memories.length, page: 1, pageSize: 20 });
+      if (method === "DELETE") {
+        memories = id ? memories.filter((fact) => fact.id !== id) : [];
+        return json(route, null, 204);
+      }
+      if (method === "PATCH") {
+        // The API stores a subject under its official name.
+        const sent = request.postDataJSON() as { value: string };
+        const value = sent.value === "fizik" ? "Fizik" : sent.value;
+        memories = memories.map((fact) => (fact.id === id ? { ...fact, value } : fact));
+        return json(route, memories.find((fact) => fact.id === id));
+      }
+    }
+    if (method === "DELETE" && url.pathname.startsWith("/v1/coach/conversations/")) {
+      if (deleteFailures > 0) {
+        deleteFailures -= 1;
+        return unavailable(route, "Sohbet şu an silinemedi.");
+      }
+      deletedIds.add(url.pathname.split("/")[4]!);
+      return json(route, null, 204);
+    }
+    if (method === "GET" && url.pathname === "/v1/coach/conversations") {
+      const pageNumber = Number(url.searchParams.get("page"));
       conversationCalls += 1;
+      if (pageNumber > 1 && olderConversationFailures > 0) {
+        olderConversationFailures -= 1;
+        return unavailable(route, "Servis yanıt vermiyor.");
+      }
       if (conversationsBlocked) {
         return json(
           route,
@@ -939,8 +1470,14 @@ async function mockCoachApi(page: Page, options: MockCoachOptions) {
           503,
         );
       }
-      const items = options.conversations ?? [];
-      return json(route, { items, total: items.length, page: 1, pageSize: 20 });
+      const pages = options.conversationPages ?? { 1: options.conversations ?? [] };
+      const kept = (items: CoachConversationDto[] = []) => items.filter((item) => !deletedIds.has(item.id));
+      return json(route, {
+        items: kept(pages[pageNumber]),
+        total: options.conversationTotal ?? kept(Object.values(pages).flat()).length,
+        page: pageNumber,
+        pageSize: 20,
+      });
     }
     if (
       method === "GET" &&
@@ -1062,8 +1599,12 @@ async function mockCoachApi(page: Page, options: MockCoachOptions) {
       return dailyGreetingCalls;
     },
     streamBodies,
+    profilePatches,
     allowConversations() {
       conversationsBlocked = false;
+    },
+    allowProfile() {
+      profileBlocked = false;
     },
   };
 }
@@ -1072,6 +1613,10 @@ const corsHeaders = {
   "access-control-allow-origin": process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3100",
   "access-control-allow-credentials": "true",
 };
+
+function unavailable(route: Route, message: string) {
+  return json(route, { code: "SERVICE_UNAVAILABLE", message }, 503);
+}
 
 async function json(route: Route, body: unknown, status = 200): Promise<void> {
   await route.fulfill({

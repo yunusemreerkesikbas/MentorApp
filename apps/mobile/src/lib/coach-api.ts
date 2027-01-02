@@ -30,12 +30,12 @@ export async function fetchCoachAccess(): Promise<CoachAccessDto | null> {
 }
 
 export async function listCoachConversations(
-  pageSize = 10,
-): Promise<CoachConversationDto[]> {
-  const res = (await http<Paginated<CoachConversationDto>>(
-    `/v1/coach/conversations?page=1&pageSize=${pageSize}`,
+  page = 1,
+  pageSize = 20,
+): Promise<Paginated<CoachConversationDto>> {
+  return (await http<Paginated<CoachConversationDto>>(
+    `/v1/coach/conversations?page=${page}&pageSize=${pageSize}`,
   )) as Paginated<CoachConversationDto>;
-  return res.items;
 }
 
 export async function listCoachMessages(
@@ -124,12 +124,8 @@ export async function applyCoachPlanAdaptation(
   })) as ApplyPlanAdaptationResultDto;
 }
 
-export async function fetchCoachProfile(): Promise<CoachProfileDto | null> {
-  try {
-    return (await http<CoachProfileDto>("/v1/coach/profile")) as CoachProfileDto;
-  } catch {
-    return null;
-  }
+export async function fetchCoachProfile(): Promise<CoachProfileDto> {
+  return (await http<CoachProfileDto>("/v1/coach/profile")) as CoachProfileDto;
 }
 
 export async function updateCoachProfilePreferences(
@@ -142,15 +138,11 @@ export async function updateCoachProfilePreferences(
 }
 
 export async function listCoachMemories(): Promise<CoachMemoryFactDto[]> {
-  try {
-    // The endpoint is paginated; the card only needs the first page's rows.
-    const page = (await http<Paginated<CoachMemoryFactDto>>(
-      "/v1/coach/memories",
-    )) as Paginated<CoachMemoryFactDto>;
-    return page.items;
-  } catch {
-    return [];
-  }
+  // The endpoint is paginated; the settings only need the first page's rows.
+  const page = (await http<Paginated<CoachMemoryFactDto>>(
+    "/v1/coach/memories",
+  )) as Paginated<CoachMemoryFactDto>;
+  return page.items;
 }
 
 export async function deleteCoachMemory(id: string): Promise<void> {

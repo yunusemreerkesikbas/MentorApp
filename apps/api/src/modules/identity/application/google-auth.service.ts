@@ -136,7 +136,14 @@ export class GoogleAuthService {
 
     const existing = await this.usersRepo.findByEmailService(profile.email);
     if (existing) {
-      throw new DomainError(ErrorCode.AUTH_GOOGLE_LINK_REQUIRED, HttpStatus.CONFLICT);
+      // Link only when both sides proved the mailbox: an unverified row may be someone's pre-claim, and
+      // Google asks for another proof when it does not host the address (its owner may have changed).
+      if (!existing.emailVerifiedAt || !profile.emailVerified || !profile.emailAuthoritative) {
+        throw new DomainError(ErrorCode.AUTH_GOOGLE_LINK_REQUIRED, HttpStatus.CONFLICT);
+      }
+      const user = await this.requireActiveUser(existing.id);
+      await this.linkGoogle(user.id, profile);
+      return this.issue(user);
     }
 
     if (
@@ -213,10 +220,12 @@ export class GoogleAuthService {
       if (!payload?.sub || !payload.email) {
         throw new DomainError(ErrorCode.AUTH_GOOGLE_STATE_INVALID, HttpStatus.BAD_REQUEST);
       }
+      const email = payload.email.trim().toLowerCase();
       return {
         sub: payload.sub,
-        email: payload.email.trim().toLowerCase(),
+        email,
         emailVerified: payload.email_verified === true,
+        emailAuthoritative: email.endsWith("@gmail.com") || Boolean(payload.hd),
         displayName: displayNameFromGoogle(payload.name, payload.email),
       };
     } catch (err) {
@@ -300,7 +309,7 @@ export class GoogleAuthService {
       ) {
         return;
       }
-      throw new DomainError(ErrorCode.AUTH_GOOGLE_ACCOUNT_NOT_FOUND, HttpStatus.UNAUTHORIZED);
+      throw new DomainError(ErrorCode.AUTH_GOOGLE_LINK_CONFLICT, HttpStatus.CONFLICT);
     }
   }
 

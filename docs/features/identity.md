@@ -17,7 +17,7 @@ context helpers (`withUserContext` / `withServiceContext`).
   - Password hashing uses **argon2id** with dummy-hash timing equalization on login.
 - **Google OAuth (`/v1/auth/google/*`):**
   - OpenID Connect authorization code flow keyed on Google `sub` (`user_auth_accounts`).
-  - **No automatic email-merge:** Email equality never auto-links an existing password account. Linking requires an authenticated session, current password confirmation, and verified matching email (`POST /v1/users/me/auth-accounts/google/start`).
+  - **Automatic linking only with two proofs (owner decision, 2027-01-02):** Google and Apple sign-in link to an existing account with the same email when that account verified its email and the provider verified it too. For Google, the provider must also host the mailbox (`@gmail.com`, or a Workspace domain in the `hd` claim), as Google's own guidance asks. Every other match answers `AUTH_GOOGLE_LINK_REQUIRED` / `AUTH_APPLE_LINK_REQUIRED`; the student then verifies the email, or links Google on the web with an authenticated session and the current password (`POST /v1/users/me/auth-accounts/google/start`).
 - **Turkey Mobile OTP (`/v1/users/me/phone/*`):**
   - Application-owned OTP challenges over `SmsPort` (`Netgsm` in prod or `disabled`), Turnstile-verified (`phone-verification`), with keyed HMAC phone fingerprints (`PHONE_FINGERPRINT_SECRET`) so raw phone numbers are never used as cross-module lookup keys.
   - Transport (`SMS_PROVIDER=disabled`, `identity.phone.enabled=false`) is decoupled from downstream policy requirements (`payments.trial.phone_verification_required`, `mentorship.phone_verification_required`).
@@ -49,6 +49,8 @@ context helpers (`withUserContext` / `withServiceContext`).
 ---
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
+
+- **2027-01-02 Google links to an existing account by itself.** A student who signed up with a password can sign in with Google without the linking step, on the web and in the app, when our account's email is verified and Google both verified the address and hosts the mailbox (`@gmail.com`, or a Workspace domain in `hd`). Any other match still answers `AUTH_GOOGLE_LINK_REQUIRED`: the student verifies the email first, or links Google on the web with the current password. An account that already has another Google profile answers `AUTH_GOOGLE_LINK_CONFLICT`. Apple keeps its own verified-email rule. See `google-auth.service.ts` and `google-oauth.ts`.
 
 - **2027-01-02 Update screen for old app builds.** An app build below `mobile.min_build.ios` or `mobile.min_build.android` (admin config, default 0 = off) asks for an update before sign-in. It is meant for the move to `MOBILE_ATTESTATION_MODE=enforced`, which refuses e-mail sign-in, sign-up, password reset, waitlist and phone verification on builds without App Check. Signed out there is no way around it, Apple and Google sign-in included. Signed in it can be closed and returns on the next app start, because an open session keeps working.
   - **How to use:** follow "Retiring old builds" in [`mobile.md`](../standards/mobile.md). Set the numbers before `enforced`.
