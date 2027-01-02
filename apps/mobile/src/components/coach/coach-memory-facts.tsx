@@ -2,11 +2,11 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AltArrowRightIcon } from "@solar-icons/react-native/linear/alt-arrow-right";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { revertFailedChoice } from "@mentor/core";
 import type { CoachMemoryFactDto } from "@mentor/types";
 import { clearCoachMemories, deleteCoachMemory, listCoachMemories, updateCoachMemory } from "../../lib/coach-api.js";
 import { MEMORY_OPTIONS, memoryEditValid } from "../../lib/coach-chat-state.js";
 import { haptics } from "../../lib/haptics.js";
+import { patchSavedChoices } from "../../lib/saved-choices.js";
 import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { useToast } from "../../providers/toast-provider.js";
@@ -32,10 +32,9 @@ export function CoachMemoryFacts() {
   const facts = useQuery({ queryKey: QUERY_KEY, queryFn: listCoachMemories });
   const save = useOptimisticSave<CoachMemoryFactDto[], FactEdit>({
     queryKey: QUERY_KEY,
-    save: ({ id, value }) => updateCoachMemory(id, { value }),
+    // The API may store a subject under its official name.
+    save: ({ id, value }) => updateCoachMemory(id, { value }).then((fact) => ({ id, value: fact.value })),
     apply: (list, { id, value }) => list.map((fact) => fact.id === id ? { ...fact, value } : fact),
-    revert: (list, { id, value }, saved) => list.map((fact) => fact.id === id
-      ? revertFailedChoice(fact, { value }, saved.find((item) => item.id === id) ?? fact) : fact),
   });
   // `null` forgets everything.
   const forget = useMutation({
@@ -43,7 +42,7 @@ export function CoachMemoryFacts() {
     onSuccess: (_, id) => {
       haptics.lightImpact();
       setOpenId(null);
-      queryClient.setQueryData<CoachMemoryFactDto[]>(QUERY_KEY, (list) => id === null ? [] : list?.filter((fact) => fact.id !== id));
+      patchSavedChoices<CoachMemoryFactDto[]>(queryClient, QUERY_KEY, (list) => id === null ? [] : list.filter((fact) => fact.id !== id));
       void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
     },
     onError: () => toast.show(tPuhu("memoryError")),

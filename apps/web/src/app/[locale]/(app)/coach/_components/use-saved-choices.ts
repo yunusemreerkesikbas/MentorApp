@@ -10,27 +10,26 @@ let writes: Promise<unknown> = Promise.resolve();
 
 /**
  * Data whose choices save on tap: a choice shows at once, quick taps are sent one after another, and
- * a failed one goes back to what the server last had without undoing a later tap.
+ * a failed one goes without taking a later one with it.
  *
- * `load` has to keep its identity between renders.
+ * `load` has to keep its identity between renders. `save` resolves to the patch as the server stored it.
  */
 export function useSavedChoices<Data, Patch>({
   load,
   save,
   apply,
-  revert,
 }: {
   load: () => Promise<Data>;
-  save: (patch: Patch) => Promise<unknown>;
+  save: (patch: Patch) => Promise<Patch>;
   apply: (data: Data, patch: Patch) => Data;
-  revert: (data: Data, patch: Patch, saved: Data) => Data;
 }) {
   const t = useTranslations("coach_chat.calibration");
   const toast = useMentorToast();
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const saved = useRef<Data | null>(null);
-  const waiting = useRef(0);
+  /** Choices still on their way to the server, oldest first. */
+  const waiting = useRef<Patch[]>([]);
 
   const fetchData = useCallback(
     () =>
@@ -52,23 +51,26 @@ export function useSavedChoices<Data, Patch>({
     void fetchData();
   }
 
+  function show() {
+    const base = saved.current;
+    setData(base && waiting.current.reduce<Data>((data, patch) => apply(data, patch), base));
+  }
+
   /** Resolves to whether the server took it. */
   function choose(patch: Patch): Promise<boolean> {
-    setData((now) => now && apply(now, patch));
-    waiting.current += 1;
+    waiting.current = [...waiting.current, patch];
+    show();
     const result = writes.then(async () => {
       try {
-        await save(patch);
-        if (saved.current) saved.current = apply(saved.current, patch);
+        const stored = await save(patch);
+        if (saved.current) saved.current = apply(saved.current, stored);
         return true;
       } catch {
-        const before = saved.current;
-        setData((now) => now && before && revert(now, patch, before));
         toast.error({ title: t("error") });
         return false;
       } finally {
-        waiting.current -= 1;
-        if (waiting.current === 0) setData(saved.current);
+        waiting.current = waiting.current.filter((item) => item !== patch);
+        show();
       }
     });
     writes = result;
@@ -78,7 +80,7 @@ export function useSavedChoices<Data, Patch>({
   /** For a change the server has already made, such as a deleted row. */
   function patchSaved(change: (data: Data) => Data) {
     if (saved.current) saved.current = change(saved.current);
-    setData((now) => now && change(now));
+    show();
   }
 
   return { data, failed, retry, choose, patchSaved };

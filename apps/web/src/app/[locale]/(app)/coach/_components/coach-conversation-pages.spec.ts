@@ -53,7 +53,7 @@ describe("mergeLatestChats", () => {
 describe("loadOlderChats", () => {
   it("asks for the page after the loaded rows", async () => {
     const { asked, fetchPage } = server({ 2: [3, 4] }, 4);
-    const result = await loadOlderChats(chats(1, 2), fetchPage, 2);
+    const result = await loadOlderChats(chats(1, 2), 4, fetchPage, 2);
     expect(asked).toEqual([2]);
     expect(ids(result.items)).toEqual(["c3", "c4"]);
     expect(result.total).toBe(4);
@@ -61,21 +61,27 @@ describe("loadOlderChats", () => {
 
   it("skips no chat after one was deleted", async () => {
     const { asked, fetchPage } = server({ 1: [2, 3], 2: [4] }, 3);
-    const result = await loadOlderChats(chats(2), fetchPage, 2);
+    const result = await loadOlderChats(chats(2), 3, fetchPage, 2);
     expect(asked).toEqual([1]);
     expect(ids(result.items)).toEqual(["c3"]);
   });
 
   it("goes one page further when a page holds nothing new", async () => {
     const { asked, fetchPage } = server({ 2: [2, 3], 3: [4] }, 5);
-    const result = await loadOlderChats(chats(1, 2, 3), fetchPage, 2);
+    const result = await loadOlderChats(chats(1, 2, 3), 5, fetchPage, 2);
     expect(asked).toEqual([2, 3]);
     expect(ids(result.items)).toEqual(["c4"]);
   });
 
+  it("finds the chat that moved up a page when one was deleted on another device", async () => {
+    const { fetchPage } = server({ 1: [2, 3], 2: [4] }, 3);
+    const result = await loadOlderChats(chats(1, 2), 4, fetchPage, 2);
+    expect(ids(result.items)).toEqual(["c3", "c4"]);
+  });
+
   it("stops at the last page", async () => {
     const { asked, fetchPage } = server({ 2: [1, 2] }, 4);
-    const result = await loadOlderChats(chats(1, 2), fetchPage, 2);
+    const result = await loadOlderChats(chats(1, 2), 4, fetchPage, 2);
     expect(asked).toEqual([2]);
     expect(result.items).toEqual([]);
   });

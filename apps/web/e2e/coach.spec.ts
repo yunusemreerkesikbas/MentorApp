@@ -3,6 +3,7 @@ import {
   test,
   type Locator,
   type Page,
+  type Request,
   type Route,
 } from "@playwright/test";
 import type {
@@ -1155,7 +1156,7 @@ test("bir bilgi tek dokunuşla düzelir, unutulur ve hepsi silinir", async ({ pa
 
   const subjectRow = settings.getByRole("button", { name: /Öncelikli ders/ });
   await subjectRow.click();
-  await settings.getByRole("textbox", { name: "Öncelikli ders" }).fill("Fizik");
+  await settings.getByRole("textbox", { name: "Öncelikli ders" }).fill("fizik");
   await settings.getByRole("button", { name: "Kaydet" }).click();
   await expect(subjectRow).toContainText("Fizik");
 
@@ -1171,6 +1172,44 @@ test("bir bilgi tek dokunuşla düzelir, unutulur ve hepsi silinir", async ({ pa
   await settings.getByRole("button", { name: "Tümünü temizle" }).click();
   await question.getByRole("button", { name: "Evet, tümünü sil" }).click();
   await expect(settings.getByText("Puhu henüz bir çalışma tercihi kaydetmedi.")).toBeVisible();
+});
+
+test("aynı seçimin ilk kaydı düşerse son seçim ekranda kalır", async ({ page }) => {
+  await mockCoachApi(page, { ...premiumChat, profile: savedProfile, memories: [], profileSaveFailures: 1, profileSaveDelay: 1_000 });
+  await page.goto("/koc/sohbet");
+  const settings = await openSettings(page);
+  for (const name of ["Yumuşak", "Net", "Yumuşak"]) await settings.getByRole("tab", { name }).click();
+  await expect(page.getByText(notSaved)).toBeVisible();
+  // Read once: the saves behind it would put the right value back a moment later.
+  expect(await settings.getByRole("tab", { name: "Yumuşak" }).getAttribute("aria-selected")).toBe("true");
+});
+
+test("atlanan tercih kartı geç gelen yanıtla geri açılmaz", async ({ page }) => {
+  await mockCoachApi(page, {
+    ...premiumChat,
+    profile: { ...savedProfile, calibrationStatus: "NOT_STARTED" },
+    memories: [],
+    profileReadDelay: 2_500,
+  });
+  await page.goto("/koc/sohbet");
+  const card = page.locator("[data-coach-calibration]");
+  await expect(card).toBeVisible();
+  const settings = await openSettings(page);
+  const isRead = (request: Request) => request.method() === "GET" && request.url().endsWith("/v1/coach/profile");
+  await expect(settings.getByRole("tab", { name: "Net" })).toBeVisible();
+  const asked = page.waitForRequest(isRead);
+  await settings.getByRole("tab", { name: "Net" }).click();
+  await asked;
+  const answered = page.waitForResponse((response) => isRead(response.request()));
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  // On a phone the chat list is still open under the settings.
+  if (isPhone(page)) await page.keyboard.press("Escape");
+  await card.getByRole("button", { name: "Şimdilik atla" }).click();
+  await expect(card).toHaveCount(0);
+  await answered;
+  await page.waitForTimeout(200);
+  await expect(card).toHaveCount(0);
 });
 
 test("tercih kartı ayarlardaki seçimi gösterir", async ({ page }) => {
@@ -1259,6 +1298,8 @@ interface MockCoachOptions {
   profileSaveFailures?: number;
   /** Milliseconds one profile save takes. */
   profileSaveDelay?: number;
+  /** Milliseconds between reading the profile and answering with it. */
+  profileReadDelay?: number;
   memories?: CoachMemoryFactDto[];
   messages?: CoachMessageDto[];
   conversationFailures?: number;
@@ -1374,7 +1415,9 @@ async function mockCoachApi(page: Page, options: MockCoachOptions) {
       return json(route, null);
     if (profile && url.pathname === "/v1/coach/profile") {
       if (method === "GET") {
-        return profileBlocked ? unavailable(route, "Ayarlar şu an yüklenemedi.") : json(route, profile);
+        const read = profile;
+        await new Promise((resolve) => setTimeout(resolve, options.profileReadDelay ?? 0));
+        return profileBlocked ? unavailable(route, "Ayarlar şu an yüklenemedi.") : json(route, read);
       }
       if (method === "PATCH") {
         profilePatches.push(request.postDataJSON());
@@ -1395,7 +1438,10 @@ async function mockCoachApi(page: Page, options: MockCoachOptions) {
         return json(route, null, 204);
       }
       if (method === "PATCH") {
-        memories = memories.map((fact) => (fact.id === id ? { ...fact, ...request.postDataJSON() } : fact));
+        // The API stores a subject under its official name.
+        const sent = request.postDataJSON() as { value: string };
+        const value = sent.value === "fizik" ? "Fizik" : sent.value;
+        memories = memories.map((fact) => (fact.id === id ? { ...fact, value } : fact));
         return json(route, memories.find((fact) => fact.id === id));
       }
     }

@@ -64,6 +64,13 @@ describe("coachUnlockView", () => {
     }
   });
 
+  it("follows a newer refusal instead of offering a send that would fail", () => {
+    const used = { canChat: false, mode: "NONE", reason: "AI_RATE_LIMITED", chatCost: 50, freeCoinMessagesRemainingToday: 0 } as const;
+    const shown = view({ coin: 50, access: used });
+    assert.equal(shown.kind, "spent");
+    assert.notEqual(shown.lead, "send");
+  });
+
   it("does not call an unknown balance or price ready", () => {
     assert.equal(view({ coin: undefined }).kind, "short");
     assert.equal(view({ access: undefined }).kind, "short");

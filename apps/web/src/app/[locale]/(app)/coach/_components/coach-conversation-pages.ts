@@ -25,11 +25,13 @@ export function mergeLatestChats(
 }
 
 /**
- * The next chats that are not loaded yet. Pages are found by the number of loaded rows, so a
- * deleted or a new chat cannot make one be skipped; `items` holds only the new ones.
+ * The next chats that are not loaded yet; `items` holds only the new ones. Pages are found by the
+ * number of loaded rows. `total` is the last known one: when it has shrunk, a chat was deleted on
+ * another device and the rest moved up, so the page before is read again too.
  */
 export async function loadOlderChats(
   current: CoachConversationDto[],
+  total: number,
   fetchPage: (page: number) => Promise<ChatPage>,
   pageSize = CONVERSATION_PAGE_SIZE,
 ): Promise<ChatPage> {
@@ -37,7 +39,8 @@ export async function loadOlderChats(
   let page = Math.floor(current.length / pageSize) + 1;
   for (;;) {
     const answer = await fetchPage(page);
-    const items = answer.items.filter((chat) => !ids.has(chat.id));
+    const moved = answer.total < total && page > 1 ? (await fetchPage(page - 1)).items : [];
+    const items = [...moved, ...answer.items].filter((chat) => !ids.has(chat.id));
     if (items.length > 0 || page * pageSize >= answer.total) {
       return { items, total: answer.total };
     }
