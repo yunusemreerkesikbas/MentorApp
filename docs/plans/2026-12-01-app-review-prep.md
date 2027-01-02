@@ -49,7 +49,7 @@ yayınlanır. Toplulukta kelime filtresi ve şikâyet bildirimi var; koşullar u
    (`identity.auth_rate.mobile_signup_hourly_limit`, yeniden başlatınca geçerli olur). Tavan dolarsa gerçek kullanıcı da
    bekler; Apple ve Google ile kayıt etkilenmez. Üretim build'lerinde App Check açık değil, bu yüzden
    `MOBILE_ATTESTATION_MODE` `rate_limit_only` kalır: `enforced` mobilde girişi ve kaydı kapatır. İmzalı build'de
-   doğrulanınca geçilir (`docs/features/identity.md`, 2026-12-09).
+   doğrulanınca geçilir ([App Check geçiş rehberi](2027-01-02-app-check-rollout.md)).
 3. **Abonelik ürünü sürümle birlikte gönderilir.** İlk abonelik, uygulama sürümüyle aynı incelemeye girer:
    App Store Connect → sürüm sayfası → "In-App Purchases and Subscriptions" → `premium_monthly` seç.
 4. **Demo hesap (production).** Kayıt açık olsa da inceleme ekibine hazır bir öğrenci hesabı verilir: onboarding bitmiş,

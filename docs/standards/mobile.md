@@ -34,19 +34,22 @@
   `submit.production` only targets Play's internal track as a draft, and holds no credentials.
   `development-store` is the dev client under the store bundle id (`com.puhukoc.app`): App Store sandbox and
   Play test purchases only work for the id that owns the products, so IAP QA runs on this profile.
+  `pilot` is `preview` with Firebase App Check, for signed-device checks against an `enforced` staging API
+  ([rollout guide](../plans/2027-01-02-app-check-rollout.md)).
 - **EAS environment variables** (set on expo.dev, never in the repo): `EXPO_PUBLIC_API_URL`,
   `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (public SDK
   keys) and `GOOGLE_SERVICES_JSON` (a file variable; `app.config.ts` also reads a local `./google-services.json`).
+  A profile with App Check on also needs the iOS file variable `GOOGLE_SERVICES_PLIST`.
   Crash reporting adds `EXPO_PUBLIC_SENTRY_DSN` (blank keeps it off) and, in `production` only, `SENTRY_ORG`,
   `SENTRY_PROJECT` and the secret `SENTRY_AUTH_TOKEN` for the source-map upload. A variable the app config or JS
   reads must not have `secret` visibility: `eas update` evaluates the config locally and cannot read secrets.
 - **OTA updates (`expo-updates`, 2026-12-06).** `runtimeVersion: { policy: "fingerprint" }`: an update reaches
   only builds with the same native layer, so publishing after a native change reaches nobody instead of
-  crashing old binaries. `fingerprint.config.js` skips the JS-only `extra` section, so an env change (API URL,
-  ad units) does not cut installed apps off. Publish with `pnpm --filter @mentor/mobile update:preview` or
-  `update:production` plus `--message "…"` (`scripts/eas-update.mjs`): `eas update` ignores the build profiles'
-  `env`, so the script sets the channel's `APP_ENV` and then uploads the update's source maps to Sentry when
-  `SENTRY_AUTH_TOKEN` is set. The upload runs in the local shell, which never sees EAS variables: set
+  crashing old binaries. `fingerprint.config.js` skips the JS-only `extra` section and both Firebase files, so an
+  env change (API URL, ad units) does not cut installed apps off. Publish with `pnpm --filter @mentor/mobile
+  update:preview` or `update:production` plus `--message "…"` (`scripts/eas-update.mjs`): `eas update` ignores the
+  build profiles' `env`, so the script passes the channel's profile `env` from `eas.json`, then uploads the
+  update's source maps to Sentry when `SENTRY_AUTH_TOKEN` is set. The upload runs in the local shell, which never sees EAS variables: set
   `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` there before publishing (a token without the other two
   stops the script before anything ships; no token publishes with a warning and unreadable OTA stack traces).
   If only the upload fails, retry it from `apps/mobile` (where `dist` is) with

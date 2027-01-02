@@ -170,4 +170,15 @@ describe("mobile App Check", () => {
     await http("/v1/auth/refresh", { method: "POST" });
     assert.deepEqual(proofs, ["1", "2", "3", "4", "5", "6", null, null]);
   });
+
+  it("still sends the request when the phone has no proof, so the API decides", async () => {
+    let proof: string | null | undefined;
+    globalThis.fetch = async (_url, init) => {
+      proof = new Headers(init?.headers).get("x-firebase-appcheck");
+      return json(200, {});
+    };
+    configureApiClient({ baseUrl: "", clientPlatform: "mobile", getAppCheckToken: async () => null });
+    await http("/v1/auth/login", { method: "POST" });
+    assert.equal(proof, null);
+  });
 });

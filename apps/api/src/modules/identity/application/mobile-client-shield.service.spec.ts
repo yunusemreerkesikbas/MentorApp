@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import type { ConfigService } from "@nestjs/config";
 import type { Request } from "express";
 import { describe, expect, it, vi } from "vitest";
@@ -18,6 +19,7 @@ function makeShield(opts: {
 } = {}) {
   const rates = {
     consumeMobileIntake: vi.fn(async (_bucket: string) => ({ allowed: true, retryAfter: 0 })),
+    consumeProof: vi.fn(async (_proof: string) => ({ allowed: true, retryAfter: 0 })),
     consumeIp: vi.fn(async () => ({
       allowed: opts.allowed ?? true,
       retryAfter: opts.retryAfter ?? 0,
@@ -106,6 +108,27 @@ describe("MobileClientShieldService", () => {
     expect(rates.consumeMobileIntake).toHaveBeenCalledWith(bucket);
   });
 
+  it("refuses a proof it accepted before, even while Firebase still calls it unused", async () => {
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    const { shield, rates } = makeShield({ mode: "enforced", verifier: { verify: async () => true } });
+    const req = { ...CLEAN_MOBILE_REQ, headers: { "x-client-platform": "mobile", "x-firebase-appcheck": "fixture" } } as unknown as Request;
+    await expect(shield.verifyForTurnstileBypass(req, "login")).resolves.toBe(true);
+    rates.consumeProof.mockResolvedValueOnce({ allowed: false, retryAfter: 300 });
+    await expect(shield.verifyForTurnstileBypass(req, "login")).rejects.toMatchObject({
+      code: ErrorCode.AUTH_TURNSTILE_FAILED, httpStatus: 400,
+    });
+    expect(rates.consumeProof).toHaveBeenLastCalledWith("fixture");
+    expect(warn.mock.calls).toEqual([[{ event: "app_check.refused.replayed" }]]);
+    warn.mockRestore();
+  });
+
+  it("does not remember a proof that failed verification", async () => {
+    const { shield, rates } = makeShield({ mode: "enforced", verifier: { verify: async () => false } });
+    const req = { ...CLEAN_MOBILE_REQ, headers: { "x-client-platform": "mobile", "x-firebase-appcheck": "junk" } } as unknown as Request;
+    await expect(shield.verifyForTurnstileBypass(req, "login")).rejects.toThrow();
+    expect(rates.consumeProof).not.toHaveBeenCalled();
+  });
+
   it("throws 429 TOO_MANY_REQUESTS when strict mobile request exceeds mobile IP rate limit", async () => {
     const { shield } = makeShield({ allowed: false, retryAfter: 42 });
     const turnstile = makeTurnstileProd();
@@ -117,6 +140,15 @@ describe("MobileClientShieldService", () => {
       httpStatus: 429,
       details: { retryAfter: 42 },
     });
+  });
+
+  it("logs a phone without a proof when it is refused, and only then", async () => {
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    await makeShield().shield.verifyForTurnstileBypass(CLEAN_MOBILE_REQ, "login");
+    expect(warn).not.toHaveBeenCalled();
+    await expect(makeShield({ mode: "enforced" }).shield.verifyForTurnstileBypass(CLEAN_MOBILE_REQ, "login")).rejects.toThrow();
+    expect(warn.mock.calls).toEqual([[{ event: "app_check.refused.missing" }]]);
+    warn.mockRestore();
   });
 
   it("fails closed in enforced attestation mode without header or valid verifier", async () => {

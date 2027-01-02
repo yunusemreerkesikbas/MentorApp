@@ -150,19 +150,9 @@ Password signup, waitlist and recovery share their respective PostgreSQL hourly 
 
 ### 2026-12-09 · Firebase App Check for native authentication
 
-Set EXPO_PUBLIC_APP_CHECK_ENABLED=true in the matching EAS build and update environments. Configure the Android GOOGLE_SERVICES_JSON and iOS GOOGLE_SERVICES_PLIST file variables for the exact application identifiers. Register Play Integrity (Play signing certificate SHA-256) and App Attest (Apple Team ID, signed distribution entitlement) in Firebase. Use a separate Firebase project for staging and keep debug providers out of the release project. Build fresh binaries. The mobile API client requests a limited-use token for each password login, signup, waitlist, recovery and phone-verification POST, including HTTP retries.
+Set EXPO_PUBLIC_APP_CHECK_ENABLED=true in the build profile's env in apps/mobile/eas.json; OTA updates read the same env. Configure the Android GOOGLE_SERVICES_JSON and iOS GOOGLE_SERVICES_PLIST file variables for the exact application identifiers. Register Play Integrity (Play signing certificate SHA-256) and App Attest (Apple Team ID, signed distribution entitlement) in Firebase. Use a separate Firebase project for staging and keep debug providers out of the release project. Build fresh binaries. The mobile API client requests a limited-use token for each password login, signup, waitlist, recovery and phone-verification POST, including HTTP retries.
 
 The API uses Application Default Credentials. On Render, mount a secret file, set GOOGLE_APPLICATION_CREDENTIALS to its path and grant the service account the Firebase App Check Token Verifier role. Configure FIREBASE_APP_CHECK_PROJECT_ID, FIREBASE_APP_CHECK_IOS_APP_ID and FIREBASE_APP_CHECK_ANDROID_APP_ID. On the staging API set MOBILE_ATTESTATION_MODE=enforced and check fresh proofs, rejection of replay and wrong-app proofs, sign-in and signup on signed devices. Keep the public API on rate_limit_only until compatible builds are distributed and verified. Old clients cannot use the guarded routes in enforced mode. Roll back the API mode if needed. The installed app ID and consumed-token result are checked server-side. See FirebaseAppCheckVerifier and firebase-app-check.ts.
-
-### 2026-12-10 · Android staging via Play internal testing
-
-The EAS pilot-play profile extends preview and generates a store AAB for com.puhukoc.app.staging with App Check enabled and its own update channel. Its submission profile targets the internal track as a draft. Supply the puhukoc-staging Firebase client file and staging API origin before building. Link the staging Play app to the staging Cloud project and register the Play app signing certificate SHA-256 with Firebase. Install from the internal test invitation for the signed-device check.
-
-### 2026-12-10 · iOS staging via TestFlight
-
-Use the pilot-testflight build profile for the com.puhukoc.app.staging bundle. Configure the preview environment with the staging HTTPS API and the puhukoc-staging GoogleService-Info.plist file before building. Use the pilot-testflight submission profile to target the PuhuKoç Staging App Store Connect record (Apple ID 6845422059). Check registration and login on a physical iPhone using the TestFlight build before enforcing App Check.
-
-The pilot-testflight profile checks EXPO_PUBLIC_API_URL before generating native configuration. It requires a staging HTTPS origin and rejects the production API hostname.
 
 ### 2026-12-10 · App Check dependency patch
 
@@ -172,3 +162,15 @@ The Expo config imports the Node URL implementation so the pilot origin check al
 ### 2026-12-15 · Mobile avatar and notebook photos
 
 Choose a photo in Settings, onboarding or a notebook as usual. The app converts unsupported and oversized images on-device before requesting a single-use ticket. It keeps small compatible originals and uploads raw bytes in the foreground. Avatar and notebook limits stay at 2 MiB and 5 MiB respectively. The new native Expo ImageManipulator dependency requires a fresh TestFlight build. See `apps/mobile/src/lib/device-photo.ts`, `photo-preparation.ts`, `avatar-upload.ts` and `notebook-api.ts`.
+
+### 2027-01-02 · App Check rollout preparation
+
+Follow [the rollout guide](../plans/2027-01-02-app-check-rollout.md) to check App Check on signed staging builds, switch it on for production and roll it back. The production profile still builds without it.
+
+A phone that cannot make a proof within 10 seconds now sends the request without one and reports the reason to Sentry. In rate_limit_only it signs in as usual, so setting the API mode back is a complete rollback. In enforced the API refuses it. Every refusal writes one log event, app_check.refused.<reason> (missing, replayed, wrong_app, unavailable or Firebase's error code); the phone only sees AUTH_TURNSTILE_FAILED. See app-check-proof.ts, FirebaseAppCheckVerifier and MobileClientShieldService.
+
+The API also remembers every accepted proof for an hour in auth_rate_limits and refuses it the second time. Firebase's own alreadyConsumed flag is not enough: on a real iPhone it still answered "unused" now and then during the first 100 seconds after the first use. See AuthRateLimitService.consumeProof.
+
+The EAS pilot profile replaces pilot-play and pilot-testflight, which never produced a build. It makes signed com.puhukoc.app.staging builds that install from an EAS link on both platforms, so staging needs no second Play app and no TestFlight upload. With App Check on, a staging configuration requires a staging HTTPS API origin and rejects the production API hostname before the build starts.
+
+iOS builds with App Check use dynamic frameworks: React Native Firebase 27 stops pod install on the earlier static setting. The runtime version ignores GoogleService-Info.plist as it already did google-services.json. OTA updates take their env from the channel's build profile in eas.json, so the production switch is one line there. See app.config.ts, fingerprint.config.js and scripts/eas-update.mjs.

@@ -8,8 +8,9 @@ export interface ApiClientConfig {
   getSessionVersion?: () => number;
   /** Returns the current locale (e.g. "tr", "en"); used for Accept-Language header. */
   getLocale?: () => string;
+  /** A fresh App Check proof for the next protected POST; null when the phone has none, and the API decides. */
+  getAppCheckToken?: () => Promise<string | null>;
   /** Identifies client surface (`"mobile"` enables SecureStore refresh token header flow). */
-  getAppCheckToken?: () => Promise<string>;
   clientPlatform?: "web" | "mobile";
   /** Returns the SecureStore refresh token on mobile for `/v1/auth/refresh` and `/v1/auth/logout`. */
   getRefreshToken?: () => string | null;
@@ -118,7 +119,8 @@ async function send(url: string, init: RequestInit | undefined, token: string | 
   if (config.clientPlatform === "mobile") {
     headers.set("x-client-platform", "mobile");
     if (config.getAppCheckToken && init?.method?.toUpperCase() === "POST" && APP_CHECK_POST_PATHS.has(url.split("?")[0]!)) {
-      headers.set("x-firebase-appcheck", await config.getAppCheckToken());
+      const proof = await config.getAppCheckToken();
+      if (proof) headers.set("x-firebase-appcheck", proof);
     }
     if (REFRESH_TOKEN_PATHS.has(url)) {
       const refreshToken = config.getRefreshToken?.();

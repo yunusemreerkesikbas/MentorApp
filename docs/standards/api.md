@@ -88,4 +88,4 @@ Notification SSE returns 429 on connection capacity exhaustion. Expo registratio
 
 Transactional delivery uses the shared UTC Resend budget before each provider request. Registration and recovery keep their existing API response contracts. See the [notifications delivery limits](../features/notifications.md).
 
-Mobile password login, signup, waitlist, recovery and phone verification use the X-Firebase-AppCheck header in enforced mode. Each POST requires a fresh limited-use token, including retries. The API checks the registered app ID and consumes the proof. See the [native authentication rollout](../features/identity.md).
+Mobile password login, signup, waitlist, recovery and phone verification use the X-Firebase-AppCheck header in enforced mode. Each POST requires a fresh limited-use token, including retries. The API checks the registered app ID and consumes the proof. A phone without a proof still sends the request; enforced mode answers 400 `AUTH_TURNSTILE_FAILED` and logs the reason. See the [native authentication rollout](../plans/2027-01-02-app-check-rollout.md).

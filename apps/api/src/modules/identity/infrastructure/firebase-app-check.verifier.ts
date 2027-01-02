@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { applicationDefault, getApps, initializeApp } from "firebase-admin/app";
 import { getAppCheck } from "firebase-admin/app-check";
@@ -8,6 +8,8 @@ import type { MobileAttestationVerifier } from "../application/mobile-client-shi
 
 @Injectable()
 export class FirebaseAppCheckVerifier implements MobileAttestationVerifier {
+  private readonly logger = new Logger(FirebaseAppCheckVerifier.name);
+
   constructor(private readonly config: ConfigService<Env, true>) {}
 
   async verify(req: Request): Promise<boolean> {
@@ -22,9 +24,18 @@ export class FirebaseAppCheckVerifier implements MobileAttestationVerifier {
       const app = getApps().find(candidate => candidate.name === name)
         ?? initializeApp({ projectId, credential: applicationDefault() }, name);
       const result = await getAppCheck(app).verifyToken(token, { consume: true });
-      return result.alreadyConsumed === false && (result.appId === ios || result.appId === android);
-    } catch {
-      return false;
+      if (result.appId !== ios && result.appId !== android) return this.refuse("wrong_app");
+      return result.alreadyConsumed === false || this.refuse("replayed");
+    } catch (error) {
+      // Firebase's own code, e.g. `app-check/permission-denied`; without one the SDK never reached Firebase.
+      const code = (error as { code?: unknown } | null)?.code;
+      return this.refuse(typeof code === "string" ? code.replace(/^.*\//, "").replaceAll("-", "_").toLowerCase() : "unavailable");
     }
+  }
+
+  /** One reason in the log (as the event name, see `log-record.ts`); the phone only learns that it was refused. */
+  private refuse(reason: string): false {
+    this.logger.warn({ event: `app_check.refused.${reason}` });
+    return false;
   }
 }

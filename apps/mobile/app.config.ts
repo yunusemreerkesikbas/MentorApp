@@ -131,13 +131,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const appCheckEnabled = process.env.EXPO_PUBLIC_APP_CHECK_ENABLED === "true";
   const iosServicesFile = process.env.GOOGLE_SERVICES_PLIST ?? (existsSync("./GoogleService-Info.plist") ? "./GoogleService-Info.plist" : undefined);
   const apiUrl = process.env["EXPO_PUBLIC_API_URL"]?.replace(/\/$/, "");
-  if (process.env.EAS_BUILD_PROFILE === "pilot-testflight") {
+  // The `pilot` build tries App Check against a staging API in `enforced` mode, never against production.
+  if (appCheckEnabled && appEnv === "staging") {
     const origin = apiUrl && URL.canParse(apiUrl) ? new URL(apiUrl) : undefined;
     if (origin?.protocol !== "https:" ||
         origin.hostname === "api.puhukoc.com" ||
         origin.hostname === "api.puhukoc.com." ||
         origin.origin !== apiUrl) {
-      throw new Error("Set EXPO_PUBLIC_API_URL to the staging HTTPS API origin for pilot-testflight.");
+      throw new Error("Set EXPO_PUBLIC_API_URL to the staging HTTPS API origin for the pilot build.");
     }
   }
   // The internal store dev client uses the store identifier for sandbox billing against QA.
@@ -214,7 +215,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins: [
       ...(appCheckEnabled ? [
         "@react-native-firebase/app", "@react-native-firebase/app-check",
-        ["expo-build-properties", { ios: { useFrameworks: "static", forceStaticLinking: ["RNFBApp", "RNFBAppCheck"] } }] as [string, Record<string, unknown>],
+        // Firebase for iOS comes only through Swift Package Manager; RNFirebase stops `pod install` on static linkage.
+        ["expo-build-properties", { ios: { useFrameworks: "dynamic" } }] as [string, Record<string, unknown>],
       ] : []),
       [
         "expo-router",

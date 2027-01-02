@@ -1,13 +1,15 @@
 const { relative } = require("node:path");
 const { DEFAULT_SOURCE_SKIPS, SourceSkips } = require("expo/fingerprint");
 
-// Firebase's Android file exists only on EAS (a file environment variable), so a build on EAS and
-// `eas update` or `eas build` on a developer machine would compute different runtime versions: the
-// build stops, and updates never reach Android. It only configures push, so the hash leaves it out.
-const googleServices = process.env.GOOGLE_SERVICES_JSON;
+// Firebase's Android and iOS files exist only on EAS (file environment variables), so a build on EAS and
+// `eas update` or `eas build` on a developer machine would compute different runtime versions: the build
+// stops, and updates never reach the app. They only name the Firebase project, so the hash leaves them out.
 const googleServicesPaths = [
   "google-services.json",
-  ...(googleServices ? [relative(__dirname, googleServices).replaceAll("\\", "/")] : []),
+  "GoogleService-Info.plist",
+  ...[process.env.GOOGLE_SERVICES_JSON, process.env.GOOGLE_SERVICES_PLIST]
+    .filter(Boolean)
+    .map((file) => relative(__dirname, file).replaceAll("\\", "/")),
 ];
 
 /** @type {import('expo/fingerprint').Config} */

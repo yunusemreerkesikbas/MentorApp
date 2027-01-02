@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 // Publishes an OTA update: `pnpm --filter @mentor/mobile update:production --message "…"`.
-// `eas update` does not read the build profiles' `env` in eas.json, so the APP_ENV the channel's builds
-// were made with is set here; without it the update would ship the development config.
+// `eas update` does not read the build profiles' `env` in eas.json, so the env the channel's builds were
+// made with is passed here; without it the update would ship the development config.
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
-const APP_ENV_BY_CHANNEL = { preview: "staging", production: "production" };
+const CHANNELS = ["preview", "production"];
 
 const [channel, ...rest] = process.argv.slice(2);
-const appEnv = APP_ENV_BY_CHANNEL[channel];
-if (!appEnv) {
-  console.error(`Usage: eas-update.mjs <${Object.keys(APP_ENV_BY_CHANNEL).join("|")}> --message "…"`);
+if (!CHANNELS.includes(channel)) {
+  console.error(`Usage: eas-update.mjs <${CHANNELS.join("|")}> --message "…"`);
   process.exit(1);
 }
+const { build } = JSON.parse(readFileSync(new URL("../eas.json", import.meta.url), "utf8"));
 
 const isWindows = process.platform === "win32";
 // ponytail: npx is a .cmd on Windows and needs the shell, which joins args unquoted; quote them here.
@@ -31,7 +32,7 @@ function run(command, args, onFailure) {
     stdio: "inherit",
     shell: isWindows,
     // The uploader falls back to sentry.io only when the plugin entry carries props; ours has none.
-    env: { SENTRY_URL: "https://sentry.io/", ...process.env, APP_ENV: appEnv },
+    env: { SENTRY_URL: "https://sentry.io/", ...process.env, ...build[channel].env },
   });
   if (result.status !== 0) {
     if (onFailure) console.error(onFailure);
