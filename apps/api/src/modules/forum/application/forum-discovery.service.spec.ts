@@ -15,6 +15,7 @@ const repo = {
   activeTagCount: vi.fn(),
   replaceThreadTags: vi.fn(),
   updateThread: vi.fn(),
+  updatePost: vi.fn(),
   getFeaturedThread: vi.fn(),
   setFeaturedThread: vi.fn(),
   trendingTags: vi.fn(),
@@ -182,6 +183,26 @@ describe("ForumDiscoveryService mutations", () => {
   it("falls back to recent when the trending window is empty on the first page", async () => {
     users.getDiscoveryProfile.mockResolvedValue({ examType: "KPSS" });
     repo.listDiscoveryThreads.mockResolvedValue([]);
+
+    const feed = await service().getFeed(
+      { id: "viewer", roles: ["STUDENT"] },
+      { scope: "relevant", sort: "trending", limit: 20 },
+      "tr",
+    );
+
+    expect(repo.listDiscoveryThreads.mock.calls.map(([opts]) => opts.sort)).toEqual([
+      "trending",
+      "recent",
+    ]);
+    expect(feed.effectiveSort).toBe("recent");
+  });
+
+  it("falls back to recent when the trending window cannot fill the first page", async () => {
+    users.getDiscoveryProfile.mockResolvedValue({ examType: "KPSS" });
+    // One new post in a quiet community: trending alone would hide every older post.
+    repo.listDiscoveryThreads
+      .mockResolvedValueOnce([{ id: "new", authorId: "viewer", body: "", createdAt: new Date(), lastActivityAt: new Date() }])
+      .mockResolvedValue([]);
 
     const feed = await service().getFeed(
       { id: "viewer", roles: ["STUDENT"] },
@@ -468,6 +489,23 @@ describe("ForumDiscoveryService mutations", () => {
         error.httpStatus === HttpStatus.CONFLICT,
     );
     expect(repo.updateThread).not.toHaveBeenCalled();
+  });
+
+  it("turns back an edit that adds a swear word", async () => {
+    const own = { id: "own", zoneId: "zone", authorId: "viewer", createdAt: new Date() };
+    threads.findById.mockResolvedValue(own);
+    posts.findById.mockResolvedValue(own);
+    repo.interactionCount.mockResolvedValue(0);
+    const blocked = { code: ErrorCode.FORUM_LANGUAGE_NOT_ALLOWED };
+
+    await expect(
+      service().updateThread("viewer", "own", { title: "Bu amk sorusu" }),
+    ).rejects.toMatchObject(blocked);
+    await expect(
+      service().updatePost("viewer", "own", { body: "siktir git" }),
+    ).rejects.toMatchObject(blocked);
+    expect(repo.updateThread).not.toHaveBeenCalled();
+    expect(repo.updatePost).not.toHaveBeenCalled();
   });
 
   it("updates an untouched owner thread and replaces only active, deduplicated tags", async () => {

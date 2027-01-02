@@ -14,9 +14,9 @@ import { useAppAvailability } from "../../../providers/availability-provider.js"
 import { useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
 
-/** Oda yönetimi: opened from a room's ⋯, for its moderators only. */
+/** Oda yönetimi: opened from a room's ⋯ or from a report notification, for its moderators only. */
 export default function ForumManagementScreen() {
-  const { slug } = useLocalSearchParams<{ slug?: string }>();
+  const { slug, queue } = useLocalSearchParams<{ slug?: string; queue?: string }>();
   const roomSlug = typeof slug === "string" ? slug : "";
   const { availability } = useAppAvailability();
   const { palette, space } = useThemeTokens();
@@ -35,7 +35,7 @@ export default function ForumManagementScreen() {
     <View style={[styles.screen, { backgroundColor: palette.bg }]}>
       <DetailBar title={t("manage_title")} />
       {enabled && fresh && zone.data.canModerate && !isForumDisabled(zone.error) ? (
-        <ForumManagementView key={zone.data.id} zone={zone.data} />
+        <ForumManagementView key={zone.data.id} zone={zone.data} reportsFirst={queue === "reports"} />
       ) : !enabled || isForumDisabled(zone.error) ? <CommunityEmpty puhu={false} text={t("soon_desc")} /> : zone.isError ? (
         <View style={{ padding: space.lg }}>
           <StateView tone="error" title={t("error_title")}

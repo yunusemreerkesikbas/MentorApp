@@ -21,13 +21,14 @@
 
 ### 2.1 Discovery Hub, Feed & Search (`/topluluk/uyeler/panel`, `/v1/forum/{hub,feed,trends,search}`)
 - **Hub (`GET /v1/forum/hub`):** Returns featured thread, activity blend, exam-scoped trending tags (`/v1/forum/trends`), top supporters, and open room suggestions.
-- **Unified Feed (`GET /v1/forum/feed`):** Supports `scope=relevant|following`, `sort=trending|recent|top` (empty first `trending` page falls back to `recent` via `effectiveSort`), `contentType=posts|questions`, and `unanswered=true` (others' unanswered Q&A).
+- **Unified Feed (`GET /v1/forum/feed`):** Supports `scope=relevant|following`, `sort=trending|recent|top` (a first `trending` page that does not fill falls back to `recent` via `effectiveSort`), `contentType=posts|questions`, and `unanswered=true` (others' unanswered Q&A).
 - **Grouped Search (`GET /v1/forum/search?q=`):** Turkish `to_tsvector` GIN search returning threads, Q&A questions, public zones, tags, and public-safe member profiles (max 5 each).
 
 ### 2.2 Threads, Polls, Reactions, Bookmarks & Edits
 - **Curated Tags & Suggestions:** Threads attach up to 3 curated tags (`/v1/forum/tags`); students can suggest new tags (`POST /v1/forum/tag-suggestions`) for `CONTENT_EDITOR` moderation.
 - **Polls (`POST /v1/forum/polls/:pollId/votes`):** Optional single-choice anonymous poll on threads; vote counts stay hidden until the viewer votes or the poll closes.
 - **Reactions & Helpful Votes:** Emoji reactions (`PUT/DELETE .../reactions`, paginated reactor list) and positive-only Q&A helpful votes (`helpful-vote`).
+- **Word Filter:** Text with a blocked word is turned back before it is stored: `400 FORUM_LANGUAGE_NOT_ALLOWED` with a localized message the composers show (`domain/forum-language.policy.ts`).
 - **Owner Edit Window (`PATCH /v1/forum/{threads|posts}/:id`):** Authors can edit within the configured time window before answers/interactions lock the question context.
 
 ### 2.3 Community → Puhu Coach Bridge (`forum.coach_bridge.enabled`)
@@ -35,6 +36,7 @@
 
 ### 2.4 Moderation & Public SEO Q&A (`QAPage`)
 - **Room & Platform Moderation (`/topluluk/[slug]/yonetim`):** `members-card.tsx` (approve/reject `REQUEST` joins, remove members) and `reports-card.tsx` (`OPEN` / `RESOLVED` tabs, `HIDE` with confirmation, `RESTORE`, or `DISMISS`, all recorded in the append-only audit log).
+- **Report Alerts:** A member's first report on a post notifies the room's owner and moderators and every active `ADMIN`, `SUPER_ADMIN` and `MODERATOR` account (`forum.content.reported`).
 - **Public SEO (`/forum/soru/[id]`):** `@Public` SSR endpoint (`GET /v1/forum/public/questions/:id`) with `QAPage` JSON-LD and sitemap integration.
 - **Reviewed Ad Placements (`2026-10-25..26`):** Exports SHA-256 `contentRevision` snapshots for editor-approved public Q&A (`forum.question.end`), authenticated community Q&A (`community.question.end`), announcements (`community.announcement.end`), and discovery overview (`community.overview`), consumed by [`AdsModule`](./ads.md).
 
@@ -60,6 +62,24 @@
 ---
 
 ## 4. Geliştirmeler (Condensed Milestone Timeline)
+
+- **2027-01-01 — Word filter and report alerts (App Store 1.2).** Posts, questions, answers, comments, replies, poll
+  options and edits with a word from `BLOCKED_TERMS` are turned back. The list matches whole words and leaves out words
+  that also have an everyday meaning. It does not read pictures, profile or study room names, or disguised spellings;
+  reports cover those. A new report puts a notification in the inbox of whoever can act on it and pushes it; on the phone
+  the push opens the inbox and the row opens the room's reports list: the link carries `?queue=reports`, which the web
+  page does not need because it shows every list (from the next build, earlier builds open the Community tab). The
+  Terms of Use say there is no tolerance for objectionable content or abusive users, and `CURRENT_TERMS_VERSION`
+  follows their date.
+
+- **2027-01-01 — The feed no longer hides older posts behind one new post.** Trending only knows recent threads, so a
+  quiet community showed a single post. When the first trending page does not fill, `ForumDiscoveryService.getFeed`
+  now returns the newest threads and reports `effectiveSort: recent`; the web note for that case says the last days were
+  quiet instead of "nothing is trending". Later pages keep the sort their cursor started with.
+
+- **2027-01-01 — The room list in the web feed composer opens whole again.** On screens wider than a phone it was cut to
+  one line, because the row that grows open kept clipping afterwards. `global-composer.tsx` now clips only while the row
+  moves; `e2e/community-feed.spec.ts` measures both lists.
 
 - **2026-12-03 — APP-142 Community smoke test follow-up.** Android Community → Discover shows up to three
   recent unanswered questions. Open a row for its question or choose **Lend a hand** to open the existing

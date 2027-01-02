@@ -17,7 +17,7 @@ Bu tablo yayın gününde doğrulanacak hedefi gösterir. Mevcut üretim değerl
 
 | Alan | Yayın hedefi | Ayar ve kabul kontrolü |
 |---|---|---|
-| Yeni öğrenci kaydı | Web ve mobilde herkese açık | İlk mobil mağaza yayınına kadar mevcut web kayıt kısıtı sürer. Yayında `signup.enabled=true`, `signup.pilot.enabled=false`. Web ve mobilde yeni öğrenci kaydını, ardından oturum açmayı doğrula. |
+| Yeni öğrenci kaydı | Web ve mobilde herkese açık | App Store'a gönderene kadar mevcut web kayıt kısıtı sürer (sahip kararı 2027-01-01). Gönderimden hemen önce `signup.enabled=true`, `signup.pilot.enabled=false`. Web ve mobilde yeni öğrenci kaydını, ardından oturum açmayı doğrula. |
 | Öğrenci aboneliği | Web checkout kapalı. Web'den abone olmak isteyen kullanıcı mağazaya yönlendirilir. | `payments.web.enabled=false`, `payments.mobile.enabled=true`, `payments.web.redirect_to_mobile=true`. Web build'inde canlı App Store ve Google Play adresleri gerekir. Mağaza ürünü, uygulama içi satın alma ve RevenueCat üzerinden Premium tanınması doğrulanır. |
 | Telefon doğrulama | Kapalı | `identity.phone.enabled=false`, `SMS_PROVIDER=disabled`. Yayın kayıt akışı telefon kodu istemeden tamamlanır. |
 | Koçluk | Kapalı | `mentorship.enabled=false`, `mentorship.applications.open=false`. Koç kaydı ve koç ekranları kapalı kalır. |

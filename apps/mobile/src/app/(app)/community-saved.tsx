@@ -25,6 +25,7 @@ export default function CommunitySavedScreen() {
   const { availability } = useAppAvailability();
   const { palette, space } = useThemeTokens();
   const t = useTranslations("community");
+  const common = useTranslations("common");
   const copy = useCommunityCopy();
   const nav = useCommunityNav();
   const [refreshing, setRefreshing] = useState(false);
@@ -70,7 +71,7 @@ export default function CommunitySavedScreen() {
           ListEmptyComponent={saved.isPending ? <PostRowSkeleton /> : saved.isError ? (
             <View style={{ padding: space.lg }}>
               <StateView tone="error" title={t("error_title")}
-                body={saved.error instanceof ApiClientError ? saved.error.message : t("soon_desc")}
+                body={saved.error instanceof ApiClientError ? saved.error.message : common("error_body")}
                 actionLabel={t("retry")} onAction={() => void saved.refetch()} />
             </View>
           ) : (

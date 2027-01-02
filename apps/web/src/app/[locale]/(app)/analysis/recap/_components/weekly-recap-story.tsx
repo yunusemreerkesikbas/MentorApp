@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw, Volume2, VolumeX, X } fr
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { formatNet } from "@mentor/core";
 import type { WeeklyRecapHighlightDto, WeeklyReviewDto } from "@mentor/types";
 import { AnimatePresence, motion } from "framer-motion";
 import { PuhuImage } from "@/components/puhu-image";
@@ -681,7 +682,7 @@ function StoryContent({
                     {t("performance.title")}
                   </h2>
                   <p className="mt-7 text-8xl font-black leading-none tracking-[-0.06em] tabular-nums text-black">
-                    {review.performance?.averageNet}
+                    {review.performance ? formatNet(review.performance.averageNet, locale) : null}
                   </p>
                   <p className="mt-2 text-xl font-black text-black">
                     {t("performance.net")}

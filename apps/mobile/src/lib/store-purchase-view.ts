@@ -61,6 +61,24 @@ export function matchStorePackages<P extends { product: { identifier: string } }
   });
 }
 
+/** `INTRO_ELIGIBILITY_STATUS_ELIGIBLE` of the RevenueCat SDK. */
+const INTRO_ELIGIBLE = 2;
+
+/**
+ * The App Store lists a free trial for everyone, also for a buyer who already used theirs, and then
+ * charges the full price at once. Only a trial RevenueCat confirms for this buyer may be offered.
+ */
+export function confirmedTrialsOnly<P extends { product: { identifier: string; introPrice: unknown } }>(
+  packages: readonly P[],
+  eligibility: Readonly<Record<string, { status: number } | undefined>>,
+): P[] {
+  return packages.map((pkg) =>
+    eligibility[pkg.product.identifier]?.status === INTRO_ELIGIBLE
+      ? pkg
+      : { ...pkg, product: { ...pkg.product, introPrice: null } },
+  );
+}
+
 export type PurchaseFailure = "cancelled" | "pending" | "owned" | "failed";
 
 /** RevenueCat `PURCHASES_ERROR_CODE` values; the RN SDK reports them as strings. */

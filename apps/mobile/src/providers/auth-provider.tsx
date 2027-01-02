@@ -31,8 +31,8 @@ import {
   getCachedRefreshToken,
 } from "../lib/secure-token.js";
 import { markWelcomeSeen } from "../lib/welcome-seen.js";
-import { useLocale } from "./i18n-provider.js";
 import { clearSessionCache } from "../lib/session-cache.js";
+import { usePreferencesStore } from "../stores/preferences.store.js";
 
 /** `unreachable`: a stored session exists but the API could not be reached to restore it. */
 export type AuthStatus = "loading" | "authenticated" | "anonymous" | "unreachable";
@@ -98,10 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logoutInFlightRef = useRef<Promise<void> | null>(null);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const silentRefreshRef = useRef<() => Promise<AuthSession | null>>(async () => null);
-  const { locale } = useLocale();
   const queryClient = useQueryClient();
-  const localeRef = useRef(locale);
-  localeRef.current = locale;
 
   // Configure @mentor/api-client synchronously before children or effects issue requests.
   useMemo(() => {
@@ -114,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       getAccessToken: () => accessTokenRef.current,
       getSessionVersion: sessionScope.getVersion,
       getRefreshToken: () => getCachedRefreshToken(),
-      getLocale: () => localeRef.current,
+      getLocale: () => usePreferencesStore.getState().locale,
       // The refresh timer does not run in the background; this catches the requests on return.
       refreshAccessToken: async () => (await silentRefreshRef.current()) !== null,
     });

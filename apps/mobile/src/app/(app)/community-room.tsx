@@ -107,7 +107,7 @@ export default function CommunityRoomScreen() {
         ListEmptyComponent={feed.isPending ? <PostRowSkeleton /> : feed.isError ? (
           <View style={{ padding: space.lg }}>
             <StateView tone="error" title={t("error_title")}
-              body={feed.error instanceof ApiClientError ? feed.error.message : t("soon_desc")}
+              body={feed.error instanceof ApiClientError ? feed.error.message : common("error_body")}
               actionLabel={t("retry")} onAction={() => void feed.refetch()} />
           </View>
         ) : write ? (

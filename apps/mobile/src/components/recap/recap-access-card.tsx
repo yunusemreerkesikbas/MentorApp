@@ -18,6 +18,7 @@ import { Button } from "../ui/index.js";
 import { AppText } from "../ui/text.js";
 import { UnlockCaption, UnlockConfirm, UnlockPips, UnlockRow } from "../unlock/unlock-rows.js";
 import { RECAP } from "./recap-colors.js";
+import { tightType } from "./recap-flow.js";
 import { formatRecapInstant, formatRecapRange } from "./recap-format.js";
 
 /**
@@ -272,8 +273,7 @@ const styles = StyleSheet.create({
   },
   teaserLine: {
     color: RECAP.ink,
-    fontSize: 40,
-    lineHeight: 41,
+    ...tightType(40, 41),
     fontWeight: "900",
   },
   range: {

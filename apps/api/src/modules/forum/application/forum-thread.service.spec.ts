@@ -300,6 +300,36 @@ describe("ForumThreadService", () => {
     expect(threadRepo.createThread).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["the text", ZoneType.CHAT, { body: "siktir git" }],
+    ["a question title", ZoneType.QA, { title: "Bu amk sorusu", body: "Nasıl çözülür?" }],
+    [
+      "a poll option",
+      ZoneType.CHAT,
+      { body: "Hangisi?", poll: { options: ["TYT", "siktir et"], durationMinutes: 60 } },
+    ],
+  ])("turns back a post with a swear word in %s", async (_where, zoneType, dto) => {
+    await expect(
+      svc(makeZoneRepo(zoneType)).postThread(actor([UserRole.STUDENT]), "z1", dto),
+    ).rejects.toMatchObject({
+      code: ErrorCode.FORUM_LANGUAGE_NOT_ALLOWED,
+      httpStatus: HttpStatus.BAD_REQUEST,
+    });
+    expect(threadRepo.createThread).not.toHaveBeenCalled();
+  });
+
+  it("turns back a comment and a reply with a swear word", async () => {
+    const service = svc(makeZoneRepo(ZoneType.CHAT));
+    const blocked = { code: ErrorCode.FORUM_LANGUAGE_NOT_ALLOWED };
+    await expect(
+      service.comment(actor([UserRole.STUDENT]), "t1", { body: "siktir git" }),
+    ).rejects.toMatchObject(blocked);
+    await expect(
+      service.replyToComment(actor([UserRole.STUDENT]), "p1", { body: "siktir git" }),
+    ).rejects.toMatchObject(blocked);
+    expect(postRepo.createAnswer).not.toHaveBeenCalled();
+  });
+
   it("listFeed exposes owner edit and delete capabilities from server policy", async () => {
     const zoneRepo = makeZoneRepo();
     const now = new Date();

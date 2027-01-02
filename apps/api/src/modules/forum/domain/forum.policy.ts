@@ -23,6 +23,13 @@ const STAFF_ROLES: readonly string[] = [
   UserRole.STAFF,
 ];
 
+/** Who hears about a new report. EDITOR and STAFF (team/beta) can act on one but are not called. */
+export const REPORT_ALERT_ROLES: readonly string[] = [
+  UserRole.ADMIN,
+  UserRole.SUPER_ADMIN,
+  UserRole.MODERATOR,
+];
+
 export function isPlatformStaff(roles: string[]): boolean {
   return roles.some((r) => STAFF_ROLES.includes(r));
 }

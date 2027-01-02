@@ -24,6 +24,7 @@ export default function CommunityRoomsScreen() {
   const { availability } = useAppAvailability();
   const { palette, space } = useThemeTokens();
   const t = useTranslations("community");
+  const common = useTranslations("common");
   const copy = useCommunityCopy();
   const [refreshing, setRefreshing] = useState(false);
   const zones = useQuery({ queryKey: ["forum", "zones"], queryFn: listForumZones, enabled: Boolean(availability?.forum) });
@@ -57,7 +58,7 @@ export default function CommunityRoomsScreen() {
         ) : zones.isError ? (
           <View style={{ padding: space.lg }}>
             <StateView tone="error" title={t("error_title")}
-              body={zones.error instanceof ApiClientError ? zones.error.message : t("soon_desc")}
+              body={zones.error instanceof ApiClientError ? zones.error.message : common("error_body")}
               actionLabel={t("retry")} onAction={() => void zones.refetch()} />
           </View>
         ) : zones.data.length === 0 ? (

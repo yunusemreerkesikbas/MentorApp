@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpStatus } from "@nestjs/common";
 import { UserRole, ZoneMemberStatus, ZoneRole, ZoneType } from "@mentor/types";
+import { ErrorCode } from "../../../common/errors/error-code";
 import { ForumQaService } from "./forum-qa.service";
 
 const question = (over: Record<string, unknown> = {}) => ({
@@ -121,6 +122,13 @@ describe("ForumQaService", () => {
     await expect(
       svc(makeZoneRepo(null)).answer(actor("u1"), "q1", { body: "cevap" }),
     ).rejects.toMatchObject({ httpStatus: HttpStatus.FORBIDDEN });
+    expect(posts.createAnswer).not.toHaveBeenCalled();
+  });
+
+  it("turns back an answer with a swear word", async () => {
+    await expect(
+      svc(makeZoneRepo()).answer(actor("u1"), "q1", { body: "siktir git" }),
+    ).rejects.toMatchObject({ code: ErrorCode.FORUM_LANGUAGE_NOT_ALLOWED });
     expect(posts.createAnswer).not.toHaveBeenCalled();
   });
 

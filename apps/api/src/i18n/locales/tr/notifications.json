@@ -131,6 +131,11 @@
       "title": "Alana katılmak isteyen var",
       "body": "Yönettiğin alana yeni bir istek geldi."
     },
+    "contentReported": {
+      "register": "companion",
+      "title": "Yeni bir şikâyet var",
+      "body": "Toplulukta bir paylaşım şikâyet edildi. Açıp karar verebilirsin."
+    },
     "newFollower": {
       "register": "puhu",
       "title": "Biri seni buldu",

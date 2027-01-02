@@ -27,6 +27,13 @@ describe("legal document registry", () => {
     }
   });
 
+  // App Store guideline 1.2: an app with user content needs terms that say this.
+  it("has no tolerance for objectionable content or abusive users in the terms", () => {
+    const terms = LEGAL_DOCUMENTS["kullanim-kosullari"];
+    expect(terms.tr.body).toContain("hiçbir hoşgörü gösterilmez");
+    expect(terms.en.body).toContain("no tolerance for objectionable content or abusive users");
+  });
+
   it("identifies the data controller and application channel in the binding notice", () => {
     const notice = LEGAL_DOCUMENTS["kvkk-aydinlatma"].tr.body;
 

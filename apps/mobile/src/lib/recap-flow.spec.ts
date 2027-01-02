@@ -10,6 +10,7 @@ import {
   recapOpenStep,
   recapPuhuNote,
   resolveRecapExam,
+  tightType,
 } from "../components/recap/recap-flow.ts";
 
 describe("weekly recap open step", () => {
@@ -70,6 +71,18 @@ describe("story headline scale", () => {
     assert.equal(headlineScale(600), 1);
     // A 360 dp phone has a 296 dp column against 347: 36 dp type becomes ~30.7 dp.
     assert.equal(Math.round(headlineScale(360) * 36 * 10) / 10, 30.7);
+  });
+});
+
+describe("tight story type", () => {
+  it("shows the whole of the tallest letter above the descent iOS keeps, and moves nothing around it", () => {
+    for (const [size, line] of [[48, 46], [36, 36], [36, 34], [96, 100], [72, 76], [40, 41], [22, 24]] as const) {
+      const style = tightType(size, line);
+      assert.ok(line - size * 0.353 + style.paddingTop >= size * 0.957, `${size}/${line}`);
+      assert.equal(style.paddingTop + style.top, 0);
+      assert.equal(style.paddingTop + style.marginBottom, 0);
+    }
+    assert.equal(tightType(20, 28).paddingTop, 0); // roomy lines stay as they are
   });
 });
 

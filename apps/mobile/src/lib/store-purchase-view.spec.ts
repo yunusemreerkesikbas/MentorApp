@@ -4,6 +4,7 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { PlanDto, SubscriptionDto, SubscriptionView } from "@mentor/types";
 import {
   classifyPurchaseError,
+  confirmedTrialsOnly,
   matchStorePackages,
   storeQueryNeedsRetry,
   storeScreenMode,
@@ -127,6 +128,22 @@ describe("store packages", () => {
       matchStorePackages([plan(), yearly], packages).map((m) => [m.plan.id, m.pkg.id]),
       [["premium-monthly", "a"]],
     );
+  });
+});
+
+describe("free trial offer", () => {
+  it("keeps a trial only when the App Store confirms this buyer can still use it", () => {
+    const pkg = (identifier: string) => ({ product: { identifier, introPrice: { price: 0 } } });
+    const shown = confirmedTrialsOnly([pkg("can_use"), pkg("already_used"), pkg("unknown"), pkg("no_answer")], {
+      can_use: { status: 2 },
+      already_used: { status: 1 },
+      unknown: { status: 0 },
+    });
+    assert.deepEqual(
+      shown.filter((p) => p.product.introPrice).map((p) => p.product.identifier),
+      ["can_use"],
+    );
+    assert.equal(shown.length, 4);
   });
 });
 

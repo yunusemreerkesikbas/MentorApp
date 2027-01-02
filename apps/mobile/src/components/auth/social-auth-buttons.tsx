@@ -25,16 +25,10 @@ type Props = {
   onNeedConsent?: () => void;
 };
 
-/**
- * "veya" + third-party sign-in. App Store rule 4.8: wherever Google is offered on iOS, Sign in with
- * Apple sits beside it at the same size, so both become full-width pills there; Android keeps the icon.
- */
-export function SocialAuthButtons({ mode, disabled, kvkkAccepted, termsAccepted, onPendingChange, onSession, onError, onNeedConsent }: Props) {
-  const { locale } = useLocale();
-  const { palette, space } = useThemeTokens();
+/** The providers this phone can offer right now; both stay off until their status is known. */
+export function useSocialProviders(): { showApple: boolean; showGoogle: boolean } {
   const supported = googleAuthSupported();
   const [appleDevice, setAppleDevice] = useState(false);
-  const [pending, setPending] = useState(false);
 
   useEffect(() => {
     if (Platform.OS !== "ios" || !supported) return;
@@ -50,11 +44,21 @@ export function SocialAuthButtons({ mode, disabled, kvkkAccepted, termsAccepted,
     enabled: appleDevice,
   });
   const showApple = appleDevice && !apple.isError && Boolean(apple.data?.enabled);
-  const showGoogle = canOfferGoogleSignIn(
-    Platform.OS,
-    supported && Boolean(google.data?.mobileEnabled),
+  return {
     showApple,
-  );
+    showGoogle: canOfferGoogleSignIn(Platform.OS, supported && Boolean(google.data?.mobileEnabled), showApple),
+  };
+}
+
+/**
+ * "veya" + third-party sign-in. App Store rule 4.8: wherever Google is offered on iOS, Sign in with
+ * Apple sits beside it at the same size, so both become full-width pills there; Android keeps the icon.
+ */
+export function SocialAuthButtons({ mode, disabled, kvkkAccepted, termsAccepted, onPendingChange, onSession, onError, onNeedConsent }: Props) {
+  const { locale } = useLocale();
+  const { palette, space } = useThemeTokens();
+  const { showApple, showGoogle } = useSocialProviders();
+  const [pending, setPending] = useState(false);
   if (!showGoogle && !showApple) return null;
 
   const busy = (value: boolean) => {

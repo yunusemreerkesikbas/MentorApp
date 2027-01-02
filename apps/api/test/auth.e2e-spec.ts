@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FeatureFlag } from "../src/common/config/config.catalog";
 import { ConfigRegistryService } from "../src/common/config/config-registry.service";
 import { AVATAR_MAX_BYTES } from "../src/modules/identity/domain/avatar";
+import { CURRENT_TERMS_VERSION } from "../src/modules/identity/domain/identity.constants";
 import { PG_POOL } from "../src/database/database.constants";
 import type { Pool } from "pg";
 
@@ -85,7 +86,7 @@ describe("identity (e2e)", () => {
       "select terms_accepted_at, terms_version, age_eligibility_confirmed_at from users where id = $1",
       [userId],
     );
-    expect(consent.rows[0]).toMatchObject({ terms_version: "2026-09-17" });
+    expect(consent.rows[0]).toMatchObject({ terms_version: CURRENT_TERMS_VERSION });
     expect(consent.rows[0]?.terms_accepted_at).toBeInstanceOf(Date);
     expect(consent.rows[0]?.age_eligibility_confirmed_at).toBeInstanceOf(Date);
     const setCookie = res.headers["set-cookie"]?.[0] ?? "";

@@ -12,6 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  formatNet,
   getFocusStoryMode,
   getPerformanceStoryMode,
   getWeeklyBestStorySource,
@@ -27,7 +28,7 @@ import { AppText } from "../ui/text.js";
 import { RecapCharacterVideo } from "./recap-character-video.js";
 import { RECAP } from "./recap-colors.js";
 import { RecapDecor } from "./recap-decor.js";
-import { headlineScale } from "./recap-flow.js";
+import { headlineScale, tightType } from "./recap-flow.js";
 import { formatRecapDay } from "./recap-format.js";
 import { recapLocaleTag, riseIn, useRecapPuhu } from "./recap-kit.js";
 import { RecapWeekMap } from "./recap-week-map.js";
@@ -220,7 +221,7 @@ function SlideContent({
                     {t("performance_title")}
                   </AppText>
                   <AppText tabularNums style={[type.giant, styles.mt28]}>
-                    {review.performance?.averageNet}
+                    {review.performance ? formatNet(review.performance.averageNet, locale) : null}
                   </AppText>
                   <AppText style={[type.unit, styles.mt8, { fontSize: 20 }]}>{t("performance_net")}</AppText>
                 </>
@@ -453,8 +454,8 @@ function useHeadlineType() {
   const k = headlineScale(useWindowDimensions().width);
   return useMemo(
     () => ({
-      h0: [type.h0, { fontSize: 48 * k, lineHeight: 46 * k, letterSpacing: -1.92 * k }],
-      h1: [type.h1, { fontSize: 36 * k, lineHeight: 36 * k, letterSpacing: -1.44 * k }],
+      h0: [centered, { ...tightType(48 * k, 46 * k), letterSpacing: -1.92 * k }],
+      h1: [centered, { ...tightType(36 * k, 36 * k), letterSpacing: -1.44 * k }],
     }),
     [k],
   );
@@ -464,9 +465,7 @@ const black = RECAP.ink;
 const centered: TextStyle = { maxWidth: 384, textAlign: "center", fontWeight: "900", color: black };
 
 const type = StyleSheet.create({
-  h0: { ...centered, fontSize: 48, lineHeight: 46, letterSpacing: -1.92 },
-  h1: { ...centered, fontSize: 36, lineHeight: 36, letterSpacing: -1.44 },
-  giant: { color: black, fontSize: 96, lineHeight: 100, fontWeight: "900", letterSpacing: -5.76 },
+  giant: { color: black, ...tightType(96, 100), fontWeight: "900", letterSpacing: -5.76 },
   unit: { color: black, fontSize: 24, lineHeight: 32, fontWeight: "900" },
   support: { ...centered, fontSize: 24, lineHeight: 32, color: "rgba(0,0,0,0.7)" },
   note: { ...centered, maxWidth: 320, fontSize: 18, lineHeight: 24, color: "rgba(0,0,0,0.6)" },
@@ -535,8 +534,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: black,
-    fontSize: 36,
-    lineHeight: 34,
+    ...tightType(36, 34),
     fontWeight: "900",
     letterSpacing: -1.8,
     textAlign: "center",

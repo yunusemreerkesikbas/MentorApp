@@ -129,6 +129,13 @@
 
 ## Geliştirmeler (timeline)
 
+- **2027-01-01 — Release QA fixes before the first App Store review (`apps/mobile`).** Findings and the iPhone checklist:
+  [`2026-12-01-app-review-prep.md` §8](../plans/2026-12-01-app-review-prep.md).
+  - Camera and photo permission texts live in `PERMISSION_TEXTS` (`app.config.ts`) in Turkish and English. Every image the
+    share sheet can save needs the "add to photos" text. Editing them changes the runtime fingerprint: new build, no OTA.
+  - Switching the language refetches server data, and a cold start asks the API in the saved language.
+  - Settings → **Bize yaz** opens the support page. Community screens show the shared error text when offline.
+  - On phones up to 380 pt wide the header pills sit left of Puhu (`app-header.tsx`).
 - **2026-12-13 — Notebooks redesign (`apps/mobile`).** The desk, the book, the page editor, the mistake list and the
   review deck follow the web. Spec and plan: `docs/superpowers/{specs,plans}/2026-12-12-mobile-notebooks-redesign*.md`;
   what it does for a student is in [coaching.md](../features/coaching.md).
@@ -489,9 +496,10 @@
     in place, no loops, words appear at once; the haptic stays. The chest skips the clip and crossfades the
     two stills.
   - **Not yet:** the weekly recap story; the chest's info sheet for a chest still filling and the app's
-    "chest is ready" notice. Toasts replace each other instead of stacking. After a study session the
-    streak scene plays once the student leaves the session screen (the web shows it on the session's
-    done screen); not yet checked on a device. The chest scene is checked on Android only.
+    "chest is ready" notice. Toasts replace each other instead of stacking and stay 2.6 s, or
+    60 ms per character for a longer text (`toastMs`). After a study session the streak scene plays once the
+    student leaves the session screen (the web shows it on the session's done screen); not yet checked on a
+    device. The chest scene is checked on Android only.
   - **Gotchas (chest):** `VideoView` inside a `Modal` must be `surfaceType="textureView"` and stay at full
     opacity: Android's default surface view, or a texture view set to opacity 0, punches a hole through
     the Modal's window and the panel shows through. A player with no source (reduced motion, revisit)

@@ -144,6 +144,7 @@
   "FORUM_POLL_CLOSED": "Bu anket sona erdi.",
   "FORUM_POLL_ALREADY_VOTED": "Bu ankete daha önce oy verdin.",
   "FORUM_POLL_NOT_ALLOWED": "Anket yalnızca ana sohbet ve duyuru paylaşımlarına eklenebilir.",
+  "FORUM_LANGUAGE_NOT_ALLOWED": "Metninde toplulukta yer vermediğimiz bir söz var. Onu değiştirip tekrar dener misin?",
   "SOCIAL_CANNOT_FOLLOW_SELF": "Kendini takip edemezsin.",
   "SOCIAL_BUDDY_SELF": "Kendini yol arkadaşı olarak ekleyemezsin.",
   "SOCIAL_BUDDY_REQUEST_EXISTS": "Bu kullanıcıyla zaten bekleyen bir yol arkadaşı isteğin var.",

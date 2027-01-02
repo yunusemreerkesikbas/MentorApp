@@ -73,6 +73,23 @@ describe("ForumEventsListener", () => {
     expect(notifications.createFromTemplate).not.toHaveBeenCalled();
   });
 
+  it("tells moderators about a report and pushes it, skipping the reporter", async () => {
+    await listener.onContentReported({
+      reportId: "r1",
+      slug: "kpss",
+      reporterId: "mod2",
+      moderatorIds: ["mod1", "mod2"],
+    });
+    expect(notifications.createFromTemplate).toHaveBeenCalledTimes(1);
+    expect(notifications.createFromTemplate).toHaveBeenCalledWith(
+      "mod1",
+      "FORUM",
+      "contentReported",
+      "/community/kpss/management?queue=reports",
+      { push: { template: "forum.report", dedupeKey: "r1" } },
+    );
+  });
+
   it("fans a join request out to all moderators, skipping the requester", async () => {
     await listener.onMemberRequested({
       zoneId: "z1",

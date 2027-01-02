@@ -36,6 +36,7 @@ export function CommunityFeedView({ scroll, filter, onFilter, onOpenTables }: {
   const { availability } = useAppAvailability();
   const { palette, space } = useThemeTokens();
   const t = useTranslations("community");
+  const common = useTranslations("common");
   const copy = useCommunityCopy();
   const nav = useCommunityNav();
   const [filterOpen, setFilterOpen] = useState(false);
@@ -101,7 +102,7 @@ export function CommunityFeedView({ scroll, filter, onFilter, onOpenTables }: {
         ListEmptyComponent={feed.isPending ? <PostRowSkeleton /> : feed.isError ? (
           <View style={{ padding: space.lg }}>
             <StateView tone="error" title={t("error_title")}
-              body={feed.error instanceof ApiClientError ? feed.error.message : t("soon_desc")}
+              body={feed.error instanceof ApiClientError ? feed.error.message : common("error_body")}
               actionLabel={t("retry")} onAction={() => void feed.refetch()} />
           </View>
         ) : plain ? (

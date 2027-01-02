@@ -35,7 +35,7 @@ test("Akış: sessiz öne çıkan en yenilere düşer, not söylenir, sorunun du
   const feedQueries = await mockApi(page);
   await page.goto("/topluluk/akis");
 
-  await expect(page.getByText("Son günlerde öne çıkan yok, en tazeler burada!")).toBeVisible();
+  await expect(page.getByText("Son günler sakin, en tazeler burada!")).toBeVisible();
   await expect(page.getByText("Herkese kolay gelsin, bu hafta verimli geçsin.")).toBeVisible();
   await expect(page.getByText("Çözüldü", { exact: true })).toBeVisible();
   // No colourful chips: the room is meta text, the old "Soru" badge is gone.
@@ -74,6 +74,22 @@ test("Akış: ?content=waiting çipi açık gelir, ?compose=question soru pencer
   await page.goto("/topluluk/akis?compose=question");
   await expect(page.getByRole("dialog", { name: "Soru sor" })).toBeVisible();
   await expect(page).not.toHaveURL(/compose=/);
+});
+
+test("Akış: paylaşırken açılan oda ve tür listeleri kırpılmadan görünür", async ({ page }) => {
+  // The row that grows open kept clipping afterwards, so on desktop the room list was one line tall.
+  await mockApi(page);
+  await page.route(/\/v1\/forum\/zones(\?|$)/, (route) =>
+    json(route, { items: [{ ...chatZone, myStatus: "ACTIVE" }, qaZone], page: 1, pageSize: 100, total: 2 }));
+  await page.goto("/topluluk/akis?compose=post");
+
+  await page.getByRole("button", { name: "Hedef kitle seç" }).click();
+  await expect(page.getByRole("listbox", { name: "Hedef kitle" })).toBeInViewport({ ratio: 0.99 });
+  await page.getByRole("option", { name: /Genel Sohbet/ }).click();
+  await expect(page.getByRole("button", { name: "Genel Sohbet", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Gönderi türü" }).click();
+  await expect(page.getByRole("listbox")).toBeInViewport({ ratio: 0.99 });
 });
 
 test("Gündem kalktı: eski bağlantı Akış'ın Popüler sekmesine kalıcı yönlenir", async ({ page }) => {

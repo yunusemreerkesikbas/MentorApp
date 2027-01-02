@@ -22,6 +22,9 @@ export const DIALOG_EXIT_MS = 150;
 export const TOAST_ENTER_MS = 250;
 export const TOAST_EXIT_MS = 200;
 
+/** How long a toast stays: short notes are brief, a longer text gets time to be read. */
+export const toastMs = (message: string): number => Math.max(2600, message.length * 60);
+
 export const PROGRESS_DURATION_MS = 280;
 
 export const STAGGER_STEP_MS = 45;

@@ -78,6 +78,7 @@ for (const deleted of [false, true]) {
       }),
     ).toBeVisible();
     if (deleted) await expect(card.getByText("Tarih", { exact: true })).toBeVisible();
+    else await expect(card.getByText("+2,00 net")).toBeVisible();
     const proposal = card.getByTestId("analysis-next-proposal");
     await expect(proposal.getByText("Matematik · Problemler")).toBeVisible();
     await expect(

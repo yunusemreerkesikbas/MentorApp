@@ -35,6 +35,7 @@ import {
   type ForumTagRow,
 } from "../infrastructure/forum-discovery.repository";
 import { resolveForumAttachments } from "./attachment.resolve";
+import { assertForumLanguage } from "./language.assert";
 import { ForumMentionService } from "./forum-mention.service";
 import type { ThreadActor } from "./forum-thread.service";
 import { postRowToAnswerView, threadRowToView } from "./forum.mappers";
@@ -91,6 +92,7 @@ export class ForumQaService {
     if (!canPostInZone(forumActor, ZoneType.QA, membership?.status ?? null)) {
       throw new DomainError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN);
     }
+    assertForumLanguage(dto.body);
     // Resolve/validate BEFORE inserting so a bad attachment fails without leaving an answer.
     const toAttach = await resolveForumAttachments(this.storage, actor.id, dto.attachments);
     const post = await this.posts.createAnswer({ threadId, authorId: actor.id, body: dto.body });

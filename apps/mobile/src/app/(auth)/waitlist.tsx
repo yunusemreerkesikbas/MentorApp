@@ -6,6 +6,7 @@ import { ApiClientError, authControllerJoinWaitlist } from "@mentor/api-client";
 import { joinWaitlistSchema } from "@mentor/validation";
 import { AuthFormField } from "../../components/auth/auth-form-field.js";
 import { AuthFormLink } from "../../components/auth/auth-form-screen.js";
+import { useSocialProviders } from "../../components/auth/social-auth-buttons.js";
 import { WaitlistSheet } from "../../components/auth/waitlist-sheet.js";
 import { AppText, Button, Chip } from "../../components/ui/index.js";
 import { authFormEn } from "../../i18n/auth-en.js";
@@ -24,6 +25,8 @@ export default function WaitlistScreen() {
   const t = useTranslations("waitlist");
   const tAuth = useTranslations("auth");
   const common = useTranslations("common");
+  // An invite is redeemed with Apple or Google only (`signup-admission`), so without either the door stays shut.
+  const { showApple, showGoogle } = useSocialProviders();
 
   const routeRole = !STUDENT_CORE_ONLY && params.role === "coach" ? "coach" : "student";
   const [role, setRole] = useState<"student" | "coach">(routeRole);
@@ -117,14 +120,16 @@ export default function WaitlistScreen() {
           }} />
         )}
       </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: space.xs }}>
-        <AppText tone="secondary">{copy.waitlistInvitePrompt}</AppText>
-        <AuthFormLink label={copy.waitlistInviteLink} onPress={() => {
-          if (!submitting) {
-            router.replace((role === "coach" ? "/(auth)/signup?davet=1&role=coach" : "/(auth)/signup?davet=1") as never);
-          }
-        }} />
-      </View>
+      {showApple || showGoogle ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: space.xs }}>
+          <AppText tone="secondary">{copy.waitlistInvitePrompt}</AppText>
+          <AuthFormLink label={copy.waitlistInviteLink} onPress={() => {
+            if (!submitting) {
+              router.replace((role === "coach" ? "/(auth)/signup?davet=1&role=coach" : "/(auth)/signup?davet=1") as never);
+            }
+          }} />
+        </View>
+      ) : null}
     </WaitlistSheet>
   );
 }

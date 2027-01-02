@@ -10,6 +10,7 @@ import { useTranslations } from "../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../providers/theme-provider.js";
 import { AppText } from "../ui/text.js";
 import { RECAP } from "./recap-colors.js";
+import { tightType } from "./recap-flow.js";
 
 type RecapPeriod = NonNullable<TodayPanelResponse["weeklyRecapPeriod"]>;
 
@@ -97,8 +98,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: "#000000",
-    fontSize: 24,
-    lineHeight: 26,
+    ...tightType(24, 26),
     fontWeight: "900",
     letterSpacing: -0.84,
   },

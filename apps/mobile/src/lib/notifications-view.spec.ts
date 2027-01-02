@@ -91,6 +91,12 @@ describe("notifications-view helpers", () => {
       pathname: "/(app)/community-comment", params: { id: "c1", highlight: "r2" },
     });
     assert.deepEqual(open("/tr/topluluk/yorum/c1"), { pathname: "/(app)/community-comment", params: { id: "c1" } });
+    const manage = { pathname: "/(app)/community/manage", params: { slug: "kpss-sohbet" } };
+    assert.deepEqual(open("/community/kpss-sohbet/management"), manage);
+    assert.deepEqual(open("/tr/topluluk/kpss-sohbet/yonetim"), manage);
+    assert.deepEqual(open("/community/kpss-sohbet/management?queue=reports"), {
+      ...manage, params: { slug: "kpss-sohbet", queue: "reports" },
+    });
   });
 
   it("resolves student-core safe destinations and extracts knowledge slugs", () => {

@@ -29,7 +29,7 @@ function reportTarget(report: ReportView): string {
 }
 
 /** One list at a time: what waits for an answer first (with how many), then the members and what was hidden. */
-export function ForumManagementView({ zone }: { zone: ZoneView }) {
+export function ForumManagementView({ zone, reportsFirst }: { zone: ZoneView; reportsFirst: boolean }) {
   const t = useTranslations("community");
   const tCommon = useTranslations("common");
   const insets = useSafeAreaInsets();
@@ -37,7 +37,7 @@ export function ForumManagementView({ zone }: { zone: ZoneView }) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const { openMember } = useCommunityNav();
-  const [queue, setQueue] = useState<Queue>("pending");
+  const [queue, setQueue] = useState<Queue>(reportsFirst ? "reports" : "pending");
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<ModerationAction | null>(null);

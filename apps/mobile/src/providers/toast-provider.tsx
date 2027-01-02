@@ -19,10 +19,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EASE_OUT } from "../components/ui/motion.js";
 import { AppText } from "../components/ui/text.js";
 import { cardShadow, tabBarClearance } from "../lib/layout.js";
-import { TOAST_ENTER_MS, TOAST_EXIT_MS } from "../lib/sheet-motion.js";
+import { TOAST_ENTER_MS, TOAST_EXIT_MS, toastMs } from "../lib/sheet-motion.js";
 import { useThemeTokens } from "./theme-provider.js";
 
-const TOAST_MS = 2600;
 const TOAST_ENTER = FadeInDown.duration(TOAST_ENTER_MS).easing(EASE_OUT);
 const TOAST_EXIT = FadeOutDown.duration(TOAST_EXIT_MS).easing(EASE_OUT);
 const TOAST_REDUCED_ENTER = FadeIn.duration(140);
@@ -43,7 +42,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (message === null) return;
-    const timer = setTimeout(() => setMessage(null), TOAST_MS);
+    const timer = setTimeout(() => setMessage(null), toastMs(message));
     return () => clearTimeout(timer);
   }, [message]);
 

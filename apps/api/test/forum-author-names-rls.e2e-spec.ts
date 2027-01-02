@@ -2,7 +2,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { ThrottlerStorage } from "@nestjs/throttler";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { UserRole, ZoneJoinPolicy, ZoneType } from "@mentor/types";
 import { createTestApp } from "./app-harness";
 import request from "./browser-request";
@@ -106,6 +106,18 @@ describe("forum author names under the production RLS role (e2e)", () => {
     expect(res.status).toBe(200);
     const role = await admin.query("select rolsuper, rolbypassrls from pg_roles where rolname = $1", [ROLE]);
     expect(role.rows[0]).toEqual({ rolsuper: false, rolbypassrls: false });
+  });
+
+  it("stores a report and tells staff", async () => {
+    const report = await request(server()).post("/v1/forum/reports").set(as("helper"))
+      .send({ targetType: "THREAD", targetId: threadId, reason: "SPAM" });
+    expect(report.status).toBe(201);
+    await vi.waitFor(async () => {
+      const inbox = await admin.query("select 1 from user_notifications where link_url = $1", [
+        `/community/${chatZone.slug}/management?queue=reports`,
+      ]);
+      expect(inbox.rowCount).toBeGreaterThan(0);
+    }, 5_000);
   });
 
   it("thread detail names the other author and the commenter", async () => {

@@ -55,5 +55,6 @@ export const DeliveryTemplate = {
   MENTORSHIP_PLAN: "mentorship.plan",
   MENTORSHIP_FOLLOWUP_SHARED: "mentorship.followup-shared",
   PLAN_EVENT_CHANGE: "coaching.plan-event-change",
+  FORUM_REPORT: "forum.report",
 } as const;
 export type DeliveryTemplate = (typeof DeliveryTemplate)[keyof typeof DeliveryTemplate];

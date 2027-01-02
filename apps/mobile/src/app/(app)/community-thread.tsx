@@ -37,6 +37,7 @@ export default function CommunityThreadScreen() {
   const { user } = useAuth();
   const { palette, space } = useThemeTokens();
   const t = useTranslations("community");
+  const common = useTranslations("common");
   const copy = useCommunityCopy();
   const nav = useCommunityNav();
   const newest = useShowNewest();
@@ -120,7 +121,7 @@ export default function CommunityThreadScreen() {
           <StateView
             tone="error"
             title={t("error_title")}
-            body={activeQuery.error instanceof ApiClientError ? activeQuery.error.message : t("soon_desc")}
+            body={activeQuery.error instanceof ApiClientError ? activeQuery.error.message : common("error_body")}
             actionLabel={t("retry")}
             onAction={() => void activeQuery.refetch()}
           />

@@ -10,6 +10,7 @@ import { AppText } from "../ui/text.js";
 import { RecapClip, Shade } from "./recap-character-video.js";
 import { RECAP } from "./recap-colors.js";
 import { RecapDecor } from "./recap-decor.js";
+import { tightType } from "./recap-flow.js";
 import { recapLocaleTag, riseIn, useRecapPuhu } from "./recap-kit.js";
 
 /** Puhu's fire clip for the first 4 s, then the week's active days and its power day. */
@@ -120,8 +121,7 @@ const styles = StyleSheet.create({
   },
   days: {
     color: "#ffffff",
-    fontSize: 72,
-    lineHeight: 76,
+    ...tightType(72, 76),
     fontWeight: "900",
   },
   daysLabel: {
@@ -134,8 +134,7 @@ const styles = StyleSheet.create({
   title: {
     maxWidth: 384,
     color: "#ffffff",
-    fontSize: 36,
-    lineHeight: 36,
+    ...tightType(36, 36),
     fontWeight: "900",
     letterSpacing: -1.44,
     textAlign: "center",

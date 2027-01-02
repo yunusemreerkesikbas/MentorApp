@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { AddIcon } from "@solar-icons/react-native/linear/add";
 import { Pen2Icon } from "@solar-icons/react-native/bold/pen-2";
 import { PlayIcon } from "@solar-icons/react-native/bold/play";
-import { buildFocusPath, formatShortDate } from "@mentor/core";
+import { buildFocusPath, formatNet, formatShortDate } from "@mentor/core";
 import type { CoachingAnalysisDto } from "@mentor/types";
 import { createAnalysisFocusPlanTask, type MistakeScope } from "../../lib/analysis-api.js";
 import { haptics } from "../../lib/haptics.js";
@@ -116,7 +116,7 @@ export function AnalysisFocusCard({
         planned: view.plannedAt ? formatShortDate(view.plannedAt, locale)
           : cta.kind === "ADD_TO_PLAN" && !newFocus ? t("meta_planned_next") : null,
         practiced: view.reviewed ? t("meta_reviewed", view.reviewed) : null,
-        measured: view.followUpDelta ? t("meta_delta", { delta: view.followUpDelta }) : t("meta_next_exam"),
+        measured: view.followUpDelta ? t("meta_delta", { delta: formatNet(view.followUpDelta, locale) }) : t("meta_next_exam"),
       }} />
       <View style={{ gap: space.sm }}>
         {proposal ? <AppText variant="caption">{t("proposal")} {[proposal.subjectName, proposal.topicName].filter(Boolean).join(" · ")}</AppText> : null}

@@ -39,7 +39,7 @@
     "planCompleted": {
       "register": "puhu",
       "title": "Today's plan is done",
-      "body": "{count} tasks finished. You took good care of yourself today."
+      "body": "Tasks finished: {count}. You took good care of yourself today."
     },
     "planEventCreated": {
       "register": "companion",
@@ -130,6 +130,11 @@
       "register": "puhu",
       "title": "Someone wants in",
       "body": "A new request landed in a space you look after."
+    },
+    "contentReported": {
+      "register": "companion",
+      "title": "There is a new report",
+      "body": "A community post was reported. Open it and decide."
     },
     "newFollower": {
       "register": "puhu",
