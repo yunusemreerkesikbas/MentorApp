@@ -20,6 +20,8 @@
 
 ## Versioning & release
 - [x] Mobile **can't be force-updated** → API `/v1` must be backward-compatible; the client tolerates old versions.
+  For the rare break that cannot be avoided, the update screen sends old builds to the store (see Store release,
+  "Retiring old builds"). It is not a reason to break `/v1`.
 - [ ] Native push in Phase 2 (web bridges with web-push + email). Fast patches via OTA/EAS Update (wired
   2026-12-06, see Store release); store release for native changes.
 - [x] Build/release via **EAS** (`apps/mobile/eas.json`); pipeline with `expo-cicd-workflows`.
@@ -50,6 +52,18 @@
   If only the upload fails, retry it from `apps/mobile` (where `dist` is) with
   `SENTRY_URL=https://sentry.io/ npx sentry-expo-upload-sourcemaps dist` (or your own `SENTRY_URL`). Production publishes need the owner's OK. A release build applies a new update
   on the next cold start. Check a build's runtime with `npx expo-updates runtimeversion:resolve --platform <os>`.
+- **Retiring old builds (2027-01-02).** The config values `mobile.min_build.ios` and `mobile.min_build.android` name the
+  oldest store build still supported (0 = off). An older build shows the update screen: no way around it signed out,
+  closable once per app start signed in. The numbers are EAS build numbers, separate per platform. In order:
+  1. The screen reaches installed builds by OTA and applies on their next cold start, so publish it some days before it
+     is needed. It only reaches builds with the same native layer: publish before a native change (App Check in the
+     `production` profile is one), or from the commit before it.
+  2. Ship the new build in both stores and wait until it is available to everyone, not to a part of a staged rollout.
+  3. Admin → Ayarlar: set each number to the first build that must keep working. A running API picks it up at once.
+  4. Undo: set it back to 0. A signed-out phone recovers when the app comes to the foreground.
+
+  Each step needs the owner's OK. A `preview` build that talks to the production API has its own, lower numbers, so it
+  shows the screen too. Rule: `src/lib/app-update.ts`; screen: `src/components/update-app-screen.tsx`.
 - **Crash reporting (`@sentry/react-native`, 2026-12-06).** Errors only, no performance traces, no default
   PII; the account id is the only user field (`src/lib/crash-reporting-options.ts`). No DSN or a development
   bundle keeps it off. `metro.config.js` adds Sentry debug ids, which tie every bundle (build or OTA) to its

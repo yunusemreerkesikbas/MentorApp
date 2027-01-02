@@ -100,7 +100,9 @@ describe("core-trial social boundary (real HTTP and Postgres)", () => {
     expect(response.headers["cache-control"]).toContain("no-store");
     expect(response.body).toMatchObject({ social: false, forum: false, studyRooms: false,
       humanCoaching: false, aiCoach: false, studentPurchases: false, invites: false, studentSignup: true });
-    expect(Object.values(response.body).every(value => typeof value === "boolean")).toBe(true);
+    const { minimumBuild, ...capabilities } = response.body;
+    expect(minimumBuild).toEqual({ ios: 0, android: 0 });
+    expect(Object.values(capabilities).every(value => typeof value === "boolean")).toBe(true);
   });
 
   it("denies direct social calls and other-user reads while preserving own progress", async () => {

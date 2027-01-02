@@ -38,6 +38,14 @@ export const trMessages = {
     offline_banner: "Bağlantı koptu. Kayıtlı verilerinle devam edebilirsin.",
     offline_restore_body: "Şu an bağlanamadık. Oturumun duruyor; bağlantın gelince yeniden deneyelim.",
   },
+  /** An old build's way to the store (`components/update-app-screen.tsx`). */
+  update: {
+    title: "Yeni sürüm hazır",
+    signed_out_body: "Bu sürümle giriş yapılamıyor. Uygulamayı güncelle, sonra devam edelim.",
+    signed_in_body: "Bu sürümde bazı işlemler çalışmayabilir. Çalışmaların hesabında duruyor.",
+    cta: "Güncelle",
+    later: "Şimdi değil",
+  },
   nav: {
     greeting_morning: "Günaydın",
     greeting_day: "İyi günler",

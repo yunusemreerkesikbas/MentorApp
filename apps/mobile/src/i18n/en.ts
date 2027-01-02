@@ -34,6 +34,13 @@ export const enMessages: TranslationCatalog = {
     offline_banner: "You are offline. You can continue with your saved data.",
     offline_restore_body: "We couldn't connect right now. Your session is safe; let's try again once you're back online.",
   },
+  update: {
+    title: "A new version is ready",
+    signed_out_body: "You can't sign in with this version. Update the app, then we'll carry on.",
+    signed_in_body: "Some things may not work in this version. Your work is safe in your account.",
+    cta: "Update",
+    later: "Not now",
+  },
   nav: {
     greeting_morning: "Good morning",
     greeting_day: "Good afternoon",

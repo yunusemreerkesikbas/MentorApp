@@ -1,6 +1,6 @@
 import { Controller, Get, Header } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
-import type { AppAvailabilityDto } from "@mentor/types";
+import type { PublicAppAvailabilityDto } from "@mentor/types";
 import { Public } from "../auth/public.decorator";
 import { AppAvailabilityService } from "./app-availability.service";
 
@@ -12,7 +12,7 @@ export class AppAvailabilityController {
 
   @Get("availability")
   @Header("Cache-Control", "no-store")
-  get(): Promise<AppAvailabilityDto> {
+  get(): Promise<PublicAppAvailabilityDto> {
     return this.availability.get();
   }
 }

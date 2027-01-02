@@ -50,6 +50,11 @@ context helpers (`withUserContext` / `withServiceContext`).
 
 ## 3. Geliştirmeler (Condensed Milestone Timeline)
 
+- **2027-01-02 Update screen for old app builds.** An app build below `mobile.min_build.ios` or `mobile.min_build.android` (admin config, default 0 = off) asks for an update before sign-in. It is meant for the move to `MOBILE_ATTESTATION_MODE=enforced`, which refuses e-mail sign-in, sign-up, password reset, waitlist and phone verification on builds without App Check. Signed out there is no way around it, Apple and Google sign-in included. Signed in it can be closed and returns on the next app start, because an open session keeps working.
+  - **How to use:** follow "Retiring old builds" in [`mobile.md`](../standards/mobile.md). Set the numbers before `enforced`.
+  - **Gotchas:** no connection, an API error or an unreadable build number never shows the screen. It cannot reach a phone whose build predates it until that phone takes the OTA update.
+  - See `app-availability.service.ts`, `config.catalog.ts`, `apps/mobile/src/lib/app-update.ts`, `update-app-screen.tsx`, `_layout.tsx` and the [design](../plans/2027-01-02-app-update-screen-design.md).
+
 - **2027-01-01 Mobile signup entries.** In invite-only mode the waitlist shows "I have an invite" only when Apple or Google sign-in is available on the phone, because an invite is redeemed with one of them. The coach entry on the welcome screen and in the signup form follows `availability.coachSignup`, as on the web. A coach form that is already open keeps its link back to student sign-up. Until the four `APPLE_*` variables are set on Render, iPhone offers neither provider. See `useSocialProviders` in `social-auth-buttons.tsx`, `waitlist.tsx`, `welcome.tsx` and `signup.tsx`.
 
 - **2026-12-15 Mobile startup.** On app launch, one centered, labeled loading indicator appears while the entry route restores the session and checks availability. A failed session restore still offers a retry. See `apps/mobile/src/app/index.tsx` and `apps/mobile/src/app/_layout.tsx`.

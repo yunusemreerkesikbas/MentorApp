@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AppAvailabilityService } from "./app-availability.service";
 import { CONFIG_CATALOG, type ConfigKey } from "./config.catalog";
 
-function fixture(overrides: Record<string, boolean> = {}, provider = "fake") {
+function fixture(overrides: Record<string, boolean | number> = {}, provider = "fake") {
   const config = { get: vi.fn(async (key: ConfigKey) => overrides[key] ?? CONFIG_CATALOG[key].default) };
   const env = { get: vi.fn((key: string) => key === "PAYMENTS_PROVIDER" ? provider : "must-not-be-exposed") };
   return { service: new AppAvailabilityService(config as never, env as never), config, env };
@@ -11,7 +11,8 @@ function fixture(overrides: Record<string, boolean> = {}, provider = "fake") {
 describe("public app availability", () => {
   it("returns only explicit non-secret effective capabilities", async () => {
     const f = fixture();
-    const result = await f.service.get();
+    const { minimumBuild, ...result } = await f.service.get();
+    expect(minimumBuild).toEqual({ ios: 0, android: 0 });
     expect(Object.keys(result).sort()).toEqual([
       "aiCoach", "coachPurchases", "coachRegistration", "coachSignup", "economy", "forum", "humanCoaching", "invites", "signupWaitlist", "social",
       "studentPurchases", "studentSignup", "studyRooms",
@@ -33,8 +34,23 @@ describe("public app availability", () => {
     expect(await f.service.get()).toEqual({
       aiCoach: false, social: false, forum: false, studyRooms: false, humanCoaching: false,
       studentPurchases: false, coachPurchases: false, studentSignup: true, coachRegistration: false, coachSignup: false,
-      economy: false, invites: false, signupWaitlist: false,
+      economy: false, invites: false, signupWaitlist: false, minimumBuild: { ios: 0, android: 0 },
     });
+  });
+
+  it("gives each platform its own oldest supported build", async () => {
+    const f = fixture({ "mobile.min_build.ios": 17, "mobile.min_build.android": 8 });
+    expect(await f.service.get()).toMatchObject({ minimumBuild: { ios: 17, android: 8 } });
+  });
+
+  it("keeps the update screen off by default and refuses a value that is not a build number", () => {
+    for (const key of ["mobile.min_build.ios", "mobile.min_build.android"] as const) {
+      const entry = CONFIG_CATALOG[key];
+      expect(entry.default).toBe(0);
+      // A wrong number locks people out of signing in, so the admin panel asks again before saving.
+      expect(entry.sensitive).toBe(true);
+      for (const wrong of [-1, 1.5, "17"]) expect(entry.schema.safeParse(wrong).success).toBe(false);
+    }
   });
 
   it("tells the landing whether quests, XP and Coin are on, apart from invitations", async () => {
