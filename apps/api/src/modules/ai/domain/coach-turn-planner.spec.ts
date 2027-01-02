@@ -85,6 +85,82 @@ describe("CoachTurnPlanner", () => {
     expect(result.policy.directness).toBe("LOW");
   });
 
+  it.each([
+    ["EMOTIONAL", "GENTLE", CoachTone.GENTLE, "LOW"],
+    ["EMOTIONAL", "BALANCED", CoachTone.GENTLE, "MEDIUM"],
+    ["EMOTIONAL", "DIRECT", CoachTone.GENTLE, "HIGH"],
+    ["BALANCED", "GENTLE", CoachTone.WARM, "LOW"],
+    ["BALANCED", "BALANCED", CoachTone.WARM, "MEDIUM"],
+    ["BALANCED", "DIRECT", CoachTone.WARM, "HIGH"],
+    ["ACTION", "GENTLE", CoachTone.WARM, "LOW"],
+    ["ACTION", "BALANCED", CoachTone.WARM, "MEDIUM"],
+    ["ACTION", "DIRECT", CoachTone.WARM, "HIGH"],
+  ] as const)(
+    "lets support %s and directness %s each shape the turn",
+    (support, directness, tone, level) => {
+      const result = planner.plan({
+        message: "Bugün ne çalışayım?",
+        profile: {
+          ...profile,
+          supportPreference: support,
+          directnessPreference: directness,
+        },
+        moodLevel: null,
+        availableEvidence: [],
+      });
+
+      expect(result.tone).toBe(tone);
+      expect(result.policy.directness).toBe(level);
+      expect(result.preferences).toEqual({ support, directness });
+    },
+  );
+
+  it("treats a missing preference as balanced", () => {
+    const plan = (
+      supportPreference: CoachProfileDto["supportPreference"],
+      directnessPreference: CoachProfileDto["directnessPreference"],
+    ) =>
+      planner.plan({
+        message: "Bugün ne çalışayım?",
+        profile: { ...profile, supportPreference, directnessPreference },
+        moodLevel: null,
+        availableEvidence: [],
+      });
+
+    expect(plan(null, null)).toEqual(plan("BALANCED", "BALANCED"));
+    expect(plan("ACTION", null)).toEqual(plan("ACTION", "BALANCED"));
+    expect(plan(null, "DIRECT")).toEqual(plan("BALANCED", "DIRECT"));
+  });
+
+  it.each([
+    ["Moralim çok bozuk", 1, CoachTone.GENTLE, "LOW"],
+    ["Yine erteledim, enerjim düşük", 1, CoachTone.GENTLE, "LOW"],
+    ["Çok kaygılıyım, yetişmeyecek gibi", null, CoachTone.GENTLE, "LOW"],
+    ["Bu hafta hedefimi geçtim", null, CoachTone.CELEBRATORY, "MEDIUM"],
+    ["Sürekli erteliyorum, beni toparla", null, CoachTone.DIRECT, "HIGH"],
+    ["Artık yaşamak istemiyorum", 4, CoachTone.GENTLE, "LOW"],
+  ] as const)(
+    "keeps the situation ahead of every preference: %s",
+    (message, moodLevel, tone, level) => {
+      for (const supportPreference of Object.values(CoachSupportPreference)) {
+        for (const directnessPreference of Object.values(
+          CoachDirectnessPreference,
+        )) {
+          const result = planner.plan({
+            message,
+            profile: { ...profile, supportPreference, directnessPreference },
+            moodLevel,
+            availableEvidence: [],
+          });
+
+          expect(result.tone).toBe(tone);
+          expect(result.policy.directness).toBe(level);
+          expect(result.preferences).toBeNull();
+        }
+      }
+    },
+  );
+
   it.each(["selam naber", "sen kimsin", "Who are you?", "Hello, how are you?"])(
     "keeps unrelated records out of the conversation: %s",
     (message) => {

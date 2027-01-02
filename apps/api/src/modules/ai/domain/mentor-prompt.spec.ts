@@ -3,13 +3,16 @@ import {
   CoachTone,
   CoachTurnMode,
   CoachActionType,
+  CoachDirectnessPreference,
   CoachEvidenceType,
+  CoachSupportPreference,
   type CoachMemoryFactDto,
 } from "@mentor/types";
+import type { CoachTurnPlan } from "./coach-turn-planner";
 import { boundChatHistory, buildMentorV2Prompt } from "./mentor-prompt";
 
 const turn = {
-  strategyVersion: "mentor-v2.1" as const,
+  strategyVersion: "mentor-v2.2" as const,
   intent: CoachIntent.PLAN,
   tone: CoachTone.WARM,
   mode: CoachTurnMode.ANSWER,
@@ -26,6 +29,7 @@ const turn = {
     humor: "NONE" as const,
     directness: "MEDIUM" as const,
   },
+  preferences: null,
 };
 
 describe("Mentor V2 prompt", () => {
@@ -67,6 +71,36 @@ describe("Mentor V2 prompt", () => {
     expect(prompt).not.toContain("mentor-yol arkadaşı");
     expect(prompt).not.toContain("Sen PuhuKoç");
     expect(prompt).not.toContain("<<MEMORY");
+  });
+
+  it("writes a different prompt for each of the nine preference pairs", () => {
+    const prompts = Object.values(CoachSupportPreference).flatMap((support) =>
+      Object.values(CoachDirectnessPreference).map((directness) =>
+        buildMentorV2Prompt({
+          locale: "tr",
+          turn: { ...turn, preferences: { support, directness } },
+          memories: [],
+          memoryEnabled: false,
+        }),
+      ),
+    );
+
+    expect(new Set(prompts).size).toBe(9);
+  });
+
+  it("adds no style lines for balanced preferences or a situation turn", () => {
+    const build = (preferences: CoachTurnPlan["preferences"]) =>
+      buildMentorV2Prompt({
+        locale: "tr",
+        turn: { ...turn, preferences },
+        memories: [],
+        memoryEnabled: false,
+      });
+
+    expect(build(null)).not.toContain("STUDENT'S CHOSEN STYLE");
+    expect(build({ support: "BALANCED", directness: "BALANCED" })).toBe(
+      build(null),
+    );
   });
 
   it("bounds history by message count and character budget, preserving newest turns", () => {

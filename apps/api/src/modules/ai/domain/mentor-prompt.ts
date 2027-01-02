@@ -1,4 +1,6 @@
 import {
+  CoachDirectnessPreference,
+  CoachSupportPreference,
   CoachTurnMode,
   type CoachMemoryFactDto,
   type MockExamDto,
@@ -40,6 +42,23 @@ const SHARED_GUARDRAILS = [
   "- Punctuation: period, comma, or colon. Never the em dash. Do not open with antithesis ('it's not X, it's Y').",
 ].join("\n");
 
+// Balanced is the persona itself, so it adds no line.
+const SUPPORT_STYLE: Record<CoachSupportPreference, string | null> = {
+  [CoachSupportPreference.EMOTIONAL]:
+    "- First sentence: calm reassurance, before any step or number. Do not repeat the student's words back and never name a feeling they did not mention. The step, if one helps, comes after it.",
+  [CoachSupportPreference.BALANCED]: null,
+  [CoachSupportPreference.ACTION]:
+    "- When a step helps, the first sentence is that step: what to do and how much. No recap, reassurance, or number about the past before it; keep the reason short. Only if the student shares a hard feeling, acknowledge it in one short sentence first.",
+};
+
+const DIRECTNESS_STYLE: Record<CoachDirectnessPreference, string | null> = {
+  [CoachDirectnessPreference.GENTLE]:
+    "- Offer the step as an option the student can take, change, or leave. No commands.",
+  [CoachDirectnessPreference.BALANCED]: null,
+  [CoachDirectnessPreference.DIRECT]:
+    "- State the recommendation plainly in one sentence, without hedging. Never blame, scold, or pressure.",
+};
+
 export interface MentorV2PromptInput {
   locale: PromptLocale;
   turn: CoachTurnPlan;
@@ -80,6 +99,19 @@ export function buildMentorV2Prompt(input: MentorV2PromptInput): string {
     `POLICY=max ${turn.policy.maxSentences} sentences; directness=${turn.policy.directness}; humor=${turn.policy.humor}`,
     `ALLOWED_ACTION=${turn.allowedAction ?? "NONE"}`,
   ];
+
+  const style = turn.preferences
+    ? [
+        SUPPORT_STYLE[turn.preferences.support],
+        DIRECTNESS_STYLE[turn.preferences.directness],
+      ].filter((line) => line !== null)
+    : [];
+  if (style.length > 0) {
+    lines.push(
+      "STUDENT'S CHOSEN STYLE (for coaching answers, not greetings; the guardrails come first):",
+      ...style,
+    );
+  }
 
   if (turn.mode === CoachTurnMode.CLARIFY) {
     lines.push(

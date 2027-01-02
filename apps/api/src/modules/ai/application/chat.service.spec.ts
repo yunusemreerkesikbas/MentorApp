@@ -36,7 +36,7 @@ const EMPTY_SNAPSHOT = {
   evidence: [],
 };
 const V2_TURN = {
-  strategyVersion: "mentor-v2.1" as const,
+  strategyVersion: "mentor-v2.2" as const,
   intent: "GENERAL" as const,
   tone: "WARM" as const,
   mode: "ANSWER" as const,
@@ -47,6 +47,7 @@ const V2_TURN = {
     humor: "NONE" as const,
     directness: "MEDIUM" as const,
   },
+  preferences: null,
 };
 const EMPTY_PERSONALIZATION = {
   mode: "NEEDS_INPUT",
@@ -55,7 +56,7 @@ const EMPTY_PERSONALIZATION = {
   recentSessions: null,
   todayPlan: null,
   usedSignals: [],
-  strategyVersion: "mentor-v2.1",
+  strategyVersion: "mentor-v2.2",
   intent: "GENERAL",
   tone: "WARM",
   usedEvidence: [],

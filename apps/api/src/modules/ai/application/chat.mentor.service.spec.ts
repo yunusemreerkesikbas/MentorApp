@@ -161,7 +161,7 @@ describe("ChatService mentor", () => {
     expect(result).toMatchObject({
       coachMessageId: persisted.coachMessageId,
       personalization: {
-        strategyVersion: "mentor-v2.1",
+        strategyVersion: "mentor-v2.2",
         intent: "PLAN",
         tone: "WARM",
       },

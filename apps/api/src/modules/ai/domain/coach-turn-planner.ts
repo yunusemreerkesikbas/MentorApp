@@ -13,7 +13,7 @@ import {
 import { hasSeriousDistressSignal } from "./serious-distress";
 import { isCoachIdentityQuestion, isOwnMoodTopic } from "./coach-mood-policy";
 
-export const COACH_STRATEGY_VERSION = "mentor-v2.1";
+export const COACH_STRATEGY_VERSION = "mentor-v2.2";
 
 export interface CoachTurnPlanInput {
   message: string;
@@ -28,6 +28,8 @@ export interface CoachTurnPlanInput {
   pendingAiCoachPlanTaskId?: string | null;
 }
 
+type CoachDirectness = "LOW" | "MEDIUM" | "HIGH";
+
 export interface CoachTurnPlan {
   strategyVersion: typeof COACH_STRATEGY_VERSION;
   intent: CoachIntent;
@@ -38,9 +40,23 @@ export interface CoachTurnPlan {
   policy: {
     maxSentences: number;
     humor: "NONE" | "LIGHT";
-    directness: "LOW" | "MEDIUM" | "HIGH";
+    directness: CoachDirectness;
   };
+  /** The student's chosen style, or null when the situation decides how this turn sounds. */
+  preferences: {
+    support: CoachSupportPreference;
+    directness: CoachDirectnessPreference;
+  } | null;
 }
+
+const PREFERENCE_DIRECTNESS: Record<
+  CoachDirectnessPreference,
+  CoachDirectness
+> = {
+  [CoachDirectnessPreference.GENTLE]: "LOW",
+  [CoachDirectnessPreference.BALANCED]: "MEDIUM",
+  [CoachDirectnessPreference.DIRECT]: "HIGH",
+};
 
 // EXAM_PHASE is deliberately absent from every chat list (§4 #1): only plan adaptation reads it,
 // where the backend, not the model, writes the sentence the student sees.
@@ -250,7 +266,22 @@ export class CoachTurnPlanner {
       );
     }
 
-    const tone = this.selectTone(input, intent, moodRelevant);
+    const support =
+      input.profile.supportPreference ?? CoachSupportPreference.BALANCED;
+    const directness =
+      input.profile.directnessPreference ?? CoachDirectnessPreference.BALANCED;
+    const situation = this.selectSituation(
+      intent,
+      input.moodLevel,
+      moodRelevant,
+    );
+    const style = situation ?? {
+      tone:
+        support === CoachSupportPreference.EMOTIONAL
+          ? CoachTone.GENTLE
+          : CoachTone.WARM,
+      directness: PREFERENCE_DIRECTNESS[directness],
+    };
     const usedEvidence = this.selectEvidence(
       input.availableEvidence,
       intent === CoachIntent.CHECK_IN && !moodRelevant
@@ -264,42 +295,38 @@ export class CoachTurnPlanner {
     );
     return this.result(
       intent,
-      tone,
+      style.tone,
       CoachTurnMode.ANSWER,
       usedEvidence,
       allowedAction,
       {
-        maxSentences: tone === CoachTone.GENTLE ? 4 : 5,
-        humor: tone === CoachTone.CELEBRATORY ? "LIGHT" : "NONE",
-        directness:
-          tone === CoachTone.GENTLE
-            ? "LOW"
-            : tone === CoachTone.DIRECT
-              ? "HIGH"
-              : "MEDIUM",
+        maxSentences: style.tone === CoachTone.GENTLE ? 4 : 5,
+        humor: style.tone === CoachTone.CELEBRATORY ? "LIGHT" : "NONE",
+        directness: style.directness,
       },
+      situation ? null : { support, directness },
     );
   }
 
-  private selectTone(
-    input: CoachTurnPlanInput,
+  /** What the student is going through comes before the style they picked. */
+  private selectSituation(
     intent: CoachIntent,
+    moodLevel: number | null,
     moodRelevant: boolean,
-  ): CoachTone {
-    if (moodRelevant && input.moodLevel !== null && input.moodLevel <= 2)
-      return CoachTone.GENTLE;
-    if (intent === CoachIntent.ANXIETY) return CoachTone.GENTLE;
-    if (intent === CoachIntent.PROGRESS) return CoachTone.CELEBRATORY;
-    if (intent === CoachIntent.PROCRASTINATION) return CoachTone.DIRECT;
-    if (input.profile.supportPreference === CoachSupportPreference.EMOTIONAL) {
-      return CoachTone.GENTLE;
-    }
+  ): { tone: CoachTone; directness: CoachDirectness } | null {
     if (
-      input.profile.directnessPreference === CoachDirectnessPreference.DIRECT
+      (moodRelevant && moodLevel !== null && moodLevel <= 2) ||
+      intent === CoachIntent.ANXIETY
     ) {
-      return CoachTone.DIRECT;
+      return { tone: CoachTone.GENTLE, directness: "LOW" };
     }
-    return CoachTone.WARM;
+    if (intent === CoachIntent.PROGRESS) {
+      return { tone: CoachTone.CELEBRATORY, directness: "MEDIUM" };
+    }
+    if (intent === CoachIntent.PROCRASTINATION) {
+      return { tone: CoachTone.DIRECT, directness: "HIGH" };
+    }
+    return null;
   }
 
   private selectEvidence(
@@ -366,6 +393,7 @@ export class CoachTurnPlanner {
     usedEvidence: CoachUsedEvidenceDto[],
     allowedAction: CoachActionTypeValue | null,
     policy: CoachTurnPlan["policy"],
+    preferences: CoachTurnPlan["preferences"] = null,
   ): CoachTurnPlan {
     return {
       strategyVersion: COACH_STRATEGY_VERSION,
@@ -375,6 +403,7 @@ export class CoachTurnPlanner {
       usedEvidence,
       allowedAction,
       policy,
+      preferences,
     };
   }
 }
