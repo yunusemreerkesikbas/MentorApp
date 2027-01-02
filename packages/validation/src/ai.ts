@@ -10,7 +10,7 @@ export const aiChatSchema = z
     /** Existing thread to continue; omit to start a new conversation. */
     conversationId: z.string().uuid().optional(),
     /** Owned mock exam whose authoritative result summary should ground this message. */
-    contextMockExamId: z.string().uuid().optional(),
+    contextMockExamId: z.guid().optional(),
     /** Published Knowledge article selected by the user as the source for this message. */
     contextArticleSlug: z
       .string()
