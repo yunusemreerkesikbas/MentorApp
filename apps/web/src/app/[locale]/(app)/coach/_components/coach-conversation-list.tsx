@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ApiClientError } from "@mentor/api-client";
-import { groupChatsByDay } from "@mentor/core";
+import { groupChatsByDay, todayInIstanbul } from "@mentor/core";
 import type { CoachConversationDto } from "@mentor/types";
 import { Button, Skeleton, SkeletonGroup } from "@mentor/ui";
 import { FormError } from "@/components/form";
@@ -41,7 +41,12 @@ export function CoachConversationList({
   } = useCoachSession();
   const [pendingId, setPendingId] = useState<string | null>(null);
   // The list renders again with every streamed word; the day formatting is too slow for that.
-  const groups = useMemo(() => groupChatsByDay(conversations, new Date(), locale), [conversations, locale]);
+  // The day is a dependency, so that a list left open past midnight moves on with its next render.
+  const today = todayInIstanbul();
+  const groups = useMemo(
+    () => groupChatsByDay(conversations, new Date(`${today}T12:00:00+03:00`), locale),
+    [conversations, today, locale],
+  );
 
   if (conversationStatus === "idle" || conversationStatus === "loading") {
     return <ListSkeleton layout={layout} label={t("loading")} />;

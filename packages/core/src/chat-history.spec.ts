@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { groupChatsByDay, revertFailedChoice } from "../dist/index.js";
+import { groupChatsByDay } from "../dist/index.js";
 
 const NOW = new Date("2027-01-02T11:00:00Z"); // 14:00 in Istanbul
 const chat = (lastMessageAt: string) => ({ id: lastMessageAt, lastMessageAt });
@@ -61,15 +61,5 @@ describe("groupChatsByDay", () => {
 
   it("returns nothing for no chats", () => {
     assert.deepEqual(groupChatsByDay([], NOW, "tr"), []);
-  });
-});
-
-describe("revertFailedChoice", () => {
-  it("puts back only the field that failed", () => {
-    assert.deepEqual(revertFailedChoice({ a: 2, b: 5 }, { a: 2 }, { a: 1, b: 1 }), { a: 1, b: 5 });
-  });
-
-  it("keeps a later choice made while the first one was saving", () => {
-    assert.deepEqual(revertFailedChoice({ a: 3, b: 1 }, { a: 2 }, { a: 1, b: 1 }), { a: 3, b: 1 });
   });
 });

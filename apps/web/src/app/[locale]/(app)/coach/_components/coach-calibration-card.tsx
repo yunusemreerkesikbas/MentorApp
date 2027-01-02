@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type {
   CoachDirectnessPreference,
@@ -28,12 +28,14 @@ export function CoachCalibrationCard({
   const [memory, setMemory] = useState<CoachMemoryConsent | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  // An answer asked for before the save still says "not started" and would open the card again.
+  const answered = useRef(false);
 
   useEffect(() => {
     let active = true;
     fetchCoachProfile()
       .then((profile) => {
-        if (!active) return;
+        if (!active || answered.current) return;
         // A saved choice wins; where nothing is saved yet, an unsaved pick stays.
         setSupport((now) => profile.supportPreference ?? now);
         setDirectness((now) => profile.directnessPreference ?? now);
@@ -56,6 +58,7 @@ export function CoachCalibrationCard({
   async function save(skip = false) {
     setBusy(true);
     setError(false);
+    answered.current = true;
     try {
       await patchCoachProfile(
         skip
@@ -69,6 +72,7 @@ export function CoachCalibrationCard({
       );
       setVisible(false);
     } catch {
+      answered.current = false;
       setError(true);
     } finally {
       setBusy(false);

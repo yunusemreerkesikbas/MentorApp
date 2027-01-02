@@ -164,7 +164,7 @@ export function CoachSessionProvider({
     setLoadingOlderConversations(true);
     setOlderConversationsFailed(false);
     try {
-      const { items, total } = await loadOlderChats(conversations, (page) =>
+      const { items, total } = await loadOlderChats(conversations, conversationTotal, (page) =>
         listCoachConversations(page, CONVERSATION_PAGE_SIZE),
       );
       setConversations((current) => {
@@ -172,14 +172,15 @@ export function CoachSessionProvider({
         return [...current, ...items.filter((chat) => !ids.has(chat.id))];
       });
       setConversationTotal(total);
-      // Nothing older is left, so what the total still counts is newer than the list.
-      if (items.length === 0) void refreshConversations();
+      // Nothing older is left, so what the total still counts is newer than the list. A smaller total
+      // means that a chat in the list may be gone.
+      if (items.length === 0 || total < conversationTotal) void refreshConversations();
     } catch {
       setOlderConversationsFailed(true);
     } finally {
       setLoadingOlderConversations(false);
     }
-  }, [conversations, loadingOlderConversations, refreshConversations]);
+  }, [conversations, conversationTotal, loadingOlderConversations, refreshConversations]);
 
   useEffect(() => {
     if (!enabled) return;

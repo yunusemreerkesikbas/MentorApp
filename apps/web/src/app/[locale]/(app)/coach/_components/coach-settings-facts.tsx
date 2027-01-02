@@ -3,7 +3,6 @@ import { ChevronRight } from "lucide-react";
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { revertFailedChoice } from "@mentor/core";
 import type { CoachMemoryFactDto } from "@mentor/types";
 import { Button, Skeleton, SkeletonGroup } from "@mentor/ui";
 import { trackCoachEvent } from "@/lib/analytics";
@@ -40,14 +39,9 @@ export function CoachSettingsFacts() {
   const [removing, setRemoving] = useState<string | "all" | null>(null);
   const { data: facts, failed, retry, choose, patchSaved } = useSavedChoices<CoachMemoryFactDto[], FactEdit>({
     load: loadFacts,
-    save: ({ id, value }) => updateCoachMemory(id, { value }),
+    // The API may store a subject under its official name.
+    save: ({ id, value }) => updateCoachMemory(id, { value }).then((fact) => ({ id, value: fact.value })),
     apply: (list, { id, value }) => list.map((fact) => (fact.id === id ? { ...fact, value } : fact)),
-    revert: (list, { id, value }, saved) =>
-      list.map((fact) =>
-        fact.id === id
-          ? revertFailedChoice(fact, { value }, saved.find((item) => item.id === id) ?? fact)
-          : fact,
-      ),
   });
 
   async function edit(patch: FactEdit) {

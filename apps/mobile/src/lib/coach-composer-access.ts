@@ -35,13 +35,15 @@ export interface CoachUnlockView {
 }
 
 /** What the sheet over the chat shows. Prices, balance and the ad offer come from the API. */
-export function coachUnlockView({ gate, access, coin, ad, canSell }: {
+export function coachUnlockView({ gate: refused, access, coin, ad, canSell }: {
   gate: CoachGate;
   access?: CoachAccessDto | null;
   coin?: number;
   ad: RewardedRow;
   canSell: boolean;
 }): CoachUnlockView {
+  // The day's messages can run out on another device while the sheet is open: Coin would not help then.
+  const gate = refused === "coin" ? coachGate(access?.reason) ?? refused : refused;
   if (gate !== "coin") {
     const premium = canSell && gate !== "quota";
     return { kind: gate, cost: undefined, coin: undefined, ad: null, quests: false, premium, lead: premium ? "premium" : null };

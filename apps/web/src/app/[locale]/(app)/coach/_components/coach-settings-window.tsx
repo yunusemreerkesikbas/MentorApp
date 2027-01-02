@@ -3,7 +3,6 @@ import { X } from "lucide-react";
 
 import { useEffect, useId, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { revertFailedChoice } from "@mentor/core";
 import type { CoachProfileDto } from "@mentor/types";
 import { Button, Skeleton, SkeletonGroup, SlidingTabs, Toggle } from "@mentor/ui";
 import type { CoachProfilePatchInput } from "@mentor/validation";
@@ -64,9 +63,8 @@ function Preferences({ onSaved }: { onSaved: () => void }) {
   const memoryId = useId();
   const { data: profile, failed, retry, choose } = useSavedChoices<CoachProfileDto, CoachProfilePatchInput>({
     load: fetchCoachProfile,
-    save: patchCoachProfile,
+    save: (patch) => patchCoachProfile(patch).then(() => patch),
     apply: (data, patch) => ({ ...data, ...patch }),
-    revert: revertFailedChoice,
   });
 
   async function pick(patch: CoachProfilePatchInput) {

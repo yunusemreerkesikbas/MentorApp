@@ -1,6 +1,5 @@
 import { StyleSheet, Switch, useWindowDimensions, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { revertFailedChoice } from "@mentor/core";
 import type { CoachProfileDto } from "@mentor/types";
 import { colors } from "@mentor/ui/tokens";
 import type { CoachProfilePatchInput } from "@mentor/validation";
@@ -31,9 +30,8 @@ function Preferences() {
   const profile = useQuery({ queryKey: ["coach", "profile"], queryFn: fetchCoachProfile });
   const save = useOptimisticSave<CoachProfileDto, CoachProfilePatchInput>({
     queryKey: ["coach", "profile"],
-    save: updateCoachProfilePreferences,
+    save: (patch) => updateCoachProfilePreferences(patch).then(() => patch),
     apply: (data, patch) => ({ ...data, ...patch }),
-    revert: revertFailedChoice,
   });
 
   if (!profile.data) {
