@@ -13,7 +13,6 @@ import { peekAuthNotice } from "../../lib/auth-notice.js";
 import { consumePendingReferral } from "../../lib/pending-referral.js";
 import { STUDENT_CORE_ONLY } from "../../lib/release-scope.js";
 import { useAuth } from "../../providers/auth-provider.js";
-import { useAppAvailability } from "../../providers/availability-provider.js";
 import { CelebrationProvider } from "../../providers/celebration-provider.js";
 import { PushNotificationsProvider } from "../../providers/push-notifications-provider.js";
 import { ToastProvider } from "../../providers/toast-provider.js";
@@ -27,7 +26,6 @@ import { useThemeTokens } from "../../providers/theme-provider.js";
  */
 export default function AuthenticatedAppLayout() {
   const { status, user } = useAuth();
-  const { availability, isLoading: availabilityLoading } = useAppAvailability();
   const pathname = usePathname();
   const { palette } = useThemeTokens();
   const router = useRouter();
@@ -45,9 +43,7 @@ export default function AuthenticatedAppLayout() {
 
   // Cold deep links land here before the stored session is restored: a screen mounted now sends its
   // first request without a token, gets a 401 that is never retried, and sticks on its error state.
-  // The same wait as the entry gate for availability: an old build's update screen must come before
-  // the screen, not replace it while something is being typed. A failed request opens the app.
-  if (status === "loading" || (availabilityLoading && !availability)) return null;
+  if (status === "loading") return null;
 
   if (status === "anonymous") {
     return <Redirect href={peekAuthNotice() ? "/(auth)/login" : "/(auth)/welcome"} />;
