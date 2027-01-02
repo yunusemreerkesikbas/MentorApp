@@ -11,6 +11,7 @@ export async function prepareTrialUser(page: Page, coachPresentation = false) {
   expect(await availability.json()).toEqual({
     aiCoach: false, social: false, forum: false, studyRooms: false, humanCoaching: false,
     studentPurchases: false, coachPurchases: false, coachRegistration: false, coachSignup: false, studentSignup: true, signupWaitlist: false, economy: false, invites: false,
+    minimumBuild: { ios: 0, android: 0 },
   });
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
   const signup = await page.request.post(`${trialApi}/auth/signup`, { headers: { Origin: process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3100" }, data: {

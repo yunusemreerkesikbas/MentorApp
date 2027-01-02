@@ -1095,6 +1095,8 @@ export const CONFIG_CATALOG = {
   "identity.phone.global_monthly_limit": identityCount(1000, 100000, "Global SMS sends per UTC calendar month.", true),
   "identity.phone.provider_timeout_ms": identityCount(5000, 15000, "Netgsm request timeout. Ambiguous requests are never retried automatically."),
   "identity.phone.reauthentication_seconds": identityCount(600, 600, "Fresh login required to change a verified phone; refresh does not count."),
+  "mobile.min_build.ios": identityCount(0, 100_000, "Oldest iPhone build number still supported. Older builds show the update screen: no way around it signed out, closable signed in. 0 = off. Raise it only after the newer build reaches everyone in the App Store.", true),
+  "mobile.min_build.android": identityCount(0, 100_000, "Oldest Android build number (version code) still supported. Same behaviour as mobile.min_build.ios. 0 = off. Raise it only after the newer build reaches everyone on Google Play.", true),
 } as const satisfies Record<string, ConfigEntryDef>;
 
 export type ConfigKey = keyof typeof CONFIG_CATALOG;
