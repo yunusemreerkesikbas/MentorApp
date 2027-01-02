@@ -17,7 +17,7 @@ context helpers (`withUserContext` / `withServiceContext`).
   - Password hashing uses **argon2id** with dummy-hash timing equalization on login.
 - **Google OAuth (`/v1/auth/google/*`):**
   - OpenID Connect authorization code flow keyed on Google `sub` (`user_auth_accounts`).
-  - **No automatic email-merge:** Email equality never auto-links an existing password account. Linking requires an authenticated session, current password confirmation, and verified matching email (`POST /v1/users/me/auth-accounts/google/start`).
+  - **Automatic linking only with two proofs (owner decision, 2027-01-02):** Google and Apple sign-in link to an existing account with the same email when that account verified its email and the provider verified it too. For Google, the provider must also host the mailbox (`@gmail.com`, or a Workspace domain in the `hd` claim), as Google's own guidance asks. Every other match answers `AUTH_GOOGLE_LINK_REQUIRED` / `AUTH_APPLE_LINK_REQUIRED`; the student then verifies the email, or links Google on the web with an authenticated session and the current password (`POST /v1/users/me/auth-accounts/google/start`).
 - **Turkey Mobile OTP (`/v1/users/me/phone/*`):**
   - Application-owned OTP challenges over `SmsPort` (`Netgsm` in prod or `disabled`), Turnstile-verified (`phone-verification`), with keyed HMAC phone fingerprints (`PHONE_FINGERPRINT_SECRET`) so raw phone numbers are never used as cross-module lookup keys.
   - Transport (`SMS_PROVIDER=disabled`, `identity.phone.enabled=false`) is decoupled from downstream policy requirements (`payments.trial.phone_verification_required`, `mentorship.phone_verification_required`).
