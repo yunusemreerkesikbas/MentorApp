@@ -17,7 +17,8 @@ import type { PurchasesPackage } from "react-native-purchases";
 import premiumMark from "../../../../web/public/img/upgrade-premium-2.svg";
 import { paywallHeadlineKey, paywallLimitCopy, paywallRows, type PaywallBenefit, type PaywallLimit } from "../../lib/paywall.js";
 import { signupLegalUrl } from "../../lib/signup-legal.js";
-import { Button, ScreenLoadingSkeleton, StateView } from "../ui/index.js";
+import { useThemeTokens } from "../../providers/theme-provider.js";
+import { Button, Skeleton, StateView } from "../ui/index.js";
 import { AppText } from "../ui/text.js";
 import { PremiumBadge } from "./premium-badge.js";
 
@@ -33,10 +34,7 @@ const DARK = {
   container: "#242833",
   success: "#6bc49a",
   btnLabel: "#12141a",
-  line: "rgba(255,255,255,0.10)",
-  lineOn: "rgba(255,255,255,0.25)",
-  fill: "rgba(255,255,255,0.06)",
-  fillOn: "rgba(255,255,255,0.14)",
+  bone: "rgba(255,255,255,0.14)",
 } as const;
 const PLAN_RADIUS = 24;
 
@@ -140,13 +138,8 @@ export function PaywallView({
             const on = row === highlighted;
             return (
               <View key={row} style={styles.benefit}>
-                <View
-                  style={[
-                    styles.benefitIcon,
-                    { borderColor: on ? DARK.lineOn : DARK.line, backgroundColor: on ? DARK.fillOn : DARK.fill },
-                  ]}
-                >
-                  <Icon size={18} color={DARK.main} />
+                <View style={styles.benefitIcon}>
+                  <Icon size={22} color={on ? DARK.main : DARK.secondary} />
                 </View>
                 <AppText style={styles.benefitText}>{t(`benefit_${row}`)}</AppText>
               </View>
@@ -158,7 +151,7 @@ export function PaywallView({
       {/* Plans stay pinned with the button: the price never scrolls out, only the benefits do. */}
       <View style={[styles.footer, { paddingBottom: Math.max(16, insets.bottom) }]}>
         {loading ? (
-          <ScreenLoadingSkeleton />
+          <PurchaseSkeleton label={t("loading")} />
         ) : failed ? (
           <StateView tone="error" title={t("loadFailed")} body={t("loadFailedBody")} actionLabel={t("retry")} onAction={onRetry} />
         ) : !chosen ? (
@@ -236,6 +229,23 @@ export function PaywallView({
   );
 }
 
+/** The plan row and the buy button at their real size, in the paywall's own charcoal: nothing jumps. */
+function PurchaseSkeleton({ label }: { label: string }) {
+  const { radii } = useThemeTokens();
+  return (
+    // ponytail: one row, the store sells one plan; two tiles here when a second plan goes on sale.
+    <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={styles.skeleton}>
+      <View style={[styles.planRow, styles.planRowSkeleton]}>
+        <View style={styles.flex}>
+          <Skeleton width={96} height={14} style={styles.bone} />
+        </View>
+        <Skeleton width={112} height={22} style={styles.bone} />
+      </View>
+      <Skeleton height={60} borderRadius={radii.button} style={styles.bone} />
+    </View>
+  );
+}
+
 /** The web panel's radial washes on charcoal (blue crown, pink and cyan corners, faint blue floor). */
 function Backdrop() {
   return (
@@ -296,7 +306,7 @@ const styles = StyleSheet.create({
   subtitle: { color: DARK.body, fontSize: 14, lineHeight: 23, textAlign: "center", maxWidth: 340 },
   benefits: { marginTop: 16 },
   benefit: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4, paddingVertical: 4 },
-  benefitIcon: { width: 32, height: 32, borderRadius: 8, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  benefitIcon: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   benefitText: { flex: 1, minWidth: 0, color: DARK.main, fontSize: 15, lineHeight: 21, fontWeight: "600" },
   footer: { paddingHorizontal: 20, paddingTop: 4, gap: 8 },
   plans: { flexDirection: "row", gap: 12 },
@@ -321,6 +331,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   planPriceRow: { marginTop: 0 },
+  skeleton: { gap: 8 },
+  planRowSkeleton: { flex: 0, backgroundColor: DARK.container, borderColor: "transparent" },
+  bone: { backgroundColor: DARK.bone },
   planName: { color: DARK.secondary, fontSize: 12, lineHeight: 16, fontWeight: "600" },
   planPrice: { color: DARK.main, fontSize: 20, lineHeight: 25, fontWeight: "700", marginTop: 6 },
   planPer: { color: DARK.secondary, fontSize: 14, fontWeight: "600" },
