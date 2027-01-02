@@ -20,6 +20,11 @@ export function withCrashReporting(Root: ComponentType<Record<string, unknown>>)
   return options ? Sentry.wrap(Root) : Root;
 }
 
+/** For an error the app recovers from, so it never reaches the crash handler. */
+export function reportHandledError(error: unknown): void {
+  if (options) Sentry.captureException(error);
+}
+
 export function setCrashReportingUser(user: { id: string } | null): void {
   if (options) Sentry.setUser(crashReportingUser(user));
 }
