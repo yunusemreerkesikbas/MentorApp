@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { CoachConversationMessagesDto } from "@mentor/types";
-import { afterConversationDelete, communityPlanTarget, ghostNarrationRequest, memoryEditValid, mergeCoachMessagePages, nextCoachMessagePage, openCoachChat, restoreDraft, settleAfterReply } from "./coach-chat-state.ts";
+import { afterConversationDelete, communityPlanTarget, ghostNarrationRequest, memoryEditValid, mergeCoachPages, nextCoachPage, openCoachChat, restoreDraft, settleAfterReply } from "./coach-chat-state.ts";
 
 function messagePage(page: number, total: number, ids: string[]): CoachConversationMessagesDto {
   return {
@@ -11,9 +11,9 @@ function messagePage(page: number, total: number, ids: string[]): CoachConversat
 }
 
 it("stops fetching history after the final page, including an exact page boundary", () => {
-  assert.equal(nextCoachMessagePage(messagePage(1, 3, ["m3", "m2"])), 2);
-  assert.equal(nextCoachMessagePage(messagePage(2, 3, ["m1"])), undefined);
-  assert.equal(nextCoachMessagePage(messagePage(1, 2, ["m2", "m1"])), undefined);
+  assert.equal(nextCoachPage(messagePage(1, 3, ["m3", "m2"])), 2);
+  assert.equal(nextCoachPage(messagePage(2, 3, ["m1"])), undefined);
+  assert.equal(nextCoachPage(messagePage(1, 2, ["m2", "m1"])), undefined);
 });
 
 it("keeps the first copy of overlapping messages in newest-first order", () => {
@@ -21,9 +21,16 @@ it("keeps the first copy of overlapping messages in newest-first order", () => {
   const older = messagePage(2, 4, ["m2", "m1"]);
   older.items[0]!.content = "stale";
   assert.deepEqual(
-    mergeCoachMessagePages([recent, older]).map(({ id, content }) => [id, content]),
+    mergeCoachPages([recent, older]).map(({ id, content }) => [id, content]),
     [["m3", "m3"], ["m2", "m2"], ["m1", "m1"]],
   );
+});
+
+it("lists a chat that slid onto the next page once", () => {
+  const pages = [["c3", "c2"], ["c2", "c1"]].map((ids) => ({ items: ids.map((id) => ({ id })) }));
+  assert.deepEqual(mergeCoachPages(pages).map(({ id }) => id), ["c3", "c2", "c1"]);
+  assert.equal(nextCoachPage({ page: 1, pageSize: 20, total: 21 }), 2);
+  assert.equal(nextCoachPage({ page: 1, pageSize: 20, total: 20 }), undefined);
 });
 
 it("opens each linked deneme as its own draft with that deneme's context", () => {

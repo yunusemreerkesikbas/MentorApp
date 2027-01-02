@@ -60,7 +60,8 @@ export interface PopoverMenuProps {
 /**
  * Shared floating action/select menu — PlanTaskMenu visual (radius token, soft card shadow,
  * click-away backdrop, reduced-motion aware enter). Use with `PopoverMenuItem`.
- * The panel portals to the nearest open dialog or `document.body` and anchors to the trigger
+ * The panel portals to the nearest open dialog, a positioned `data-popover-root` element (for a modal
+ * that is not a native `<dialog>`, whose outside is hidden from screen readers) or `document.body`, and anchors to the trigger
  * so overflow parents (drawers, sheets) cannot clip it or send it behind a modal layer.
  */
 export function PopoverMenu({
@@ -82,7 +83,7 @@ export function PopoverMenu({
   const anchorRef = useRef<HTMLDivElement>(null);
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const [measuredAnchor, setAnchor] = useState<DOMRect | null>(null);
-  const [containingDialog, setContainingDialog] = useState<HTMLDialogElement | null>(null);
+  const [containingDialog, setContainingDialog] = useState<HTMLElement | null>(null);
   const open = openProp ?? uncontrolledOpen;
   const anchor = open ? measuredAnchor : null;
 
@@ -99,7 +100,7 @@ export function PopoverMenu({
     const node = anchorRef.current;
     if (!node) return;
     setAnchor(node.getBoundingClientRect());
-    setContainingDialog(node.closest<HTMLDialogElement>("dialog[open]"));
+    setContainingDialog(node.closest<HTMLElement>("dialog[open], [data-popover-root]"));
   }, []);
 
   useLayoutEffect(() => {
@@ -198,7 +199,7 @@ function panelPosition(
     side: PopoverMenuSide;
     matchTriggerWidth: boolean;
     panelWidth?: number;
-    containingDialog: HTMLDialogElement | null;
+    containingDialog: HTMLElement | null;
   },
 ): CSSProperties {
   if (!box) return { position: "fixed" };
@@ -250,6 +251,8 @@ export interface PopoverMenuItemProps {
    * Default true — action menus and selects dismiss on choose.
    */
   closeOnClick?: boolean;
+  /** Takes focus when the menu opens. The caller gives it back to the trigger in `onOpenChange`. */
+  autoFocus?: boolean;
   className?: string;
 }
 
@@ -261,6 +264,7 @@ export function PopoverMenuItem({
   selected,
   role = "menuitem",
   closeOnClick = true,
+  autoFocus,
   className,
 }: PopoverMenuItemProps) {
   const ctx = useContext(PopoverMenuContext);
@@ -269,6 +273,7 @@ export function PopoverMenuItem({
     <button
       type="button"
       role={role}
+      autoFocus={autoFocus}
       aria-selected={role === "option" ? Boolean(selected) : undefined}
       disabled={disabled}
       onClick={() => {

@@ -60,7 +60,8 @@ verification) · Policy/Guard + RLS (tenancy). Full table + where: [`docs/core/a
    never left to community/coach approval — it always comes from verified editorial content (§1).
    Critical facts (dates) → **data card** render (no paraphrase → no hallucination).
 2. **Photo→topic only CATEGORIZES, never solves** (§0/§10). Vision = classification.
-3. **Economy: coin is non-monetary, capped.** **Never put coin in the chat zone.** The ledger never
+3. **Economy: coin is non-monetary, capped.** **Never put coin in the chat zone.**
+   One exception (owner, 2027-01-02): the mobile sheet that opens over the chat after a refused send. The ledger never
    stores a single number / never deletes. **Reward ≤ action value** (don't leak AI cost — §3).
 4. **No unconditional/ongoing AI on Free** (cost ~0). The **four** ways to taste AI: carded trial ·
    earned right (invite/quest/coin unlock) · **a coach's sponsored seat**, bounded by

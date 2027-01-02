@@ -22,7 +22,7 @@ const richBold = {
  * New-chat empty state: greeting + help + Puhu only.
  * Pastel backdrop lives on CoachChatShell (full main). Chips sit above the composer.
  */
-export function CoachEmptyLanding() {
+export function CoachEmptyLanding({ profileVersion }: { profileVersion: number }) {
   const t = useTranslations("coach.landing");
   const { user } = useAuth();
   const reduceMotion = useReducedMotion();
@@ -62,7 +62,7 @@ export function CoachEmptyLanding() {
           than the space left, it starts under the greeting and scrolls instead of rising over it. */}
       <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-y-auto py-2">
         <div className="my-auto flex w-full flex-col items-center">
-          <CoachCalibrationCard>
+          <CoachCalibrationCard profileVersion={profileVersion}>
             {/* Masked Puhu speaks for premium. Its art is wide, so it sits ~120 px tall in a
                 168 px square box; scaling fills that box without moving the layout (less on phones,
                 where the greeting sits close above). */}

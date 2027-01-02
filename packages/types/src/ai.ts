@@ -14,7 +14,7 @@ export interface CoachAccessDto {
   mode: CoachAccessMode;
   /** Machine reason when chat is unavailable (including rate-limited PREMIUM mode). */
   reason?: string;
-  /** Coin cost per message (COIN path only; never shown inside the chat zone §4 #3). */
+  /** Coin cost per message (COIN path only; never shown on the chat page itself §4 #3). */
   chatCost?: number;
   /** Remaining free-coin messages today (COIN path only). */
   freeCoinMessagesRemainingToday?: number;

@@ -129,6 +129,15 @@
 
 ## Geliştirmeler (timeline)
 
+- **2027-01-02 — "Sohbetlerin" and "Puhu’nun ayarları" sheets (`apps/mobile`).** Design:
+  [`2027-01-02-coach-chat-history-redesign-design.md`](../superpowers/specs/2027-01-02-coach-chat-history-redesign-design.md).
+  - Past chats are grouped by day, load in pages and are deleted from a ⋯ menu. Puhu’s style and memory have their own
+    sheet and save on tap (`use-optimistic-save.ts`); a failed save goes back.
+  - iOS only opens a second modal from the one on screen, so the settings sheet sits inside the history sheet.
+  - Found on the Android emulator: a CTA label without `numberOfLines={1}` lost its second word, and a `Switch` thumb in
+    `palette.surface` is invisible in the dark theme (use `colors.surface`).
+  - **Related files:** `src/components/coach/{coach-history-sheet,coach-settings-sheet,coach-memory-facts}.tsx`,
+    `src/components/coach/use-optimistic-save.ts`, `packages/core/src/chat-history.ts`.
 - **2027-01-01 — Release QA fixes before the first App Store review (`apps/mobile`).** Findings and the iPhone checklist:
   [`2026-12-01-app-review-prep.md` §8](../plans/2026-12-01-app-review-prep.md).
   - Camera and photo permission texts live in `PERMISSION_TEXTS` (`app.config.ts`) in Turkish and English. Every image the
@@ -568,7 +577,7 @@
 - **2026-11-09 — Phase 2.3 Mock Exam Analysis, Mistake Notebook (`2/7/21` Days) & Puhu AI Coach Chat (`apps/mobile`):**
   - **What was done:** Extracted pure mock exam analysis & taxonomy helpers (`withScore`, `parseAnalysisTab`, `shouldNavigateAnalysisTab`, `paperSubjects`, `emptyScores`, `scoresFromMockExam`, `formatTrendDate`, `formatShortDate`, `trendForSparkline`, `subjectTotal`, `validateSubjectCounts`, `groupTopicsBySubjectName`) into `@mentor/core` (re-exported in `apps/web`). Implemented `apps/mobile/src/lib/{analysis-api,coach-api}.ts`, the 3-tab mobile Analysis & Mistake Notebook screen (`apps/mobile/src/app/(app)/(tabs)/analysis.tsx` + `src/components/analysis/{analysis-progress-view,mock-exam-entry-view,mistake-notebook-view}.tsx` covering Personal Record & Ghost comparison, Next Study Focus 1-click plan task, subject net averages, mock exam entry with auto-calculated blanks, and the `2/7/21`-day Mistake Notebook spaced review loop), and the mobile Puhu AI Coach Chat (`apps/mobile/src/app/(app)/(tabs)/coach.tsx` + `src/components/coach/coach-message-bubble.tsx` with conversation threads, starter & follow-up chips, verbatim `officialCountdown` data card, confirmable `ACCEPT`/`CANCEL` plan/session actions, RAG source badges, and `👍`/`👎` feedback).
   - **Usage:** `pnpm --filter @mentor/mobile dev | test | typecheck | lint`. From recent mock exam cards in Analysis, tapping `"Puhu ile değerlendir"` navigates to `/(app)/(tabs)/coach` with a prefilled prompt.
-  - **Gotchas:** Zero Coin UI in the Puhu chat zone (`Guardrail §4 #3`). Official exam countdowns inside chat replies always render as verbatim data cards (`Guardrail §4 #1`). Net scores are computed exclusively by the backend (`POST /v1/mock-exams`); mobile only auto-calculates `blank = total - correct - wrong` on input rows via `withScore` from `@mentor/core`.
+  - **Gotchas:** Zero Coin UI in the Puhu chat zone (`Guardrail §4 #3`); only the sheet a refused send opens (`components/coach/coach-unlock-sheet.tsx`) may show it. The composer never locks on a missing right: the API decides, because serious distress is answered for free. Official exam countdowns inside chat replies always render as verbatim data cards (`Guardrail §4 #1`). Net scores are computed exclusively by the backend (`POST /v1/mock-exams`); mobile only auto-calculates `blank = total - correct - wrong` on input rows via `withScore` from `@mentor/core`.
   - **Related files:** `packages/core/src/{analysis,core.spec}.ts`, `apps/mobile/src/lib/{analysis-api,coach-api}.ts`, `apps/mobile/src/components/{analysis,coach}/*`, `apps/mobile/src/app/(app)/(tabs)/{analysis,coach}.tsx`.
 
 - **2026-11-09 — Phase 2.2 Daily Ritual (Dashboard), Weekly Plan, Study Session (Pomodoro) & Streak Rescue (`apps/mobile`):**

@@ -1,0 +1,32 @@
+import type { coachUnlockTr } from "./coach-unlock-tr.ts";
+
+/** English copy of the sheet over the coach chat; keys follow `coachUnlockTr`. */
+export const coachUnlockEn: Record<keyof typeof coachUnlockTr, string> = {
+  title: "Let’s carry on with Puhu",
+  title_spent: "Today’s messages are used up",
+  title_quota: "Your message limit is reached",
+  close: "Close",
+  kept: "Your message is still here.",
+  cost: "Sending it takes {cost} Coin.",
+  cost_rewrite: "A rewritten answer takes {cost} Coin.",
+  ready: "You have enough Coin.",
+  send: "Send the message",
+  rewrite: "Rewrite the answer",
+  progress: "{coin} / {cost} Coin",
+  spent: "We’ll pick up where we left off tomorrow.",
+  quota: "We’ll pick up where we left off once new messages open.",
+  premium_only: "Chat with Puhu is open only in Premium right now.",
+  ad_title: "Watch a short ad",
+  ad_detail: "+{coin} Coin, {count} left today",
+  ad_cta: "Watch ad",
+  study_title: "A short session first",
+  study_detail: "Finish a session, then you can watch an ad for Coin",
+  study_cta: "Start a session",
+  quests_title: "Earn from your quests",
+  quests_cta: "See quests",
+  premium_title: "Premium",
+  premium_detail: "Chat without spending Coin",
+  premium_more: "More messages",
+  premium_cta: "See Premium",
+  ok: "OK",
+};

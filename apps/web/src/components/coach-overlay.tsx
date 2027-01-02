@@ -31,6 +31,7 @@ export function CoachOverlay({
   busy,
   grouped = false,
   size = "default",
+  tall = false,
   onClose,
   children,
 }: {
@@ -42,6 +43,8 @@ export function CoachOverlay({
   grouped?: boolean;
   /** Drawer width on desktop. Mobile drawers always use the full viewport width. */
   size?: "default" | "wide";
+  /** An inspector with more than a few lines: it may use the whole height and scrolls inside. */
+  tall?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -70,6 +73,8 @@ export function CoachOverlay({
     function onKey(event: globalThis.KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (openOverlays.at(-1) !== token) return;
+      // A question on top of the overlay hears Escape after this listener; it closes alone.
+      if (document.querySelector("[data-mentor-dialog-panel]")) return;
       onEscape();
     }
     window.addEventListener("keydown", onKey);
@@ -154,12 +159,12 @@ export function CoachOverlay({
           grouped ? "bg-[var(--color-bg)]" : "bg-[var(--color-surface)]"
         } ${
           sheet
-            ? `w-full rounded-t-[var(--radius-card)] ${drawer ? "max-h-[90dvh]" : "max-h-[60dvh]"}`
+            ? `w-full rounded-t-[var(--radius-card)] ${drawer || tall ? "max-h-[90dvh]" : "max-h-[60dvh]"}`
             : drawer
               ? `h-full w-full rounded-none border-y-0 border-r-0 ${
                   size === "wide" ? "max-w-2xl" : "max-w-xl"
                 }`
-              : "w-full max-w-md rounded-[var(--radius-card)]"
+              : `w-full max-w-md rounded-[var(--radius-card)] ${tall ? "max-h-full" : ""}`
         }`}
         variants={{
           hidden,

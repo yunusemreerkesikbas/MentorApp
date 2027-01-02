@@ -1142,8 +1142,7 @@
       "chips_label": "Suggested starters",
       "history_open": "Open chat history",
       "history_collapse": "Hide chat history",
-      "history_title": "Your chats",
-      "history_empty": "Chat hasn't woken yet. You take the first line."
+      "history_title": "Your chats"
     },
     "memory": {
       "title": "What Puhu knows about you",
@@ -1151,16 +1150,26 @@
       "reset": "Reset"
     },
     "conversations": {
-      "title": "Recent chats",
       "menu_aria": "Options for chat \"{title}\"",
-      "delete_aria": "Delete the chat \"{title}\"",
       "delete_confirm_title": "Delete this chat?",
       "delete_confirm_message": "The chat \"{title}\" and all of its messages will be permanently deleted.",
       "delete_confirm_yes": "Delete",
       "delete_confirm_no": "Cancel",
       "loading": "Loading your chats…",
       "load_error": "Your chats could not be loaded right now.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "group_today": "Today",
+      "group_yesterday": "Yesterday",
+      "group_week": "Last 7 days",
+      "messages": "{count, plural, one {# message} other {# messages}}",
+      "open_now": "Open now",
+      "from_community": "From the community",
+      "older": "Show older chats",
+      "older_error": "Older chats could not be loaded.",
+      "empty_title": "No chats yet",
+      "empty_body": "Write your first message and you will see it here.",
+      "delete": "Delete chat",
+      "delete_failed": "The chat could not be deleted. Let’s try again in a moment."
     },
     "chat": {
       "empty_hint": "You take the first line. I'm here.",
@@ -2986,8 +2995,8 @@
       "intro": "These three preferences shape the rhythm of our conversations.",
       "support_question": "How should I help when things get hard?",
       "support_emotional": "Calm me first",
-      "support_balanced": "Keep it balanced",
-      "support_action": "Move me to action",
+      "support_balanced": "Balance",
+      "support_action": "Get me moving",
       "directness_question": "How direct should I be?",
       "directness_gentle": "Gentle",
       "directness_balanced": "Balanced",
@@ -3001,23 +3010,20 @@
       "error": "Your preferences didn't save just now. Let's try again in a moment."
     },
     "memory": {
-      "trigger": "What Puhu knows",
       "title": "What Puhu knows",
-      "description": "Structured study preferences you allowed me to use across conversations. Your raw messages are not stored here.",
       "close": "Close",
       "loading": "Loading Puhu's memory",
-      "remembering": "Cross-chat memory",
-      "on": "Can learn new explicit preferences and use them in later conversations.",
-      "off": "Does not learn new facts or use existing ones in answers.",
+      "remembering": "May I remember your preferences?",
+      "on": "I only keep your study preferences. Your messages are not copied into my memory.",
+      "off": "I do not learn anything new, and I do not use what is saved in my answers.",
       "empty": "Puhu has not saved a study preference yet.",
-      "edit": "Edit",
       "forget": "Forget",
       "save": "Save",
       "clear_all": "Clear all",
       "clear_confirm": "Yes, delete everything",
       "error": "Puhu's memory could not be updated right now.",
       "keys": {
-        "STUDY_TIME": "Preferred study time",
+        "STUDY_TIME": "Study time",
         "RESPONSE_PREFERENCE": "Response preference",
         "CHALLENGE_CATEGORY": "Current challenge",
         "PRIORITY_SUBJECT": "Priority subject"
@@ -3041,7 +3047,12 @@
           "CONSISTENCY": "Consistency",
           "PLANNING": "Planning"
         }
-      }
+      },
+      "settings_title": "Puhu’s settings",
+      "settings_error": "Puhu’s settings could not be loaded right now.",
+      "facts_error": "What Puhu knows could not be loaded right now.",
+      "clear_title": "Delete everything I know?",
+      "clear_text": "All your saved study preferences are deleted. Your chats stay."
     }
   },
   "countdown": {

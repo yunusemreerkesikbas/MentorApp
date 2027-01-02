@@ -21,10 +21,14 @@ import {
   listCoachConversations,
   listCoachMessages,
 } from "@/lib/coach";
+import {
+  CONVERSATION_PAGE_SIZE,
+  loadOlderChats,
+  mergeLatestChats,
+} from "./coach-conversation-pages";
 import type { ChatMessage } from "./coach-transcript";
 
 const HISTORY_PAGE_SIZE = 30;
-const CONVERSATION_PAGE_SIZE = 20;
 
 type LoadStatus = "idle" | "loading" | "ready" | "error";
 
@@ -36,6 +40,9 @@ interface CoachSessionContextValue {
   communitySource: ForumCoachBridgeView | null;
   conversationStatus: LoadStatus;
   conversationError: string | null;
+  hasOlderConversations: boolean;
+  loadingOlderConversations: boolean;
+  olderConversationsFailed: boolean;
   historyStatus: LoadStatus;
   historyError: string | null;
   hasOlderMessages: boolean;
@@ -54,30 +61,14 @@ interface CoachSessionContextValue {
     source: ForumCoachBridgeView | null,
   ) => void;
   refreshConversations: () => Promise<void>;
-  deleteConversation: (id: string) => Promise<void>;
+  loadOlderConversations: () => Promise<void>;
+  /** Resolves to whether it was the open chat. */
+  deleteConversation: (id: string) => Promise<boolean>;
 }
 
 const CoachSessionContext = createContext<CoachSessionContextValue | null>(
   null,
 );
-
-/**
- * Re-provide session into portaled UI (bottom sheet children render under the root
- * BottomSheetProvider, outside CoachSessionProvider in the React tree).
- */
-export function CoachSessionPortal({
-  value,
-  children,
-}: {
-  value: CoachSessionContextValue;
-  children: ReactNode;
-}) {
-  return (
-    <CoachSessionContext.Provider value={value}>
-      {children}
-    </CoachSessionContext.Provider>
-  );
-}
 
 function toChatMessages(
   items: Awaited<ReturnType<typeof listCoachMessages>>["items"],
@@ -123,6 +114,11 @@ export function CoachSessionProvider({
   const [conversationError, setConversationError] = useState<string | null>(
     null,
   );
+  const [conversationTotal, setConversationTotal] = useState(0);
+  const [loadingOlderConversations, setLoadingOlderConversations] =
+    useState(false);
+  const [olderConversationsFailed, setOlderConversationsFailed] =
+    useState(false);
   const [historyStatus, setHistoryStatus] = useState<LoadStatus>("idle");
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyPage, setHistoryPage] = useState(0);
@@ -133,26 +129,57 @@ export function CoachSessionProvider({
   );
   const conversationRequestRef = useRef(0);
   const historyRequestRef = useRef(0);
+  // Read after a slow delete: the student may have opened another chat in the meantime.
+  const activeConversationIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeConversationIdRef.current = activeConversationId;
+  }, [activeConversationId]);
 
   const refreshConversations = useCallback(async () => {
     if (!enabled) return;
     const requestId = ++conversationRequestRef.current;
-    setConversationStatus("loading");
+    // Behind visible rows a refresh is silent: neither its wait nor its failure takes them away.
+    const unlessReady = (next: LoadStatus) => (status: LoadStatus) =>
+      status === "ready" ? status : next;
+    setConversationStatus(unlessReady("loading"));
     setConversationError(null);
     try {
-      const { items } = await listCoachConversations(
+      const { items, total } = await listCoachConversations(
         1,
         CONVERSATION_PAGE_SIZE,
       );
       if (requestId !== conversationRequestRef.current) return;
-      setConversations(items);
+      setConversations((current) => mergeLatestChats(current, items, total));
+      setConversationTotal(total);
       setConversationStatus("ready");
     } catch (error) {
       if (requestId !== conversationRequestRef.current) return;
       setConversationError(errorMessage(error));
-      setConversationStatus("error");
+      setConversationStatus(unlessReady("error"));
     }
   }, [enabled]);
+
+  const loadOlderConversations = useCallback(async () => {
+    if (loadingOlderConversations) return;
+    setLoadingOlderConversations(true);
+    setOlderConversationsFailed(false);
+    try {
+      const { items, total } = await loadOlderChats(conversations, (page) =>
+        listCoachConversations(page, CONVERSATION_PAGE_SIZE),
+      );
+      setConversations((current) => {
+        const ids = new Set(current.map((chat) => chat.id));
+        return [...current, ...items.filter((chat) => !ids.has(chat.id))];
+      });
+      setConversationTotal(total);
+      // Nothing older is left, so what the total still counts is newer than the list.
+      if (items.length === 0) void refreshConversations();
+    } catch {
+      setOlderConversationsFailed(true);
+    } finally {
+      setLoadingOlderConversations(false);
+    }
+  }, [conversations, loadingOlderConversations, refreshConversations]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -160,9 +187,10 @@ export function CoachSessionProvider({
     let active = true;
     const requestId = ++conversationRequestRef.current;
     listCoachConversations(1, CONVERSATION_PAGE_SIZE)
-      .then(({ items }) => {
+      .then(({ items, total }) => {
         if (!active || requestId !== conversationRequestRef.current) return;
         setConversations(items);
+        setConversationTotal(total);
         setConversationStatus("ready");
       })
       .catch((error: unknown) => {
@@ -313,9 +341,14 @@ export function CoachSessionProvider({
       setConversations((current) =>
         current.filter((conversation) => conversation.id !== id),
       );
-      if (activeConversationId === id) startNewChat();
+      setConversationTotal((total) => Math.max(0, total - 1));
+      const wasOpen = activeConversationIdRef.current === id;
+      if (wasOpen) startNewChat();
+      // Also drops a refresh that left before the delete and would bring the row back.
+      void refreshConversations();
+      return wasOpen;
     },
-    [activeConversationId, startNewChat],
+    [refreshConversations, startNewChat],
   );
 
   const value = useMemo(
@@ -327,6 +360,9 @@ export function CoachSessionProvider({
       communitySource,
       conversationStatus,
       conversationError,
+      hasOlderConversations: conversations.length < conversationTotal,
+      loadingOlderConversations,
+      olderConversationsFailed,
       historyStatus,
       historyError,
       hasOlderMessages: historyPage * HISTORY_PAGE_SIZE < historyTotal,
@@ -342,6 +378,7 @@ export function CoachSessionProvider({
       adoptConversation,
       setCommunityContext,
       refreshConversations,
+      loadOlderConversations,
       deleteConversation,
     }),
     [
@@ -352,6 +389,9 @@ export function CoachSessionProvider({
       communitySource,
       conversationStatus,
       conversationError,
+      conversationTotal,
+      loadingOlderConversations,
+      olderConversationsFailed,
       historyStatus,
       historyError,
       historyPage,
@@ -368,6 +408,7 @@ export function CoachSessionProvider({
       adoptConversation,
       setCommunityContext,
       refreshConversations,
+      loadOlderConversations,
       deleteConversation,
     ],
   );

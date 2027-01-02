@@ -11,7 +11,7 @@
 
 - **Hard Guardrails (`AGENTS.md` §4 #3 & #4):**
   1. **Coin is strictly non-monetary and capped:** Coin can never be purchased with money, cashed out, or called `"bakiye / ücret / satın al"` (use `"Coin"`, `"hak"`, `"Coin ile aç"`).
-  2. **Never put Coin in the chat composer:** `/koc/sohbet` has no Coin counter or upsell banner inside the conversation zone.
+  2. **Never put Coin in the chat composer:** `/koc/sohbet` has no Coin counter or upsell banner inside the conversation zone. One exception (`2027-01-02`): on mobile, a send the API refuses opens `CoachUnlockSheet` over the chat with the price, the Coin so far and the ways to continue (rewarded ad, quests, Premium).
   3. **Immutable Append-Only Ledger (`ledger_entries`):** Balances are computed as `SUM(amount)` over `CONFIRMED` rows. Rows are never updated or deleted; reversals append a compensating row and mark the source `REVERSED`.
   4. **Premium Earns XP, Not Coin (`2026-11-01`):** Active Premium subscribers (including trial, STAFF, and sponsored seats) earn `XP` from daily/weekly effort (`200 XP` weekly chest) instead of Coin, while keeping any previously earned Coin spendable.
 

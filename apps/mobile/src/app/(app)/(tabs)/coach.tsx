@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { StyleSheet, View, type TextInput } from "react-native";
+import { Keyboard, StyleSheet, View, type TextInput } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiClientError } from "@mentor/api-client";
 import { colors, colorsDark } from "@mentor/ui/tokens";
 import { CoachCommunitySource } from "../../../components/coach/coach-community-source.js";
+import { CoachHistorySheet } from "../../../components/coach/coach-history-sheet.js";
 import { CoachTranscript, type LiveCoachReply } from "../../../components/coach/coach-transcript.js";
-import { CoachComposer, CoachHistoryButton, CoachHistorySheet, CoachWelcome } from "../../../components/coach/coach-chat-chrome.js";
+import { CoachComposer, CoachHistoryButton, CoachWelcome } from "../../../components/coach/coach-chat-chrome.js";
+import { CoachUnlockSheet, type CoachRefusal } from "../../../components/coach/coach-unlock-sheet.js";
 import { useKeyboardOpen } from "../../../components/navigation/role-tab-bar.js";
 import {
   Chip,
@@ -17,20 +19,16 @@ import {
 import {
   fetchCoachAccess,
   fetchCoachProfile,
-  listCoachConversations,
 } from "../../../lib/coach-api.js";
-import { afterConversationDelete, communityPlanTarget, mergeCoachMessagePages, openCoachChat, restoreDraft, settleAfterReply, type CoachChatRoute } from "../../../lib/coach-chat-state.js";
-import { coachComposerAccess } from "../../../lib/coach-composer-access.js";
-import { coachMessageHistory } from "../../../lib/coach-message-history.js";
+import { afterConversationDelete, communityPlanTarget, mergeCoachPages, openCoachChat, restoreDraft, settleAfterReply, type CoachChatRoute } from "../../../lib/coach-chat-state.js";
+import { coachGate, messagesLeft } from "../../../lib/coach-composer-access.js";
+import { coachConversationList, coachMessageHistory } from "../../../lib/coach-message-history.js";
 import { getForumCoachBridge } from "../../../lib/forum-api.js";
 import { haptics } from "../../../lib/haptics.js";
 import { cardShadow, tabBarClearance } from "../../../lib/layout.js";
 import { CoachStreamError, streamCoachMessage, streamRegenerate } from "../../../lib/coach-stream.js";
 import { useAuth } from "../../../providers/auth-provider.js";
-import { useLocale, useTranslations } from "../../../providers/i18n-provider.js";
-import { usePaywall } from "../../../components/premium/use-paywall.js";
-import { premiumEn } from "../../../i18n/premium-en.js";
-import { premiumTr } from "../../../i18n/premium-tr.js";
+import { useTranslations } from "../../../providers/i18n-provider.js";
 import { useThemeTokens } from "../../../providers/theme-provider.js";
 
 export default function CoachScreen() {
@@ -57,6 +55,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   const [chat, setChat] = useState(() => openCoachChat(entry));
   const [sending, setSending] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<CoachRefusal | null>(null);
   const [ephemeralFollowUps, setEphemeralFollowUps] = useState<string[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   // The reply being written: `user` is the sent text (null on regenerate), `replacing` the reply it rewrites.
@@ -69,29 +68,20 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
     queryFn: fetchCoachAccess,
   });
 
-  const conversationsQuery = useQuery({
-    queryKey: ["coach", "conversations"],
-    queryFn: () => listCoachConversations(10),
-  });
+  const conversationsQuery = useInfiniteQuery(coachConversationList());
 
   const profileQuery = useQuery({ queryKey: ["coach", "profile"], queryFn: fetchCoachProfile });
 
   const resolvedConversationId = chat.conversationId === undefined
-    ? conversationsQuery.data?.[0]?.id ?? null
+    ? conversationsQuery.data?.pages[0]?.items[0]?.id ?? null
     : chat.conversationId;
 
   const messagesQuery = useInfiniteQuery(coachMessageHistory(resolvedConversationId));
   const pages = messagesQuery.data?.pages;
-  const messages = useMemo(() => mergeCoachMessagePages(pages ?? []), [pages]);
+  const messages = useMemo(() => mergeCoachPages(pages ?? []), [pages]);
   const latestPage = pages?.[0];
   const transcriptError = messagesQuery.isLoadingError || (chat.conversationId === undefined && conversationsQuery.isLoadingError);
 
-  const { canChat, remaining, notice } = coachComposerAccess(accessQuery.data);
-  const paywall = usePaywall();
-  const { locale } = useLocale();
-  const upgrade = !canChat && accessQuery.data?.reason === "PAYMENT_PREMIUM_REQUIRED" && paywall.canSell
-    ? { label: (locale === "en" ? premiumEn : premiumTr).coachUpgrade, onPress: () => paywall.open("coach.chat") }
-    : undefined;
   // A new chat from a community question reads the bridge; an existing thread carries its source.
   const pendingThreadId = chat.context.contextCommunityThreadId;
   const bridgeQuery = useQuery({
@@ -111,8 +101,9 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   const communityConversationId = communityPlanTarget(latestPage, resolvedConversationId);
 
   const lastCoachId = messages.find((message) => message.role !== "USER")?.id ?? null;
+  // `isFetched`, not `!isPending`: after a failed profile, the settings asking again must not hide the chat.
   const isInitialLoading = !live && (
-    profileQuery.isPending ||
+    !profileQuery.isFetched ||
     (chat.conversationId === undefined && conversationsQuery.isPending) ||
     (Boolean(resolvedConversationId) && messagesQuery.isPending));
 
@@ -145,14 +136,18 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
 
   const handleSend = async (overrideText?: string) => {
     const text = (overrideText ?? chat.draft).trim();
-    if (!text || sending || !canChat) return;
+    if (!text || sending) return;
+    // The API decides: distress is answered without any right left. A likely refusal keeps the text in the field.
+    const likely = accessQuery.data?.canChat ?? true;
     setSending(true);
     setErrorMessage(null);
     haptics.selection();
-    setLive({ user: text, coach: "" });
     setEphemeralFollowUps([]);
-    // The text now lives in the sent bubble only (web), and comes back if the send fails.
-    setChat((current) => ({ ...current, draft: "" }));
+    if (likely) {
+      setLive({ user: text, coach: "" });
+      // The text now lives in the sent bubble only (web), and comes back if the send fails.
+      setChat((current) => ({ ...current, draft: "" }));
+    }
     try {
       const reply = await streamCoachMessage({
         message: text,
@@ -164,9 +159,8 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
       setEphemeralFollowUps(reply.followUps ?? []);
       haptics.success();
     } catch (err) {
-      setChat((current) => ({ ...current, draft: restoreDraft(current.draft, text) }));
-      setErrorMessage(streamFailure(err));
-      void refreshAfterFailure();
+      if (likely) setChat((current) => ({ ...current, draft: restoreDraft(current.draft, text) }));
+      await showFailure(err, "send");
     } finally {
       setLive(null);
       setSending(false);
@@ -185,8 +179,7 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
       await settleReply(reply.conversationId);
       setEphemeralFollowUps(reply.followUps ?? []);
     } catch (err) {
-      setErrorMessage(streamFailure(err));
-      void refreshAfterFailure();
+      await showFailure(err, "rewrite");
     } finally {
       setLive(null);
       setSending(false);
@@ -199,6 +192,8 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
       const history = coachMessageHistory(conversationId);
       await queryClient.cancelQueries({ queryKey: history.queryKey, exact: true });
       await queryClient.fetchInfiniteQuery({ ...history, staleTime: 0 });
+      // The saved reply is on screen now: the live bubbles would show the same turn twice until the rest refreshes.
+      setLive(null);
     },
     () => refreshCoach(),
   );
@@ -207,7 +202,23 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
   const refreshAfterFailure = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ["coach", "access"] }),
     queryClient.invalidateQueries({ queryKey: ["economy", "balance"] }),
+    queryClient.invalidateQueries({ queryKey: ["ads", "reward-offer"] }),
   ]).catch(() => undefined);
+
+  // A missing right opens the sheet with the next step; any other failure is said above the field.
+  const showFailure = async (err: unknown, attempt: CoachRefusal["attempt"]) => {
+    const gate = err instanceof ApiClientError ? coachGate(err.body.code) : null;
+    setLive(null);
+    if (!gate) {
+      setErrorMessage(streamFailure(err));
+      void refreshAfterFailure();
+      return;
+    }
+    // Fresh numbers first, so the sheet never opens on an old balance.
+    await refreshAfterFailure();
+    Keyboard.dismiss();
+    setRefusal({ gate, attempt });
+  };
 
   const streamFailure = (err: unknown) => err instanceof CoachStreamError
     ? tPuhu("streamError")
@@ -270,8 +281,8 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
         />
       )}
       <View style={{ paddingBottom: keyboardOpen ? space.xs : tabBarClearance(insets.bottom) - space.md }}>
-        <CoachComposer inputRef={composerInput} value={chat.draft} busy={sending} canChat={canChat} historyBlocked={isInitialLoading || transcriptError} error={errorMessage} keyboardOpen={keyboardOpen}
-          remaining={remaining} accessNotice={notice} upgrade={upgrade}
+        <CoachComposer inputRef={composerInput} value={chat.draft} busy={sending} historyBlocked={isInitialLoading || transcriptError} error={errorMessage} keyboardOpen={keyboardOpen}
+          remaining={messagesLeft(accessQuery.data)}
           onChange={(draft) => setChat((current) => ({ ...current, draft }))} onSend={() => void handleSend()}>
           {!isInitialLoading && !live &&
           !transcriptError &&
@@ -283,15 +294,17 @@ function CoachChat({ entry }: { entry: CoachChatRoute }) {
                 : ephemeralFollowUps).map((prompt) => <Chip key={prompt} label={prompt}
                   onPress={() => {
                     setChat((current) => ({ ...current, draft: prompt }));
-                    if (canChat) composerInput.current?.focus();
+                    composerInput.current?.focus();
                   }}
                   style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.playLine, borderWidth: StyleSheet.hairlineWidth }]} />)}
             </View>
           ) : null}
         </CoachComposer>
       </View>
-      {historyOpen ? <CoachHistorySheet open conversations={conversationsQuery.data ?? []}
-        selectedId={resolvedConversationId} onSelect={selectConversation} onDeleted={handleDeleted} onClose={() => setHistoryOpen(false)} /> : null}
+      <CoachHistorySheet visible={historyOpen} selectedId={resolvedConversationId}
+        onSelect={selectConversation} onDeleted={handleDeleted} onClose={() => setHistoryOpen(false)} />
+      <CoachUnlockSheet refusal={refusal} onClose={() => setRefusal(null)}
+        onSend={(attempt) => void (attempt === "send" ? handleSend() : handleRegenerate())} />
     </View>
   );
 }
