@@ -78,6 +78,19 @@ describe("authentication security gates", () => {
     expect(keys[0]).toMatch(/^[a-f0-9]{64}$/);
   });
 
+  it("accepts a device proof once and ignores a changed signature spelling", async () => {
+    const repo = { consume: vi.fn(async (_key: string, _limit: number, _window: number) => ({ allowed: true, retryAfter: 0 })) };
+    const service = new AuthRateLimitService(repo as never,
+      { getOrThrow: vi.fn(() => "test-secret-00000000000000000000000") } as never, {} as never);
+    await service.consumeProof("header.payload.sigA");
+    await service.consumeProof("header.payload.sigB");
+    await service.consumeProof("header.other.sigA");
+    const [first, respelled, other] = repo.consume.mock.calls;
+    expect(first).toEqual([expect.stringMatching(/^[a-f0-9]{64}$/), 1, 3600]);
+    expect(respelled![0]).toBe(first![0]);
+    expect(other![0]).not.toBe(first![0]);
+  });
+
   it("retains per-route bucket policies", () => {
     expect(authRateBucket("/auth/admin/login")).toBe("login");
     expect(authRateBucket("/auth/google/status")).toBe("other");

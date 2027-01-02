@@ -164,6 +164,8 @@ Follow [the rollout guide](../plans/2027-01-02-app-check-rollout.md) to check Ap
 
 A phone that cannot make a proof within 10 seconds now sends the request without one and reports the reason to Sentry. In rate_limit_only it signs in as usual, so setting the API mode back is a complete rollback. In enforced the API refuses it. Every refusal writes one log event, app_check.refused.<reason> (missing, replayed, wrong_app, unavailable or Firebase's error code); the phone only sees AUTH_TURNSTILE_FAILED. See app-check-proof.ts, FirebaseAppCheckVerifier and MobileClientShieldService.
 
+The API also remembers every accepted proof for an hour in auth_rate_limits and refuses it the second time. Firebase's own alreadyConsumed flag is not enough: on a real iPhone it still answered "unused" now and then during the first 100 seconds after the first use. See AuthRateLimitService.consumeProof.
+
 The EAS pilot profile replaces pilot-play and pilot-testflight, which never produced a build. It makes signed com.puhukoc.app.staging builds that install from an EAS link on both platforms, so staging needs no second Play app and no TestFlight upload. With App Check on, a staging configuration requires a staging HTTPS API origin and rejects the production API hostname before the build starts.
 
 iOS builds with App Check use dynamic frameworks: React Native Firebase 27 stops pod install on the earlier static setting. The runtime version ignores GoogleService-Info.plist as it already did google-services.json. OTA updates take their env from the channel's build profile in eas.json, so the production switch is one line there. See app.config.ts, fingerprint.config.js and scripts/eas-update.mjs.

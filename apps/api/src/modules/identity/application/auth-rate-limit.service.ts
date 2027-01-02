@@ -33,6 +33,16 @@ export class AuthRateLimitService {
     return this.repo.consume(this.key("mobile-intake", bucket), limit, 3600);
   }
 
+  /**
+   * Allows each device proof once. Firebase's own `alreadyConsumed` flag is not enough: for about 100 s
+   * after the first use it still answered "unused" now and then (2027-01-02). The signature is left out of the
+   * key: its last character can be spelled differently and still verify. Limited-use proofs live five
+   * minutes; the hour also covers clock drift.
+   */
+  consumeProof(proof: string) {
+    return this.repo.consume(this.key("app-check", proof.slice(0, proof.lastIndexOf("."))), 1, 3600);
+  }
+
   purgeExpired() { return this.repo.purgeExpired(); }
 
   private key(scope: string, value: string): string {

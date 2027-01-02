@@ -116,6 +116,8 @@ Başlama şartı: 2. bölüm iki telefonda geçti **ve** ilk App Store sürümü
   kanıtsız gönderir ve `enforced` reddeder. Artış Play Console'dan istenir, bir haftayı bulabilir.
 - **Ek çağrı.** `enforced` her korunan istekte Google'a bir doğrulama çağrısı yapar. Google'a ulaşılamazsa istek
   reddedilir. Firebase, tek kullanımlık kanıt kontrolünü hâlâ beta olarak adlandırıyor.
+- **Tek kullanım.** Firebase'in "kullanıldı" işareti geç oturuyor: gerçek iPhone ile ölçümde ilk 100 saniyede aynı kanıt
+  için bazen "kullanılmadı" dedi. Bu yüzden API her kanıtı kendi veritabanında da bir kez kabul eder.
 
 ## 4. Geri dönüş
 

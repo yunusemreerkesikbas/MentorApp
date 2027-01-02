@@ -47,6 +47,11 @@ export class MobileClientShieldService {
       if (typeof token !== "string" || !token || token.length > 8192 || !this.verifier || !(await this.verifier.verify(req, bucket))) {
         throw new DomainError(ErrorCode.AUTH_TURNSTILE_FAILED, HttpStatus.BAD_REQUEST);
       }
+      // After verification, so junk never fills the table.
+      if (!(await this.rates.consumeProof(token)).allowed) {
+        this.logger.warn({ event: "app_check.refused.replayed" });
+        throw new DomainError(ErrorCode.AUTH_TURNSTILE_FAILED, HttpStatus.BAD_REQUEST);
+      }
     }
 
     if (bucket === "signup" || bucket === "waitlist" || bucket === "forgot") {
